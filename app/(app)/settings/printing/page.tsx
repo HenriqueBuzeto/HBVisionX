@@ -1,0 +1,16 @@
+"use client";
+
+import { SettingsModuleHub } from "@/components/settings/settings-module";
+import { printingTabs } from "@/components/settings/modules";
+
+export default function SettingsPrintingPage() {
+  return (
+    <SettingsModuleHub
+      title="Configurações · Impressão"
+      description="Configurações de impressoras, cupom e DANFE. Nesta fase: estrutura visual read-only."
+      baseHref="/settings/printing"
+      defaultTabId="printing-impressoras"
+      tabs={printingTabs()}
+    />
+  );
+}

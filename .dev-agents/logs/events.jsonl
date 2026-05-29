@@ -1,0 +1,2 @@
+{"timestamp":"2026-05-28T12:54:36.963Z","agent":"debug","severity":"high","module":"General","message":"Prompt gerado para: [ERROR] Failed to compile: TS2345: Argument of typ...","source":"manual"}
+{"timestamp":"2026-05-28T13:01:03.294Z","agent":"debug","severity":"critical","module":"PDV","message":"Prompt gerado para: [ERROR] Npgsql.NpgsqlException: 42P01: relation \" ...","source":"does"}

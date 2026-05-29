@@ -1,0 +1,22 @@
+{
+  "timestamp": "2026-05-28T13:14:23.935Z",
+  "type": "env-vars-check",
+  "present": [],
+  "missing": [
+    "DATABASE_URL",
+    "DATABASE_CONNECTION_STRING",
+    "JWT_SECRET",
+    "NEXTAUTH_SECRET",
+    "ASAAS_API_KEY",
+    "FOCUS_API_KEY",
+    "SEFAZ_CSC_TOKEN",
+    "API_BASE_URL",
+    "FRONTEND_URL",
+    "BACKEND_URL"
+  ],
+  "summary": {
+    "total": 10,
+    "present": 0,
+    "missing": 10
+  }
+}

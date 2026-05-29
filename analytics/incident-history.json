@@ -1,0 +1,15 @@
+{
+  "incidents": [
+    {
+      "timestamp": "2026-05-28T13:02:01.797Z",
+      "totalEvents": 2,
+      "uniquePatterns": 2,
+      "recurringErrors": 0,
+      "unstableModules": [],
+      "moduleFrequency": {
+        "General": 1,
+        "PDV": 1
+      }
+    }
+  ]
+}

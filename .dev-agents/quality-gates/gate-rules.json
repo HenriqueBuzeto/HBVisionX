@@ -1,0 +1,41 @@
+{
+  "criticalRisk": {
+    "level": "blocked",
+    "threshold": 70,
+    "message": "Critical risk level detected"
+  },
+  "tenantLeakage": {
+    "level": "blocked",
+    "threshold": 1,
+    "message": "Tenant leakage detected"
+  },
+  "rbacIssues": {
+    "level": "blocked",
+    "threshold": 1,
+    "message": "RBAC issues detected"
+  },
+  "buildFailure": {
+    "level": "blocked",
+    "threshold": 1,
+    "message": "Build is failing"
+  },
+  "fiscalCriticalError": {
+    "level": "blocked",
+    "threshold": 1,
+    "message": "Fiscal module has critical errors"
+  },
+  "financeiroCriticalError": {
+    "level": "blocked",
+    "threshold": 1,
+    "message": "Financeiro module has critical errors"
+  },
+  "envVarsMissing": {
+    "level": "blocked",
+    "threshold": 1,
+    "message": "Required environment variables missing"
+  },
+  "warnings": {
+    "level": "warning",
+    "message": "Warnings detected, review recommended"
+  }
+}

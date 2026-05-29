@@ -1,0 +1,26 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: otica_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: hbotica
+      POSTGRES_PASSWORD: hbotica03@
+      POSTGRES_DB: otica_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: otica_pgadmin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: hbstudiodev@gmail.com
+      PGADMIN_DEFAULT_PASSWORD: Hiquebjj03@
+    ports:
+      - "8080:80"
+
+volumes:
+  postgres_data:

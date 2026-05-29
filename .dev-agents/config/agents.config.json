@@ -1,0 +1,33 @@
+{
+  "projectName": "Otica SaaS",
+  "agentSystemName": "Otica Agent Command Center",
+  "mode": "semi-automatic",
+  "approvalRequired": true,
+  "logs": {
+    "frontend": ".dev-agents/logs/frontend.log",
+    "backend": ".dev-agents/logs/backend.log",
+    "agent": ".dev-agents/logs/agents.log",
+    "events": ".dev-agents/logs/events.jsonl"
+  },
+  "outputs": {
+    "latestPrompt": ".dev-agents/prompts/latest.md",
+    "latestReport": ".dev-agents/reports/latest-report.md"
+  },
+  "contextLines": 100,
+  "validationCommands": {
+    "frontend": "npm run typecheck",
+    "frontendBuild": "npm run build",
+    "backend": "dotnet build"
+  },
+  "agents": {
+    "debug": true,
+    "codeReview": true,
+    "architectureGuardian": true,
+    "security": true,
+    "businessRules": true,
+    "health": true,
+    "migration": true,
+    "fiscal": true,
+    "finance": true
+  }
+}

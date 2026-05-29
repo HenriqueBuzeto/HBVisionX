@@ -1,0 +1,202 @@
+{
+  "scores": [
+    {
+      "timestamp": "2026-05-28T13:02:11.818Z",
+      "score": 75,
+      "riskLevel": "critical",
+      "hasCriticalRisk": false,
+      "factors": [
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Failed to compile: TS2",
+          "score": 25,
+          "riskLevel": "low"
+        },
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Npgsql.NpgsqlException",
+          "score": 50,
+          "riskLevel": "high"
+        }
+      ],
+      "eventCount": 2,
+      "buildFailed": null
+    },
+    {
+      "timestamp": "2026-05-28T13:31:43.696Z",
+      "score": 75,
+      "riskLevel": "critical",
+      "hasCriticalRisk": false,
+      "factors": [
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Failed to compile: TS2",
+          "score": 25,
+          "riskLevel": "low"
+        },
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Npgsql.NpgsqlException",
+          "score": 50,
+          "riskLevel": "high"
+        }
+      ],
+      "eventCount": 2,
+      "buildFailed": null
+    },
+    {
+      "timestamp": "2026-05-28T13:31:43.698Z",
+      "score": 75,
+      "riskLevel": "critical",
+      "hasCriticalRisk": false,
+      "factors": [
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Failed to compile: TS2",
+          "score": 25,
+          "riskLevel": "low"
+        },
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Npgsql.NpgsqlException",
+          "score": 50,
+          "riskLevel": "high"
+        }
+      ],
+      "eventCount": 2,
+      "buildFailed": null
+    },
+    {
+      "timestamp": "2026-05-28T13:40:59.255Z",
+      "score": 75,
+      "riskLevel": "critical",
+      "hasCriticalRisk": false,
+      "factors": [
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Failed to compile: TS2",
+          "score": 25,
+          "riskLevel": "low"
+        },
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Npgsql.NpgsqlException",
+          "score": 50,
+          "riskLevel": "high"
+        }
+      ],
+      "eventCount": 2,
+      "buildFailed": null
+    },
+    {
+      "timestamp": "2026-05-28T13:40:59.260Z",
+      "score": 75,
+      "riskLevel": "critical",
+      "hasCriticalRisk": false,
+      "factors": [
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Failed to compile: TS2",
+          "score": 25,
+          "riskLevel": "low"
+        },
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Npgsql.NpgsqlException",
+          "score": 50,
+          "riskLevel": "high"
+        }
+      ],
+      "eventCount": 2,
+      "buildFailed": null
+    },
+    {
+      "timestamp": "2026-05-28T13:43:54.111Z",
+      "score": 75,
+      "riskLevel": "critical",
+      "hasCriticalRisk": false,
+      "factors": [
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Failed to compile: TS2",
+          "score": 25,
+          "riskLevel": "low"
+        },
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Npgsql.NpgsqlException",
+          "score": 50,
+          "riskLevel": "high"
+        }
+      ],
+      "eventCount": 2,
+      "buildFailed": null
+    },
+    {
+      "timestamp": "2026-05-28T13:43:54.114Z",
+      "score": 75,
+      "riskLevel": "critical",
+      "hasCriticalRisk": false,
+      "factors": [
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Failed to compile: TS2",
+          "score": 25,
+          "riskLevel": "low"
+        },
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Npgsql.NpgsqlException",
+          "score": 50,
+          "riskLevel": "high"
+        }
+      ],
+      "eventCount": 2,
+      "buildFailed": null
+    },
+    {
+      "timestamp": "2026-05-28T13:46:47.675Z",
+      "score": 75,
+      "riskLevel": "critical",
+      "hasCriticalRisk": false,
+      "factors": [
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Failed to compile: TS2",
+          "score": 25,
+          "riskLevel": "low"
+        },
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Npgsql.NpgsqlException",
+          "score": 50,
+          "riskLevel": "high"
+        }
+      ],
+      "eventCount": 2,
+      "buildFailed": null
+    },
+    {
+      "timestamp": "2026-05-28T13:46:47.678Z",
+      "score": 75,
+      "riskLevel": "critical",
+      "hasCriticalRisk": false,
+      "factors": [
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Failed to compile: TS2",
+          "score": 25,
+          "riskLevel": "low"
+        },
+        {
+          "type": "event",
+          "event": "Prompt gerado para: [ERROR] Npgsql.NpgsqlException",
+          "score": 50,
+          "riskLevel": "high"
+        }
+      ],
+      "eventCount": 2,
+      "buildFailed": null
+    }
+  ]
+}

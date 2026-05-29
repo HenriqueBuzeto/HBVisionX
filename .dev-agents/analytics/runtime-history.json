@@ -1,0 +1,38 @@
+{
+  "metrics": [
+    {
+      "system": {
+        "timestamp": "2026-05-28T13:14:16.616Z",
+        "platform": "win32",
+        "arch": "x64",
+        "uptime": 86458.937,
+        "totalMemory": 15677,
+        "freeMemory": 2598,
+        "usedMemory": 13078,
+        "memoryUsagePercent": 83,
+        "cpuCount": 16,
+        "loadAverage": [
+          0,
+          0,
+          0
+        ],
+        "hostname": "HB-Studio-Dev"
+      },
+      "process": {
+        "timestamp": "2026-05-28T13:14:16.624Z",
+        "pid": 21484,
+        "memory": {
+          "rss": 42,
+          "heapTotal": 6,
+          "heapUsed": 4,
+          "external": 2
+        },
+        "uptime": 0.0473766,
+        "cpuUsage": {
+          "user": 31000,
+          "system": 46000
+        }
+      }
+    }
+  ]
+}

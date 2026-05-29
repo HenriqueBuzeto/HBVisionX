@@ -1,0 +1,14 @@
+{
+  "recommendations": [
+    {
+      "workflow": "review-last-changes",
+      "reason": "No specific triggers matched, using default",
+      "priority": 4,
+      "confidence": 0.5,
+      "context": {
+        "eventCount": 2
+      },
+      "timestamp": "2026-05-28T13:02:15.026Z"
+    }
+  ]
+}

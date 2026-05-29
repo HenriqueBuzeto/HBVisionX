@@ -1,0 +1,88 @@
+{
+  "patterns": [
+    {
+      "name": "TypeScript Error",
+      "pattern": "TS\\d+",
+      "severity": "high",
+      "agent": "debug",
+      "module": "Frontend"
+    },
+    {
+      "name": "Build Error",
+      "pattern": "Build failed|Compilation error",
+      "severity": "critical",
+      "agent": "debug",
+      "module": "Build"
+    },
+    {
+      "name": "Runtime Error",
+      "pattern": "Error:|Exception|Unhandled rejection",
+      "severity": "critical",
+      "agent": "debug",
+      "module": "Runtime"
+    },
+    {
+      "name": "Database Error",
+      "pattern": "database|sql|postgres|npgsql|connection",
+      "severity": "critical",
+      "agent": "debug",
+      "module": "Database"
+    },
+    {
+      "name": "Authentication Error",
+      "pattern": "unauthorized|forbidden|401|403",
+      "severity": "critical",
+      "agent": "security",
+      "module": "RBAC"
+    },
+    {
+      "name": "Fiscal Error",
+      "pattern": "nfe|nfce|sefaz|focus|csc|preflight",
+      "severity": "critical",
+      "agent": "fiscal",
+      "module": "Fiscal"
+    },
+    {
+      "name": "Payment Error",
+      "pattern": "payment|asaas|billing|subscription|invoice",
+      "severity": "critical",
+      "agent": "finance",
+      "module": "Financeiro"
+    },
+    {
+      "name": "Migration Error",
+      "pattern": "migration|import|staging|mapping",
+      "severity": "high",
+      "agent": "migration",
+      "module": "Migração"
+    },
+    {
+      "name": "Tenant Error",
+      "pattern": "tenant|branch|isolation|leak",
+      "severity": "critical",
+      "agent": "security",
+      "module": "MultiTenant"
+    },
+    {
+      "name": "PDV Error",
+      "pattern": "pdv|sale|cash|discount|approval",
+      "severity": "high",
+      "agent": "businessRules",
+      "module": "PDV"
+    },
+    {
+      "name": "Warning",
+      "pattern": "warning|warn",
+      "severity": "medium",
+      "agent": "codeReview",
+      "module": "General"
+    },
+    {
+      "name": "Deprecated",
+      "pattern": "deprecated",
+      "severity": "low",
+      "agent": "codeReview",
+      "module": "General"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+[2026-05-28T12:54:34.007Z] [WARNING] Deprecated method used: componentWillReceiveProps
+[2026-05-28T12:54:34.014Z] [ERROR] Failed to compile: TS2345: Argument of type 'string' is not assignable to parameter of type 'number'
+[2026-05-28T12:54:34.016Z] [CRITICAL] Unhandled Rejection: ReferenceError: sale is not defined
+[2026-05-28T13:01:00.422Z] [CRITICAL] Security warning: CSRF token missing in request
+[2026-05-28T13:01:00.427Z] [ERROR] Build failed: Module not found: Error: Can't resolve './missing-component'
+[2026-05-28T13:01:00.429Z] [CRITICAL] Security warning: CSRF token missing in request

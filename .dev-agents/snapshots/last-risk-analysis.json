@@ -1,0 +1,22 @@
+{
+  "timestamp": "2026-05-28T13:02:11.818Z",
+  "score": 75,
+  "riskLevel": "critical",
+  "hasCriticalRisk": false,
+  "factors": [
+    {
+      "type": "event",
+      "event": "Prompt gerado para: [ERROR] Failed to compile: TS2",
+      "score": 25,
+      "riskLevel": "low"
+    },
+    {
+      "type": "event",
+      "event": "Prompt gerado para: [ERROR] Npgsql.NpgsqlException",
+      "score": 50,
+      "riskLevel": "high"
+    }
+  ],
+  "eventCount": 2,
+  "buildFailed": null
+}

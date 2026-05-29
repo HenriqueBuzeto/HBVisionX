@@ -1,0 +1,6 @@
+[2026-05-28T12:54:34.010Z] [ERROR] System.InvalidOperationException: Sequence contains no elements at SaleService.cs:156
+[2026-05-28T12:54:34.015Z] [CRITICAL] Database connection timeout: Connection string invalid
+[2026-05-28T12:54:34.016Z] [ERROR] Fiscal integration failed: Focus API returned 500 Internal Server Error
+[2026-05-28T13:01:00.424Z] [ERROR] Npgsql.NpgsqlException: 42P01: relation "sales" does not exist
+[2026-05-28T13:01:00.428Z] [ERROR] Migration error: Duplicate key value violates unique constraint
+[2026-05-28T13:01:00.429Z] [ERROR] System.NullReferenceException: Object reference not set to an instance at DiscountController.cs:89

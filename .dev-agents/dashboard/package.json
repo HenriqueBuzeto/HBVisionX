@@ -1,0 +1,17 @@
+{
+  "name": "otica-agent-command-center-dashboard",
+  "version": "1.0.0",
+  "description": "Local dashboard for Otica Agent Command Center",
+  "main": "index.html",
+  "scripts": {
+    "start": "python -m http.server 8080",
+    "dev": "python -m http.server 8080"
+  },
+  "keywords": [
+    "dashboard",
+    "agents",
+    "monitoring"
+  ],
+  "author": "",
+  "license": "MIT"
+}

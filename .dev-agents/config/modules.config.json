@@ -1,0 +1,49 @@
+{
+  "modules": [
+    {
+      "name": "PDV",
+      "paths": ["pdv", "sales", "cash", "payments"],
+      "risk": "high"
+    },
+    {
+      "name": "Fiscal",
+      "paths": ["fiscal", "nfce", "nfe", "sefaz", "focus"],
+      "risk": "critical"
+    },
+    {
+      "name": "Financeiro",
+      "paths": ["financeiro", "billing", "subscription", "asaas"],
+      "risk": "critical"
+    },
+    {
+      "name": "RBAC",
+      "paths": ["permissions", "profiles", "roles", "authorize"],
+      "risk": "critical"
+    },
+    {
+      "name": "MultiTenant",
+      "paths": ["tenant", "branch", "TenantUserResolver"],
+      "risk": "critical"
+    },
+    {
+      "name": "Migração",
+      "paths": ["migration", "staging", "import"],
+      "risk": "high"
+    },
+    {
+      "name": "CRM",
+      "paths": ["crm", "customers", "whatsapp"],
+      "risk": "medium"
+    },
+    {
+      "name": "Cadastros",
+      "paths": ["cadastros", "products", "suppliers"],
+      "risk": "medium"
+    },
+    {
+      "name": "Administração",
+      "paths": ["admin", "settings", "configuration"],
+      "risk": "medium"
+    }
+  ]
+}

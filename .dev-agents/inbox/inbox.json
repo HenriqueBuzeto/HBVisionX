@@ -1,0 +1,64 @@
+{
+  "timestamp": "2026-05-28T13:25:33.456Z",
+  "incidents": [
+    {
+      "key": "PDV-Prompt gerado para: [ERROR] Npgsql.NpgsqlException: 42P01: relation \" ...",
+      "module": "PDV",
+      "message": "Prompt gerado para: [ERROR] Npgsql.NpgsqlException: 42P01: relation \" ...",
+      "severity": "critical",
+      "count": 1,
+      "firstSeen": "2026-05-28T13:01:03.294Z",
+      "lastSeen": "2026-05-28T13:01:03.294Z",
+      "events": [
+        {
+          "timestamp": "2026-05-28T13:01:03.294Z",
+          "agent": "debug",
+          "severity": "critical",
+          "module": "PDV",
+          "message": "Prompt gerado para: [ERROR] Npgsql.NpgsqlException: 42P01: relation \" ...",
+          "source": "does"
+        }
+      ],
+      "status": "new",
+      "priorityScore": 65,
+      "priorityLevel": "high",
+      "assignedTo": null,
+      "notes": [],
+      "resolvedAt": null
+    },
+    {
+      "key": "General-Prompt gerado para: [ERROR] Failed to compile: TS2345: Argument of typ...",
+      "module": "General",
+      "message": "Prompt gerado para: [ERROR] Failed to compile: TS2345: Argument of typ...",
+      "severity": "high",
+      "count": 1,
+      "firstSeen": "2026-05-28T12:54:36.963Z",
+      "lastSeen": "2026-05-28T12:54:36.963Z",
+      "events": [
+        {
+          "timestamp": "2026-05-28T12:54:36.963Z",
+          "agent": "debug",
+          "severity": "high",
+          "module": "General",
+          "message": "Prompt gerado para: [ERROR] Failed to compile: TS2345: Argument of typ...",
+          "source": "manual"
+        }
+      ],
+      "status": "new",
+      "priorityScore": 45,
+      "priorityLevel": "medium",
+      "assignedTo": null,
+      "notes": [],
+      "resolvedAt": null
+    }
+  ],
+  "summary": {
+    "total": 2,
+    "new": 2,
+    "investigating": 0,
+    "resolved": 0,
+    "ignored": 0,
+    "criticalPriority": 0,
+    "highPriority": 1
+  }
+}

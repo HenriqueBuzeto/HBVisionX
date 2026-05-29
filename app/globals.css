@@ -1,0 +1,401 @@
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html.upgrade-landing {
+  scrollbar-color: rgba(255, 255, 255, 0.22) rgba(2, 6, 23, 0.95);
+}
+
+html.upgrade-landing * {
+  scrollbar-color: rgba(255, 255, 255, 0.22) rgba(2, 6, 23, 0.95);
+}
+
+html.upgrade-landing ::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+html.upgrade-landing ::-webkit-scrollbar-track {
+  background: rgba(2, 6, 23, 0.95);
+}
+
+html.upgrade-landing ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border: 3px solid rgba(2, 6, 23, 0.95);
+  border-radius: 999px;
+}
+
+html.upgrade-landing ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+@layer base {
+  :root {
+    /* ========== STRIPE/NOTION PREMIUM - Light ========== */
+    /* Base: branco + off-white + cinza leve, nuance sutil */
+
+    --background: oklch(0.99 0 0);
+    --foreground: oklch(0.13 0.01 260);
+
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.13 0.01 260);
+    --card-border: 0 0% 0% / 0.05;
+    --card-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.08);
+    --card-shadow-hover: 0 20px 40px -10px rgb(0 0 0 / 0.12);
+
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.13 0.01 260);
+
+    /* Laranja premium - não saturado, âmbar/cobre */
+    --primary: oklch(0.65 0.18 45);
+    --primary-foreground: oklch(0.99 0 0);
+    --primary-hover: oklch(0.58 0.16 45);
+    --primary-muted: 30 60% 97%;
+
+    --secondary: oklch(0.97 0.005 250);
+    --secondary-foreground: oklch(0.2 0.02 260);
+
+    --muted: oklch(0.97 0.003 250);
+    --muted-foreground: oklch(0.45 0.015 260);
+
+    --accent: oklch(0.97 0.008 45);
+    --accent-foreground: oklch(0.25 0.03 45);
+
+    --destructive: oklch(0.55 0.22 25);
+    --destructive-foreground: 0 0% 100%;
+
+    /* Success/Warning - elegante, não vibrante */
+    --success: 158 64% 42%;
+    --kpi-up: 24 95% 53%;
+    --success-foreground: 0 0% 100%;
+    --success-muted: 158 40% 94%;
+
+    --warning: 38 92% 50%;
+    --warning-foreground: 222 47% 11%;
+    --warning-muted: 38 70% 95%;
+
+    --info: 215 90% 55%;
+    --info-foreground: 222 47% 11%;
+
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: oklch(0.65 0.18 45);
+
+    /* Sidebar LIGHT MODE — escura premium #171a22 (contrasta com conteúdo claro) */
+    --sidebar: 222 19% 11%;
+    --sidebar-foreground: 220 9% 91%;
+    --sidebar-muted: 220 9% 55%;
+    --sidebar-border: 0 0% 100% / 0.08;
+    --sidebar-accent: 28 80% 25%;
+    --sidebar-accent-foreground: 28 90% 75%;
+    --sidebar-gradient-from: 222 20% 10%;
+    --sidebar-gradient-to: 222 18% 9%;
+
+    /* Chart - paleta premium */
+    --chart-1: oklch(0.65 0.18 45);
+    --chart-2: oklch(0.55 0.12 250);
+    --chart-3: oklch(0.6 0.14 180);
+    --chart-4: oklch(0.7 0.1 30);
+    --chart-5: oklch(0.55 0.1 300);
+
+    /* Background layers */
+    --bg-base: 220 18% 98%;
+    --bg-gradient-from: 240 20% 99%;
+    --bg-gradient-to: 215 33% 95%;
+    --bg-glow: 30 80% 55%;
+    --bg-grid: 220 14% 93%;
+
+    /* Layout - radius maior */
+    --sidebar-width: 260px;
+    --radius-sm: 0.5rem;
+    --radius-md: 0.625rem;
+    --radius-lg: 0.75rem;
+    --radius-xl: 1rem;
+    --radius-2xl: 1.25rem;
+    --radius-3xl: 1.5rem;
+    --radius: 0.75rem;
+
+    --ease-premium: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .dark {
+    /* ========== DARK PREMIUM - LINEAR/VERCEL/STRIPE ========== */
+    /* Hierarquia: fundo #0f1115 | sidebar #11141a | card #171b22 | elevated #1b2029 */
+
+    /* Nível 1 — App background (mais escuro) */
+    --background: 216 17% 7%;
+    --foreground: 216 33% 97%;
+
+    /* Nível 3 — Cards, painéis (superfície elevada) */
+    --card: 216 19% 11%;
+    --card-foreground: 216 33% 97%;
+    --card-border: 0 0% 100% / 0.06;
+    --card-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.45);
+    --card-shadow-hover: 0 16px 40px -12px rgba(0, 0, 0, 0.55);
+
+    /* Popover / dropdowns */
+    --popover: 216 20% 12%;
+    --popover-foreground: 216 33% 97%;
+
+    /* Laranja premium — sofisticado, não agressivo */
+    --primary: 28 87% 55%;
+    --primary-foreground: 216 20% 8%;
+    --primary-hover: 28 87% 62%;
+    --primary-muted: 28 40% 18%;
+
+    /* Secundário — superfície interativa */
+    --secondary: 216 18% 14%;
+    --secondary-foreground: 216 33% 97%;
+
+    /* Muted — fundos sutis */
+    --muted: 216 16% 13%;
+    --muted-foreground: 215 14% 65%;
+
+    /* Accent — hover, selected */
+    --accent: 216 18% 16%;
+    --accent-foreground: 216 33% 97%;
+
+    /* Destructive — vermelho suave */
+    --destructive: 0 65% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Success — verde sofisticado */
+    --success: 158 45% 45%;
+    --success-foreground: 0 0% 100%;
+    --success-muted: 158 30% 18%;
+    --kpi-up: 28 87% 58%;
+
+    /* Warning — âmbar controlado */
+    --warning: 38 85% 52%;
+    --warning-foreground: 216 20% 8%;
+    --warning-muted: 38 35% 18%;
+
+    /* Info */
+    --info: 215 80% 58%;
+    --info-foreground: 0 0% 100%;
+
+    /* Bordas — translúcidas suaves */
+    --border: 0 0% 100% / 0.07;
+    --input: 216 18% 16%;
+    --ring: 28 87% 55%;
+
+    /* Sidebar DARK MODE — escura premium #141924 (tom diferente do app #0f1115) */
+    --sidebar: 222 26% 11%;
+    --sidebar-foreground: 220 9% 90%;
+    --sidebar-muted: 220 9% 58%;
+    --sidebar-border: 0 0% 100% / 0.07;
+    --sidebar-accent: 28 60% 20%;
+    --sidebar-accent-foreground: 28 87% 70%;
+    --sidebar-gradient-from: 222 27% 10%;
+    --sidebar-gradient-to: 222 24% 9%;
+
+    /* Chart — paleta legível */
+    --chart-1: 28 87% 58%;
+    --chart-2: 215 70% 55%;
+    --chart-3: 180 55% 50%;
+    --chart-4: 35 80% 55%;
+    --chart-5: 280 55% 55%;
+
+    /* Background layers */
+    --bg-base: 216 17% 7%;
+    --bg-gradient-from: 216 18% 7%;
+    --bg-gradient-to: 220 20% 6%;
+    --bg-glow: 28 80% 45%;
+    --bg-grid: 216 15% 10%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply scroll-smooth font-sans antialiased;
+  }
+
+  html.theme-transitioning,
+  html.theme-transitioning *,
+  html.theme-transitioning *::before,
+  html.theme-transitioning *::after {
+    transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease !important;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  a,
+  button,
+  input,
+  textarea,
+  select,
+  [role="button"] {
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 200ms;
+    transition-timing-function: ease;
+  }
+
+  body {
+    background: linear-gradient(180deg, hsl(var(--bg-gradient-from)), hsl(var(--bg-gradient-to)));
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    opacity: 0.16;
+    background-image:
+      linear-gradient(to right, color-mix(in oklab, hsl(var(--bg-grid)) 55%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklab, hsl(var(--bg-grid)) 55%, transparent) 1px, transparent 1px);
+    background-size: 96px 96px;
+  }
+
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+
+  body::-webkit-scrollbar {
+    width: 10px;
+  }
+
+  body::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  body::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, hsl(var(--border)) 70%, transparent);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+
+  body::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, hsl(var(--primary)) 55%, hsl(var(--border)));
+    background-clip: content-box;
+  }
+
+  a,
+  button {
+    transition: color 0.18s var(--ease-premium), background-color 0.18s var(--ease-premium), border-color 0.18s var(--ease-premium), box-shadow 0.18s var(--ease-premium), transform 0.18s var(--ease-premium);
+  }
+
+  input,
+  textarea,
+  select {
+    transition: background-color 0.18s var(--ease-premium), border-color 0.18s var(--ease-premium), box-shadow 0.18s var(--ease-premium), transform 0.18s var(--ease-premium);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    a,
+    button,
+    input,
+    textarea,
+    select {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+    }
+
+    .card-premium,
+    .card-premium:hover {
+      transform: none !important;
+    }
+  }
+
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px hsl(var(--ring) / 0.18);
+  }
+
+  .sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 999px;
+  }
+
+  /* Sidebar escura premium — scrollbar legível */
+  .sidebar-dark-panel .sidebar-scroll::-webkit-scrollbar-thumb {
+    background: rgb(255 255 255 / 0.15);
+  }
+}
+
+@layer components {
+  .card-premium {
+    @apply transition-all duration-200;
+    transition: all 0.22s var(--ease-premium);
+    will-change: transform, box-shadow;
+    position: relative;
+    isolation: isolate;
+    border-radius: 18px;
+    border: 1px solid rgba(15, 23, 42, 0.05);
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px rgba(15, 23, 42, 0.06);
+  }
+
+  .card-premium::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-top: 1px solid hsl(var(--primary) / 0.10);
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .dark .card-premium {
+    border: 1px solid rgb(255 255 255 / 0.06);
+    background: hsl(216 19% 11%);
+    box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .dark .card-premium::before {
+    border-top-color: hsl(var(--primary) / 0.1);
+  }
+
+  .card-premium:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), 0 14px 34px rgba(15, 23, 42, 0.08);
+  }
+
+  .card-premium:active {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.045), 0 12px 30px rgba(15, 23, 42, 0.075);
+  }
+
+  .dark .card-premium:hover {
+    box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    background: hsl(216 20% 12%);
+  }
+
+  .dark .card-premium:active {
+    box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.065);
+  }
+
+  .pill-filter {
+    @apply rounded-full px-4 py-2 text-sm font-medium text-foreground transition-all duration-200;
+  }
+
+  .pill-filter-active {
+    @apply border-primary/30 bg-primary/5 text-primary;
+  }
+}

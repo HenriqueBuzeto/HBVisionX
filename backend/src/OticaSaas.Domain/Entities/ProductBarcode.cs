@@ -1,0 +1,11 @@
+namespace OticaSaas.Domain.Entities;
+
+public sealed class ProductBarcode : AuditableEntity
+{
+    public Guid ProductId { get; set; }
+    public string Barcode { get; set; } = string.Empty;
+    public bool IsPrimary { get; set; }
+    public string Type { get; set; } = "ean";
+
+    public Product? Product { get; set; }
+}

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Otica Agent Command Center</title>
+    <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Otica Agent Command Center</h1>
+            <div class="status">
+                <span class="status-indicator active"></span>
+                <span id="status-text">Monitoring</span>
+            </div>
+        </header>
+
+        <div class="dashboard-grid">
+            <!-- Risk Score Banner -->
+            <div class="risk-banner">
+                <div class="risk-score-display">
+                    <span class="risk-label">SYSTEM RISK</span>
+                    <span class="risk-value" id="system-risk-score">--</span>
+                    <span class="risk-level" id="system-risk-level">--</span>
+                </div>
+                <div class="risk-trend" id="risk-trend">
+                    <span class="trend-icon">→</span>
+                    <span class="trend-text">Analyzing...</span>
+                </div>
+            </div>
+
+            <!-- Agent Status Cards -->
+            <div class="agents-section">
+                <h2>🤖 Agent Status</h2>
+                <div class="agent-cards">
+                    <div class="agent-card" data-agent="debug">
+                        <div class="agent-icon">🐛</div>
+                        <div class="agent-name">Debug</div>
+                        <div class="agent-status">Idle</div>
+                    </div>
+                    <div class="agent-card" data-agent="security">
+                        <div class="agent-icon">🔒</div>
+                        <div class="agent-name">Security</div>
+                        <div class="agent-status">Idle</div>
+                    </div>
+                    <div class="agent-card" data-agent="architecture">
+                        <div class="agent-icon">🏗️</div>
+                        <div class="agent-name">Architecture</div>
+                        <div class="agent-status">Idle</div>
+                    </div>
+                    <div class="agent-card" data-agent="fiscal">
+                        <div class="agent-icon">📋</div>
+                        <div class="agent-name">Fiscal</div>
+                        <div class="agent-status">Idle</div>
+                    </div>
+                    <div class="agent-card" data-agent="finance">
+                        <div class="agent-icon">💰</div>
+                        <div class="agent-name">Finance</div>
+                        <div class="agent-status">Idle</div>
+                    </div>
+                    <div class="agent-card" data-agent="health">
+                        <div class="agent-icon">💚</div>
+                        <div class="agent-name">Health</div>
+                        <div class="agent-status">Idle</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Intelligence Widgets -->
+            <div class="intelligence-section">
+                <div class="widget-row">
+                    <div class="widget">
+                        <h3>📊 Risk Heatmap</h3>
+                        <div id="risk-heatmap-container" class="widget-content">
+                            <div class="widget-placeholder">Loading...</div>
+                        </div>
+                    </div>
+                    <div class="widget">
+                        <h3>🏥 Module Health</h3>
+                        <div id="module-health-container" class="widget-content">
+                            <div class="widget-placeholder">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="widget-row">
+                    <div class="widget">
+                        <h3>📈 Incident Timeline</h3>
+                        <div id="incident-timeline-container" class="widget-content">
+                            <div class="widget-placeholder">Loading...</div>
+                        </div>
+                    </div>
+                    <div class="widget">
+                        <h3>🔄 Recurring Errors</h3>
+                        <div id="recurring-errors-container" class="widget-content">
+                            <div class="widget-placeholder">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Events Table -->
+            <div class="events-section">
+                <h2>📋 Recent Events</h2>
+                <div class="events-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Agent</th>
+                                <th>Severity</th>
+                                <th>Module</th>
+                                <th>Message</th>
+                            </tr>
+                        </thead>
+                        <tbody id="events-body">
+                            <tr>
+                                <td colspan="5" class="no-events">No events detected yet. Run simulate-error.js to test.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Side Panel -->
+            <div class="side-panel">
+                <div class="panel-section">
+                    <h2>📝 Latest Prompt</h2>
+                    <div id="latest-prompt" class="panel-content">
+                        <p class="placeholder">No prompt generated yet</p>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h2>⚡ Suggested Workflow</h2>
+                    <div id="suggested-workflow" class="panel-content">
+                        <p class="placeholder">No workflow suggested</p>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h2>📊 Statistics</h2>
+                    <div class="stats">
+                        <div class="stat-item">
+                            <span class="stat-label">Critical</span>
+                            <span class="stat-value critical" id="stat-critical">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">High</span>
+                            <span class="stat-value high" id="stat-high">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Medium</span>
+                            <span class="stat-value medium" id="stat-medium">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Low</span>
+                            <span class="stat-value low" id="stat-low">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h2>⚠️ Last Error</h2>
+                    <div id="last-error" class="panel-content">
+                        <p class="placeholder">No errors detected</p>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h2>🧠 Intelligence</h2>
+                    <div id="intelligence-status" class="panel-content">
+                        <div class="intel-item">
+                            <span class="intel-label">Correlation:</span>
+                            <span class="intel-value" id="intel-correlation">--</span>
+                        </div>
+                        <div class="intel-item">
+                            <span class="intel-label">Regression:</span>
+                            <span class="intel-value" id="intel-regression">--</span>
+                        </div>
+                        <div class="intel-item">
+                            <span class="intel-label">Architecture:</span>
+                            <span class="intel-value" id="intel-architecture">--</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="src/main.js"></script>
+</body>
+</html>

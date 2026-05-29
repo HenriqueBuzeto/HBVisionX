@@ -1,0 +1,163 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Otica Agent MCP Tools Schema",
+  "description": "Schema for the Otica Agent Command Center MCP server tools",
+  "tools": [
+    {
+      "name": "get_latest_error",
+      "description": "Get the latest error from the system logs",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "get_agent_events",
+      "description": "Get recent agent events",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of events to return",
+            "default": 10
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "get_last_report",
+      "description": "Get the last generated report",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "reportType": {
+            "type": "string",
+            "description": "Type of report (e.g., latest-report, git-diff-analysis)",
+            "default": "latest-report"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "run_health_check",
+      "description": "Run a health check on the system",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "run_risk_score",
+      "description": "Calculate the current system risk score",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "run_git_diff_analysis",
+      "description": "Analyze the current git diff",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "run_pre_deploy_check",
+      "description": "Run pre-deployment validation checks",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "get_recommended_workflow",
+      "description": "Get the recommended workflow for the current situation",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "get_incident_history",
+      "description": "Get incident history",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of incidents to return",
+            "default": 10
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "get_module_health",
+      "description": "Get module health status",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "get_recurring_errors",
+      "description": "Get recurring errors",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of errors to return",
+            "default": 10
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "run_git_log_correlation",
+      "description": "Correlate git log with incidents",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "commitCount": {
+            "type": "number",
+            "description": "Number of recent commits to analyze",
+            "default": 10
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "run_protection_checks",
+      "description": "Run all protection checks",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "get_deployment_readiness",
+      "description": "Get deployment readiness status",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  ]
+}

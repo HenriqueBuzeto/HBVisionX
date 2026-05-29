@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Otica Agent Command Center - Premium</title>
+    <link rel="stylesheet" href="src/styles.css">
+    <link rel="stylesheet" href="src/premium.css">
+</head>
+<body>
+    <div class="premium-container">
+        <!-- Topbar -->
+        <div class="topbar">
+            <div class="topbar-left">
+                <h1>Otica Agent Command Center</h1>
+                <span class="badge badge-version">v5.0</span>
+            </div>
+            <div class="topbar-center">
+                <div class="topbar-item">
+                    <span class="label">Environment:</span>
+                    <span class="value value-dev">Development</span>
+                </div>
+                <div class="topbar-item">
+                    <span class="label">Risk Level:</span>
+                    <span class="value value-high" id="topbar-risk">HIGH</span>
+                </div>
+                <div class="topbar-item">
+                    <span class="label">System Status:</span>
+                    <span class="value value-partial" id="topbar-status">PARTIAL</span>
+                </div>
+            </div>
+            <div class="topbar-right">
+                <div class="topbar-item">
+                    <span class="label">Focus:</span>
+                    <span class="value value-general" id="topbar-focus">General</span>
+                </div>
+                <button class="btn btn-focus" onclick="openFocusModal()">🎯 Focus Mode</button>
+            </div>
+        </div>
+
+        <!-- Executive Layer -->
+        <div class="layer executive-layer">
+            <div class="layer-title">
+                <h2>📊 Executive Layer</h2>
+                <span class="layer-subtitle">System Overview</span>
+            </div>
+            <div class="executive-cards">
+                <div class="exec-card" id="card-health">
+                    <div class="exec-card-icon">💚</div>
+                    <div class="exec-card-content">
+                        <div class="exec-card-label">System Health</div>
+                        <div class="exec-card-value" id="exec-health">--</div>
+                        <div class="exec-card-trend" id="exec-health-trend">→</div>
+                    </div>
+                </div>
+                <div class="exec-card" id="card-risk">
+                    <div class="exec-card-icon">⚠️</div>
+                    <div class="exec-card-content">
+                        <div class="exec-card-label">Risk Score</div>
+                        <div class="exec-card-value" id="exec-risk">--</div>
+                        <div class="exec-card-trend" id="exec-risk-trend">→</div>
+                    </div>
+                </div>
+                <div class="exec-card" id="card-quality">
+                    <div class="exec-card-icon">🚦</div>
+                    <div class="exec-card-content">
+                        <div class="exec-card-label">Quality Gate</div>
+                        <div class="exec-card-value" id="exec-quality">--</div>
+                        <div class="exec-card-trend" id="exec-quality-trend">→</div>
+                    </div>
+                </div>
+                <div class="exec-card" id="card-build">
+                    <div class="exec-card-icon">🔨</div>
+                    <div class="exec-card-content">
+                        <div class="exec-card-label">Build Status</div>
+                        <div class="exec-card-value" id="exec-build">--</div>
+                        <div class="exec-card-trend" id="exec-build-trend">→</div>
+                    </div>
+                </div>
+                <div class="exec-card" id="card-incidents">
+                    <div class="exec-card-icon">🐛</div>
+                    <div class="exec-card-content">
+                        <div class="exec-card-label">Active Incidents</div>
+                        <div class="exec-card-value" id="exec-incidents">--</div>
+                        <div class="exec-card-trend" id="exec-incidents-trend">→</div>
+                    </div>
+                </div>
+                <div class="exec-card" id="card-deploy">
+                    <div class="exec-card-icon">🚀</div>
+                    <div class="exec-card-content">
+                        <div class="exec-card-label">Deploy Readiness</div>
+                        <div class="exec-card-value" id="exec-deploy">--</div>
+                        <div class="exec-card-trend" id="exec-deploy-trend">→</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Intelligence Layer -->
+        <div class="layer intelligence-layer">
+            <div class="layer-title">
+                <h2>🧠 Intelligence Layer</h2>
+                <span class="layer-subtitle">Analytics & Metrics</span>
+            </div>
+            <div class="intelligence-widgets">
+                <div class="intel-widget widget-large">
+                    <h3>📈 Incident Timeline</h3>
+                    <div id="intel-timeline" class="widget-content">
+                        <div class="widget-placeholder">Loading timeline...</div>
+                    </div>
+                </div>
+                <div class="intel-widget">
+                    <h3>🔥 Risk Heatmap</h3>
+                    <div id="intel-heatmap" class="widget-content">
+                        <div class="widget-placeholder">Loading heatmap...</div>
+                    </div>
+                </div>
+                <div class="intel-widget">
+                    <h3>🏥 Module Stability</h3>
+                    <div id="intel-stability" class="widget-content">
+                        <div class="widget-placeholder">Loading stability...</div>
+                    </div>
+                </div>
+                <div class="intel-widget">
+                    <h3>🔄 Recurring Errors</h3>
+                    <div id="intel-recurring" class="widget-content">
+                        <div class="widget-placeholder">Loading errors...</div>
+                    </div>
+                </div>
+                <div class="intel-widget">
+                    <h3>📊 Git Risk</h3>
+                    <div id="intel-git-risk" class="widget-content">
+                        <div class="widget-placeholder">Loading git risk...</div>
+                    </div>
+                </div>
+                <div class="intel-widget">
+                    <h3>⚡ Runtime Metrics</h3>
+                    <div id="intel-runtime" class="widget-content">
+                        <div class="widget-placeholder">Loading runtime...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI Layer -->
+        <div class="layer ai-layer">
+            <div class="layer-title">
+                <h2>🤖 AI Layer</h2>
+                <span class="layer-subtitle">Executive Summary & Recommendations</span>
+            </div>
+            <div class="ai-panels">
+                <div class="ai-panel panel-large">
+                    <h3>👨‍💼 AI CTO Summary</h3>
+                    <div id="ai-cto-summary" class="panel-content">
+                        <div class="widget-placeholder">Generating summary...</div>
+                    </div>
+                </div>
+                <div class="ai-panel">
+                    <h3>🔄 Recommended Workflows</h3>
+                    <div id="ai-workflows" class="panel-content">
+                        <div class="widget-placeholder">Loading workflows...</div>
+                    </div>
+                </div>
+                <div class="ai-panel">
+                    <h3>⚠️ Critical Warnings</h3>
+                    <div id="ai-warnings" class="panel-content">
+                        <div class="widget-placeholder">Loading warnings...</div>
+                    </div>
+                </div>
+                <div class="ai-panel">
+                    <h3>🎯 Suggested Priorities</h3>
+                    <div id="ai-priorities" class="panel-content">
+                        <div class="widget-placeholder">Loading priorities...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Operational Layer -->
+        <div class="layer operational-layer">
+            <div class="layer-title">
+                <h2>⚡ Operational Layer</h2>
+                <span class="layer-subtitle">Live Event Stream</span>
+            </div>
+            <div class="operational-stream">
+                <div id="op-stream" class="stream-container">
+                    <div class="stream-item stream-info">
+                        <span class="stream-time">--:--</span>
+                        <span class="stream-message">System monitoring started...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Focus Mode Modal -->
+    <div id="focus-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🎯 Select Focus Mode</h2>
+                <button class="modal-close" onclick="closeFocusModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="focus-options">
+                    <button class="focus-btn" onclick="setFocus('general')">
+                        <span class="focus-icon">🌐</span>
+                        <span class="focus-label">General</span>
+                        <span class="focus-desc">All modules</span>
+                    </button>
+                    <button class="focus-btn" onclick="setFocus('fiscal')">
+                        <span class="focus-icon">📋</span>
+                        <span class="focus-label">Fiscal</span>
+                        <span class="focus-desc">Fiscal module only</span>
+                    </button>
+                    <button class="focus-btn" onclick="setFocus('financeiro')">
+                        <span class="focus-icon">💰</span>
+                        <span class="focus-label">Financeiro</span>
+                        <span class="focus-desc">Finance module only</span>
+                    </button>
+                    <button class="focus-btn" onclick="setFocus('pdv')">
+                        <span class="focus-icon">🖥️</span>
+                        <span class="focus-label">PDV</span>
+                        <span class="focus-desc">PDV module only</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="src/premium.js"></script>
+</body>
+</html>
