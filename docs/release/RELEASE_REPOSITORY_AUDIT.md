@@ -192,3 +192,156 @@ Status Oficial: **HOMOLOGADA ✅**
 **FASE 3 — CI/CD & GITHUB PREPARATION:** `HOMOLOGADA ✅`  
 **ÓTICA SAAS v0.0.1 — READY FOR INITIAL PRIVATE GITHUB PUSH ✅**
 
+---
+
+## 5. FASE 4 — GITHUB PRIVATE INITIAL RELEASE & STAGING PREPARATION
+
+### 5.1 Pre-Push Final Verification
+- **Tracked Real `.env`**: `0 / PASS`
+- **Tracked `.next`**: `0 / PASS`
+- **Tracked `bin/` & `obj/`**: `0 / PASS` (desindexados com sucesso no commit `chore(build): untrack residual bin and obj directories`)
+- **Tracked `*.tsbuildinfo`**: `0 / PASS`
+- **Tracked Logs / Temp Diffs**: `0 / PASS`
+- **Tracked Secrets**: `0 / PASS`
+- **Runtime Mocks**: `0 / PASS`
+- **Release Blockers**: `0 / PASS`
+- **Identidade Canônica**:
+  - `package.json`: `0.0.1`
+  - `.NET Directory.Build.props`: `0.0.1`
+  - UI Badge: `Ótica SaaS • v0.0.1 • HOMOLOGAÇÃO`
+
+### 5.2 Não Reescrever Histórico
+- O Security Gate confirmou `Historical Secret Exposure = NONE`.
+- Preservação estrita do histórico existente: sem `filter-repo`, sem `squash` destrutivo, sem `force push`.
+
+### 5.3 Repositório GitHub Privado & Governança
+- **Repositório Alvo**: `otica-saas`
+- **Visibilidade**: `Private`
+- **Descrição**: `Enterprise optical retail ERP — internal development repository.`
+- **Branch Principal**: `main` (aponta para o commit de release v0.0.1 UAT Candidate)
+- **Branch de Desenvolvimento**: `develop` (a ser criada a partir do commit exato de `main` após aprovação do CI)
+- **Branch Protection Rules para `main`**:
+  - Require a pull request before merging (1 approval mínimo)
+  - Require status checks to pass before merging (`backend` e `frontend` do workflow `CI Quality Gate`)
+  - Require branches to be up to date before merging
+  - Do not allow bypassing the above settings
+  - Block force pushes
+  - Block branch deletion
+- **Regra Crítica de Release**:
+  - **A tag `v0.0.1` e a GitHub Pre-release NUNCA serão criadas antes do CI remoto no GitHub Actions estar com status SUCCESS.**
+  - Fluxo: `git push -u origin main` → `CI Quality Gate PASS` → `Branch Protection` → `git checkout -b develop && git push -u origin develop` → `git tag -a v0.0.1` → `git push origin v0.0.1` → `GitHub Pre-release`.
+
+### 5.4 Arquitetura e Contratos de Staging / UAT (Sem tocar em Produção)
+```
+Store Users (Equipe Interna da Loja)
+           │
+           ▼
+Vercel UAT Frontend (https://otica-saas-uat.vercel.app ou homologacao...)
+           │
+           │ HTTPS / CORS Restrito
+           ▼
+.NET 10 Staging API (Kestrel Linux / Container / App Service)
+           │
+           │ SSL / Migrations EF Core
+           ▼
+PostgreSQL Staging DB (Dedicado UAT / Isolado / Passível de Reset)
+```
+
+#### Contrato de Variáveis de Ambiente — Backend Staging (.NET 10)
+| Variável Canônica | Finalidade em Staging | Regra de Segurança |
+| :--- | :--- | :--- |
+| `ASPNETCORE_ENVIRONMENT` | `Staging` | Ativa ProblemDetails higienizado e oculta endpoints Dev |
+| `ConnectionStrings__DefaultConnection` | `Host=staging-db...;Database=otica_staging;Username=...;Password=...;SslMode=Require;` | Banco PostgreSQL UAT exclusivo |
+| `Jwt__SigningKey` | Chave criptográfica HMAC-SHA256 >= 256 bits | Injetada via secret vault / CI / Cloud |
+| `Jwt__Issuer` | `https://api.staging.oticasaas.internal` | Validação de emissor |
+| `Jwt__Audience` | `https://app.staging.oticasaas.internal` | Validação de audiência |
+| `Cors__AllowedOrigins__0` | `https://otica-saas-uat.vercel.app` (URL estável Vercel) | CORS restrito; sem wildcard (`*`) |
+| `DemoData__Enabled` | `false` (Default UAT) | Habilitar apenas uma vez sob opt-in para carga inicial de UAT |
+| `DemoData__AdminPassword` | Senha segura temporária gerada | Nunca comitar no Git |
+
+#### Contrato de Variáveis de Ambiente — Frontend Vercel UAT (Next.js)
+| Variável Canônica | Valor em Staging / UAT | Regra |
+| :--- | :--- | :--- |
+| `NEXT_PUBLIC_API_URL` | `https://api-staging.oticasaas.internal` | Endpoint HTTPS seguro da API |
+| `NEXT_PUBLIC_APP_ENV` | `HOMOLOGAÇÃO` | Exibe selo visual de UAT no frontend |
+| `NEXT_PUBLIC_APP_VERSION` | `0.0.1` | Rastreabilidade para reporte de bugs |
+| `NEXT_PUBLIC_ACTIVEREPORTSJS_LICENSE_KEY` | *(Opcional)* Chave de teste | Sem segredos backend no bundle |
+
+### 5.5 Política de Dados e Reset de UAT (Store UAT Policy)
+1. **Dados Descartáveis**: Qualquer dado inserido em HOMOLOGAÇÃO (clientes, ordens de serviço, receitas, vendas, recebíveis e estoque) é meramente para homologação de fluxo e pode ser resetado a qualquer momento.
+2. **Nenhuma Operação Oficial**: A equipe da loja está ciente de que registros no UAT não representam operações comerciais reais perante clientes ou fisco.
+3. **Módulo Fiscal**: Permanece expressamente `DEFERRED_BY_SCOPE`.
+4. **Procedimento de Reset**:
+   - `scripts/database/reset-staging-database.ps1` (ou equivalente) executado estritamente com flag explícita `-TargetEnvironment Staging -ConfirmReset $true`.
+   - Bloqueio programático em código impedindo execução contra qualquer banco contendo `production` ou sem o prefixo/sufixo de staging.
+
+### 5.6 Plano de Smoke Test Canônico (Pós-Deploy Staging - Fase 5)
+1. **Infraestrutura**:
+   - `/health` do Backend retorna `200 OK` com `Database: Healthy`.
+   - Frontend carrega via HTTPS sem erros no console ou mixed content.
+2. **Autenticação & Contexto**:
+   - Login do Admin UAT com credencial inicial gerada com segurança.
+   - Resolução do Tenant e Seleção de Filial padrão.
+   - Validação visual do badge: `v0.0.1 • HOMOLOGAÇÃO`.
+3. **Fluxos Operacionais Ponta a Ponta**:
+   - Cadastro de Cliente e Receita Oftalmológica.
+   - Cadastro/Consulta de Produto e saldo em Estoque.
+   - Abertura de Caixa e emissão de Venda no PDV.
+   - Emissão de Ordem de Serviço (Laboratório).
+   - Consulta ao Financeiro (Contas a Receber / DRE Sintética).
+   - Renderização dos Relatórios Analíticos (Comercial, Estoque, Financeiro, Clientes).
+   - Teste de RBAC: Acesso bloqueado (403) para usuário de perfil Vendedor ao tentar alterar configurações gerais de SaaS.
+   - Logout seguro.
+
+### 5.7 Método de Reporte de Bugs da Equipe da Loja
+- Padrão canônico de reporte:
+  - **Versão**: `v0.0.1`
+  - **Módulo / Tela**: (ex: Vendas / PDV)
+  - **Ação Executada**: (passo a passo)
+  - **Resultado Esperado**:
+  - **Resultado Observado**:
+  - **Evidência**: Screenshot ou gravação.
+
+---
+
+## 6. GATES DE HOMOLOGAÇÃO DA FASE 4
+
+### Gate 4A — GitHub Readiness & Pre-Push
+| Item | Resultado | Status |
+| :--- | :--- | :---: |
+| **Tracked Real .env** | 0 | PASS ✅ |
+| **Tracked Build Artifacts** | 0 (`.next`, `bin/`, `obj/`, `tsbuildinfo` limpos) | PASS ✅ |
+| **Tracked Secrets** | 0 | PASS ✅ |
+| **Runtime Mocks** | 0 | PASS ✅ |
+| **Release Blockers** | 0 | PASS ✅ |
+| **Clean Release Commit** | `chore(release): prepare v0.0.1 internal UAT` + untrack | PASS ✅ |
+| **Main Branch Ready** | Branch `main` posicionada | PASS ✅ |
+
+### Gate 4B — GitHub Remote & Remote CI (Em Execução com Usuário)
+| Item | Ação | Status |
+| :--- | :--- | :---: |
+| **Private Repository** | Criar `otica-saas` (Private) no GitHub | PENDENTE REMOTO ⏳ |
+| **Remote origin Configurado** | `git remote add origin <url>` | PENDENTE URL ⏳ |
+| **Push para main** | `git push -u origin main` | PENDENTE REMOTO ⏳ |
+| **Remote CI Backend** | GitHub Actions `backend` job SUCCESS | PENDENTE CI REMOTO ⏳ |
+| **Remote CI Frontend** | GitHub Actions `frontend` job SUCCESS | PENDENTE CI REMOTO ⏳ |
+| **Develop Branch** | Criada e enviada a partir da `main` verde | PENDENTE CI REMOTO ⏳ |
+| **Main Branch Protection** | PR + Checks obrigatórios configurados | PENDENTE CI REMOTO ⏳ |
+| **Annotated Tag v0.0.1** | Criada e publicada SOMENTE após CI verde | PENDENTE CI REMOTO ⏳ |
+| **GitHub Pre-release** | Publicada com notas e limitação de escopo | PENDENTE CI REMOTO ⏳ |
+
+### Gate 4C — Staging Deployment Preparation
+| Item | Resultado | Status |
+| :--- | :--- | :---: |
+| **PostgreSQL Staging Plan** | Instância dedicada, isolada e descartável | PASS ✅ |
+| **Backend Staging Contract** | Contrato de ENV (.NET 10) validado e seguro | PASS ✅ |
+| **Vercel UAT Plan** | Projeto dedicado `otica-saas-uat` planejado | PASS ✅ |
+| **CORS Policy** | Restrito a domínios oficiais UAT | PASS ✅ |
+| **Demo Seed Policy** | Default `false`, opt-in controlado | PASS ✅ |
+| **Admin Bootstrap** | Script/comando one-shot sem credencial fixa no Git | PASS ✅ |
+| **Health Check Contract** | Endpoint `/health` higienizado | PASS ✅ |
+| **Smoke Test Plan** | Checklist canônico definido (Login a Relatórios) | PASS ✅ |
+| **Store UAT Policy** | Dados de homologação explicitamente descartáveis | PASS ✅ |
+| **Fiscal Scope** | `DEFERRED_BY_SCOPE` mantido intacto | PASS ✅ |
+
+
