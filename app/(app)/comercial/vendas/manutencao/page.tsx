@@ -335,7 +335,7 @@ export default function SalesMaintenancePage() {
           </style>
         </head>
         <body>
-          <div class="text-center font-bold" style="font-size: 14px;">ÓTICA SAAS</div>
+          <div class="text-center font-bold" style="font-size: 14px;">HBVISIONX</div>
           <div class="text-center" style="font-size: 10px; margin-top: 2px;">Retaguarda & Gestão Óptica</div>
           <div class="separator"></div>
           <div style="font-size: 11px;">

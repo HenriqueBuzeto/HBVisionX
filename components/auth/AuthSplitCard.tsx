@@ -271,10 +271,10 @@ function HeroPanel({
       {/* Top Section: Brand */}
       <div className="relative z-10 flex items-center gap-2">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 shadow-[0_4px_20px_rgba(249,115,22,0.3)]">
-          <span className="text-lg font-bold text-white">Ó</span>
+          <span className="text-lg font-bold text-white">HB</span>
         </div>
         <span className="text-base font-bold tracking-tight bg-gradient-to-r from-white to-zinc-400 bg-clip-text text-transparent">
-          ÓticasSaaS
+          HBVisionX
         </span>
       </div>
 

@@ -37,9 +37,9 @@ export function AppShellProviders({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isPdv) {
-      document.title = "Ótica SaaS - Balcão";
+      document.title = "HBVisionX - Balcão";
     } else {
-      document.title = "Ótica SaaS - Retaguarda";
+      document.title = "HBVisionX - Retaguarda";
     }
   }, [isPdv]);
 

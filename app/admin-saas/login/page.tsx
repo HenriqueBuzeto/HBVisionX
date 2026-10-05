@@ -56,7 +56,7 @@ export default function AdminLoginPage() {
           <h1 className="text-2xl font-bold bg-gradient-to-r from-slate-100 to-slate-400 bg-clip-text text-transparent">
             Acesso Administrativo
           </h1>
-          <p className="text-sm text-slate-500 mt-1">ÓticaSaaS Painel Interno B2B</p>
+          <p className="text-sm text-slate-500 mt-1">HBVisionX Painel Interno B2B</p>
         </div>
 
         {error && (

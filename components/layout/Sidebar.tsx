@@ -1205,11 +1205,11 @@ export function Sidebar() {
       <header className="flex shrink-0 h-[68px] items-center border-b border-sidebar-border px-4">
         <div className={cn("flex items-center gap-3 flex-1", isSidebarCollapsed ? "justify-center" : "justify-start")}>
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md">
-            <span className="text-base font-bold">Ó</span>
+            <span className="text-base font-bold">HB</span>
           </div>
           {!isSidebarCollapsed && (
             <div className="flex flex-col min-w-0">
-              <span className="text-[15px] font-semibold tracking-tight text-sidebar-foreground">Ótica SaaS</span>
+              <span className="text-[15px] font-semibold tracking-tight text-sidebar-foreground">HBVisionX</span>
               {isPdv ? (
                 <span className="mt-1 inline-flex w-fit rounded-full bg-orange-500/10 px-2 py-0.5 text-[10px] font-semibold text-orange-200 ring-1 ring-orange-400/30">
                   PDV
@@ -1336,7 +1336,7 @@ export function Sidebar() {
             </Link>
             <div className="flex flex-col items-center justify-center gap-1 pt-1">
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-400">
-                <span>Ótica SaaS</span>
+                <span>HBVisionX</span>
                 <span className="text-zinc-600">•</span>
                 <span className="font-mono text-zinc-300">v{process.env.NEXT_PUBLIC_APP_VERSION || "0.0.1"}</span>
                 <span className="rounded bg-amber-500/10 px-1.5 py-0.2 text-[9px] font-semibold tracking-wider text-amber-400 border border-amber-500/20">
@@ -1386,10 +1386,10 @@ export function Sidebar() {
             <header className="flex h-[72px] items-center border-b border-sidebar-border px-5">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md">
-                  <span className="text-base font-bold">Ó</span>
+                  <span className="text-base font-bold">HB</span>
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-base font-semibold text-sidebar-foreground">Ótica SaaS</span>
+                  <span className="text-base font-semibold text-sidebar-foreground">HBVisionX</span>
                   {isPdv ? (
                     <span className="mt-1 inline-flex w-fit rounded-full bg-orange-500/10 px-2 py-0.5 text-[10px] font-semibold text-orange-200 ring-1 ring-orange-400/30">
                       PDV

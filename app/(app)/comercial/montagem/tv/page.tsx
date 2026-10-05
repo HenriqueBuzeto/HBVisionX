@@ -137,7 +137,7 @@ export default function OpticalAssemblyTvPage() {
 
       {/* TV Footer Notification */}
       <div className="mt-6 border-t border-slate-800 pt-4 text-center text-xs text-slate-500">
-        ERP Ótica SaaS · Modo TV Oficina · Atualização automática a cada 30 segundos · RBAC estrito sem exposição financeira.
+        HBVisionX · Modo TV Oficina · Atualização automática a cada 30 segundos · RBAC estrito sem exposição financeira.
       </div>
     </div>
   );

@@ -53,10 +53,10 @@ export default function ForgotPasswordPage() {
         {/* Header Logo */}
         <div className="flex items-center gap-2 mb-6">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 shadow-[0_4px_12px_rgba(249,115,22,0.25)]">
-            <span className="text-base font-bold text-white">Ó</span>
+            <span className="text-base font-bold text-white">HB</span>
           </div>
           <span className="text-base font-bold tracking-tight text-foreground bg-gradient-to-r from-zinc-900 to-zinc-600 dark:from-white dark:to-zinc-400 bg-clip-text text-transparent">
-            ÓticasSaaS
+            HBVisionX
           </span>
         </div>
 

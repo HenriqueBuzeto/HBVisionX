@@ -11,8 +11,8 @@ import { AuthProvider } from "@/components/providers/AuthProvider";
 import { SecurityProvider } from "@/components/providers/SecurityProvider";
 
 export const metadata: Metadata = {
-  title: "Ótica SaaS",
-  description: "Plataforma de gestão óptica."
+  title: "HBVisionX",
+  description: "Plataforma de gestão óptica inteligente e de alta performance."
 };
 
 export default function RootLayout({

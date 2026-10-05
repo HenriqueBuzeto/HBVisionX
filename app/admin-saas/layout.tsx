@@ -24,7 +24,7 @@ export default function AdminSaasLayout({ children }: { children: React.ReactNod
   const [adminName, setAdminName] = useState("Admin Master");
 
   useEffect(() => {
-    document.title = "Ótica SaaS - Admin";
+    document.title = "HBVisionX - Admin";
   }, []);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState([
@@ -71,7 +71,7 @@ export default function AdminSaasLayout({ children }: { children: React.ReactNod
               A
             </div>
             <span className="font-semibold tracking-wide text-lg bg-gradient-to-r from-slate-100 to-slate-400 bg-clip-text text-transparent">
-              ÓticaSaaS <span className="text-cyan-400 text-xs font-mono ml-1 px-1.5 py-0.5 rounded border border-cyan-500/30 bg-cyan-950/30">ADMIN</span>
+              HBVisionX <span className="text-cyan-400 text-xs font-mono ml-1 px-1.5 py-0.5 rounded border border-cyan-500/30 bg-cyan-950/30">ADMIN</span>
             </span>
           </div>
         </div>
