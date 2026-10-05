@@ -170,16 +170,13 @@ function SelectItem({
         "relative flex w-full cursor-default items-center",
         "rounded-[10px]",
         "px-3 py-2.5",
-        "text-[14px] font-medium",
-        "text-zinc-900",
+        "text-[14px] font-semibold",
+        "text-zinc-900 dark:text-slate-100",
         "outline-none select-none",
         "transition-colors duration-150 ease-out",
-        "focus:bg-[rgba(249,115,22,0.08)] focus:text-zinc-900",
-        "data-[state=checked]:bg-[rgba(249,115,22,0.12)] data-[state=checked]:text-[#c2410c] data-[state=checked]:font-medium",
+        "focus:bg-slate-100 focus:text-slate-900 dark:focus:bg-slate-800 dark:focus:text-white",
+        "data-[state=checked]:bg-orange-500/15 data-[state=checked]:text-orange-600 dark:data-[state=checked]:bg-orange-500/20 dark:data-[state=checked]:text-orange-400 font-bold",
         "data-disabled:pointer-events-none data-disabled:opacity-50",
-        "dark:text-zinc-100 dark:focus:text-zinc-100",
-        "dark:focus:bg-[rgba(249,115,22,0.10)]",
-        "dark:data-[state=checked]:bg-[rgba(249,115,22,0.16)] dark:data-[state=checked]:text-orange-200",
         className
       )}
       {...props}

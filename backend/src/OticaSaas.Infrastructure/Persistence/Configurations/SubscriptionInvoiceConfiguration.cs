@@ -61,6 +61,12 @@ public sealed class SubscriptionInvoiceConfiguration : IEntityTypeConfiguration<
 
         builder.Property(x => x.OverdueAt);
 
+        builder.Property(x => x.InvoiceNumber).HasMaxLength(100);
+        builder.Property(x => x.BillingCycle).HasMaxLength(50);
+        builder.Property(x => x.CancelledAt);
+        builder.Property(x => x.LastNotificationSentAt);
+        builder.Property(x => x.PixQrCode).HasMaxLength(2000);
+
         builder.Property(x => x.CreatedAt)
             .HasDefaultValueSql("now()");
 

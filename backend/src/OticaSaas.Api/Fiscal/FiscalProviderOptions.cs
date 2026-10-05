@@ -3,7 +3,8 @@ namespace OticaSaas.Api.Fiscal;
 public enum FiscalProviderType
 {
     Fake = 0,
-    FocusNFe = 1
+    FocusNFe = 1,
+    Mock = 2
 }
 
 public enum FiscalEnvironment

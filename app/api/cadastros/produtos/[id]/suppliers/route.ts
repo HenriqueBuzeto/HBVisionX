@@ -1,0 +1,25 @@
+import { NextRequest, NextResponse } from "next/server";
+import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const { res, payload } = await fetchBackendJson({
+      path: `/catalog/products/${encodeURIComponent(params.id)}/suppliers`,
+      method: "POST",
+      body,
+      requestHeaders: request.headers
+    });
+
+    if (!res.ok) {
+      return NextResponse.json(payload ?? { message: "Erro ao adicionar fornecedor" }, { status: res.status });
+    }
+
+    return NextResponse.json(payload, { status: 201 });
+  } catch (err: any) {
+    return NextResponse.json({ message: err?.message ?? "Erro" }, { status: 400 });
+  }
+}

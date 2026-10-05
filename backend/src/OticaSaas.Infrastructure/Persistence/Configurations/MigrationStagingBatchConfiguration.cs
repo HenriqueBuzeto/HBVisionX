@@ -31,6 +31,9 @@ public sealed class MigrationStagingBatchConfiguration : IEntityTypeConfiguratio
         builder.Property(x => x.CreatedAt)
             .HasDefaultValueSql("now()");
 
+        builder.Property(x => x.TenantId)
+            .IsRequired();
+
         builder.HasIndex(x => x.MigrationJobId)
             .HasDatabaseName("ix_migration_staging_batches_job_id");
 

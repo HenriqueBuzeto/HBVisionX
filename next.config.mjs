@@ -14,6 +14,9 @@ const nextConfig = {
       }
     ]
   },
+  experimental: {
+    optimizePackageImports: ['lucide-react']
+  },
   webpack: (config, { dev }) => {
     // Evita corrupção de cache/chunks no Windows em modo dev
     if (dev) {

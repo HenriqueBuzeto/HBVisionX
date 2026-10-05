@@ -6,10 +6,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { createRegistryAdapter, type RegistryEntityStatus } from "@/features/registry/adapters";
+import { toast } from "sonner";
 import { clienteDataSchema, type ClienteDataValues } from "@/features/registry/entities/clientes/schemas";
-import { mockClientes } from "@/features/registry/entities/clientes/mocks";
-import { buildAuthHeaders, useMockAuthContext } from "@/features/registry/security/mockAuth";
-import { can, getFieldAccess } from "@/features/registry/security/policyEngine";
+import { getFieldAccess, type FieldAccessMode } from "@/features/registry/security/policyEngine";
 import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
 import { RegistryHeader } from "@/components/registry/RegistryHeader";
 import { RegistryActionsBar } from "@/components/registry/RegistryActionsBar";
@@ -25,6 +24,7 @@ import { TagInput } from "@/components/registry/fields/TagInput";
 import { RegistryNotesPanel } from "@/components/registry/RegistryNotesPanel";
 import { RegistryAttachmentsPanel } from "@/components/registry/RegistryAttachmentsPanel";
 import { Button } from "@/components/ui/button";
+import { usePermissions } from "@/hooks/usePermissions";
 import { PermissionBadge } from "@/components/registry/security/PermissionBadge";
 import { RestrictedHint } from "@/components/registry/security/RestrictedHint";
 
@@ -54,10 +54,9 @@ function nextSequentialCode(existingCodes: string[]) {
 
 export default function ClientesCreatePage() {
   const router = useRouter();
-  const auth = useMockAuthContext();
   const adapter = useMemo(
-    () => createRegistryAdapter<ClienteDataValues>("clientes", "", { headers: buildAuthHeaders(auth) }),
-    [auth]
+    () => createRegistryAdapter<ClienteDataValues>("clientes"),
+    []
   );
 
   const [saving, setSaving] = useState(false);
@@ -93,9 +92,10 @@ export default function ClientesCreatePage() {
   const { register, control, handleSubmit, formState, setValue, watch } = form;
   const notesValue = watch("notes");
 
-  const canCreate = can(auth, "customer.create").allowed;
-  const nameAccess = getFieldAccess(auth, "name");
-  const documentAccess = getFieldAccess(auth, "document");
+  const { can } = usePermissions();
+  const canCreate = can("customers.create");
+  const nameAccess: { mode: FieldAccessMode; reason?: string } = { mode: "edit" };
+  const documentAccess: { mode: FieldAccessMode; reason?: string } = { mode: "edit" };
 
   useEffect(() => {
     let alive = true;
@@ -108,8 +108,7 @@ export default function ClientesCreatePage() {
         if (!alive) return;
         setValue("code", next, { shouldValidate: true, shouldDirty: false });
       } catch {
-        const existing = (mockClientes ?? []).map((it) => it.data?.code ?? "");
-        const next = nextSequentialCode(existing);
+        const next = "1";
         if (!alive) return;
         setValue("code", next, { shouldValidate: true, shouldDirty: false });
       } finally {
@@ -132,7 +131,18 @@ export default function ClientesCreatePage() {
         status: "active" as RegistryEntityStatus,
         notes: values.notes ?? ""
       });
+      toast.success("Cliente cadastrado com sucesso!");
       router.push(`/cadastros/clientes/${created.id}`);
+    } catch (err: any) {
+      if (err?.status === 409 || err?.message?.includes("CPF") || err?.message?.includes("já cadastrado")) {
+        toast.error("Conflito de Cadastro (409)", {
+          description: "Já existe um cliente cadastrado com este CPF/CNPJ."
+        });
+      } else {
+        toast.error("Erro ao cadastrar cliente", {
+          description: err?.message || "Verifique os dados e tente novamente."
+        });
+      }
     } finally {
       setSaving(false);
     }
@@ -171,7 +181,6 @@ export default function ClientesCreatePage() {
       }
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <PermissionBadge kind="sensitive">Perfil: {auth.role}</PermissionBadge>
         {!canCreate ? <PermissionBadge kind="readonly">Sem permissão para criar</PermissionBadge> : null}
       </div>
 

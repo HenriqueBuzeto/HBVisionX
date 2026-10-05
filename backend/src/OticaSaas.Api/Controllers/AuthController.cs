@@ -48,24 +48,68 @@ public sealed class AuthController : ControllerBase
             return Unauthorized(new { message = "Credenciais inválidas." });
         }
 
-        var user = await _dbContext.Users
+        var cleanEmail = request.Email.Trim().ToLowerInvariant();
+
+        var identifier = !string.IsNullOrWhiteSpace(request.CompanyCode) 
+            ? request.CompanyCode.Trim().ToLowerInvariant() 
+            : (!string.IsNullOrWhiteSpace(request.TenantSlug) ? request.TenantSlug.Trim().ToLowerInvariant() : null);
+
+        Guid? targetTenantId = request.TenantId;
+        if (targetTenantId == null && !string.IsNullOrWhiteSpace(identifier))
+        {
+            var tenant = await _dbContext.Tenants
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => (t.DomainSlug != null && t.DomainSlug.ToLower() == identifier) || 
+                                          (t.CnpjRoot != null && t.CnpjRoot.ToLower() == identifier) ||
+                                          t.Name.ToLower() == identifier, cancellationToken);
+            if (tenant != null)
+            {
+                targetTenantId = tenant.Id;
+            }
+        }
+
+
+
+        if (targetTenantId == null && Request.Headers.TryGetValue("X-Tenant-Id", out var headerVals) && Guid.TryParse(headerVals.FirstOrDefault(), out var headerTid))
+        {
+            targetTenantId = headerTid;
+        }
+
+        var usersQuery = _dbContext.Users
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Email == request.Email && u.DeletedAt == null, cancellationToken);
+            .Where(u => u.Email.ToLower() == cleanEmail && u.DeletedAt == null);
 
-        if (user == null)
+        if (targetTenantId.HasValue && targetTenantId.Value != Guid.Empty)
+        {
+            usersQuery = usersQuery.Where(u => u.TenantId == targetTenantId.Value);
+        }
+
+        var candidateUsers = await usersQuery.ToListAsync(cancellationToken);
+
+        if (candidateUsers.Count == 0)
         {
             return Unauthorized(new { message = "Credenciais inválidas." });
         }
 
-        // Validar senha com BCrypt
-        if (!PasswordHasher.Verify(request.Password, user.PasswordHash))
+        // Validar hash de senha com BCrypt estrito entre os usuários encontrados
+        var validUsers = candidateUsers
+            .Where(u => !string.IsNullOrWhiteSpace(u.PasswordHash) && PasswordHasher.Verify(request.Password, u.PasswordHash))
+            .ToList();
+
+        if (validUsers.Count == 0)
         {
+            _logger.LogWarning("Falha de autenticação para {Email}: credenciais inválidas.", cleanEmail);
             return Unauthorized(new { message = "Credenciais inválidas." });
         }
+
+        var user = validUsers[0];
+
+
 
         // Validar se o usuário está ativo
-        if (user.Status != "active")
+        if (!string.IsNullOrWhiteSpace(user.Status) && user.Status.ToLowerInvariant() != "active")
         {
+            _logger.LogWarning("Usuário {Email} inativo. Status: {Status}", cleanEmail, user.Status);
             return Unauthorized(new { message = "Usuário inativo." });
         }
 
@@ -81,48 +125,8 @@ public sealed class AuthController : ControllerBase
             .Where(up => up.UserId == user.Id && up.TenantId == user.TenantId)
             .ToListAsync(cancellationToken);
 
-        // Determinar role baseado nos perfis
-        string role = "atendimento"; // default
-        if (userProfiles.Any(up => up.Profile.Name == "Admin Master" || up.Profile.Name == "Admin"))
-        {
-            role = "administrador";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Gerente"))
-        {
-            role = "gerente";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Financeiro"))
-        {
-            role = "financeiro";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Fiscal"))
-        {
-            role = "fiscal";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Vendedor"))
-        {
-            role = "vendedor";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Caixa"))
-        {
-            role = "caixa";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Balconista"))
-        {
-            role = "recepcao";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Supervisor"))
-        {
-            role = "supervisor";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Auditor"))
-        {
-            role = "auditor";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Leitura"))
-        {
-            role = "leitura";
-        }
+        // Determinar role canônica baseado nos perfis
+        string role = DetermineRole(user, userProfiles);
 
         var (accessToken, expiresAt) = _jwtTokenService.CreateAccessToken(user.Id, user.TenantId, user.Email, role);
         var refreshToken = JwtTokenService.CreateRefreshToken();
@@ -163,15 +167,90 @@ public sealed class AuthController : ControllerBase
 
     [HttpPost("refresh")]
     [AllowAnonymous]
-    public async Task<IActionResult> Refresh([FromBody] RefreshRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Refresh([FromBody] RefreshRequest? request, CancellationToken cancellationToken)
     {
+        string? tokenStr = request?.RefreshToken;
+        if (string.IsNullOrWhiteSpace(tokenStr))
+        {
+            tokenStr = Request.Cookies["refresh_token"] 
+                    ?? Request.Cookies["refreshToken"] 
+                    ?? Request.Cookies["__Host-refresh_token"];
+        }
+
+        if (string.IsNullOrWhiteSpace(tokenStr))
+        {
+            return Unauthorized(new { message = "Refresh token ausente." });
+        }
+
         var refreshToken = await _dbContext.RefreshTokens
             .Include(rt => rt.User)
-            .FirstOrDefaultAsync(rt => rt.TokenHash == request.RefreshToken && rt.RevokedAt == null, cancellationToken);
+            .FirstOrDefaultAsync(rt => rt.TokenHash == tokenStr, cancellationToken);
 
-        if (refreshToken == null || refreshToken.ExpiresAt < DateTimeOffset.UtcNow)
+        if (refreshToken == null)
         {
-            return Unauthorized(new { message = "Refresh token inválido ou expirado." });
+            return Unauthorized(new { message = "Refresh token inválido." });
+        }
+
+        // SEGURANÇA: Detecção de Reuso de Refresh Token & Tolerância a Concorrência Multi-Aba
+        if (refreshToken.RevokedAt != null)
+        {
+            const int gracePeriodSeconds = 30;
+            if (refreshToken.RevokedAt.Value >= DateTimeOffset.UtcNow.AddSeconds(-gracePeriodSeconds))
+            {
+                // CONCORRÊNCIA LEGÍTIMA ENTRE ABAS (GRACE PERIOD):
+                // O token acabou de ser rotacionado por uma aba paralela há menos de 30s.
+                // Reemitimos o token de acesso válido sem penalizar a sessão legítima.
+                var concurrentUser = refreshToken.User;
+                if (concurrentUser != null && concurrentUser.DeletedAt == null && !concurrentUser.IsLocked)
+                {
+                    var uProfiles = await _dbContext.UserProfiles
+                        .Include(up => up.Profile)
+                        .Where(up => up.UserId == refreshToken.UserId && up.TenantId == refreshToken.TenantId)
+                        .ToListAsync(cancellationToken);
+
+                    string r = DetermineRole(concurrentUser, uProfiles);
+                    var (aToken, aExp) = _jwtTokenService.CreateAccessToken(refreshToken.UserId, refreshToken.TenantId, concurrentUser.Email, r);
+
+                    return Ok(new
+                    {
+                        data = new
+                        {
+                            accessToken = aToken,
+                            accessTokenExpiresInSeconds = (aExp - DateTimeOffset.UtcNow).TotalSeconds,
+                            refreshToken = tokenStr,
+                            refreshTokenExpiresInSeconds = 14 * 24 * 60 * 60
+                        }
+                    });
+                }
+            }
+
+            // FORA DO GRACE PERIOD: REPLAY ATTACK / REUSO MALICIOSO
+            _logger.LogWarning("ALERTA DE SEGURANÇA: Tentativa de reuso de Refresh Token revogado fora da janela de tolerância para o usuário {UserId}. Revogando sessões ativas.", refreshToken.UserId);
+            
+            var activeTokens = await _dbContext.RefreshTokens
+                .Where(rt => rt.UserId == refreshToken.UserId && rt.RevokedAt == null)
+                .ToListAsync(cancellationToken);
+
+            foreach (var t in activeTokens)
+            {
+                t.RevokedAt = DateTimeOffset.UtcNow;
+            }
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            return Unauthorized(new { message = "Tentativa de reuso de sessão detectada. A sessão foi invalidada por segurança." });
+        }
+
+
+        if (refreshToken.ExpiresAt < DateTimeOffset.UtcNow)
+        {
+            return Unauthorized(new { message = "Refresh token expirado." });
+        }
+
+        var user = refreshToken.User;
+        if (user == null || user.DeletedAt != null || user.IsLocked || (!string.IsNullOrWhiteSpace(user.Status) && user.Status.ToLowerInvariant() != "active"))
+        {
+            return Unauthorized(new { message = "Usuário inativo ou bloqueado." });
         }
 
         // Buscar perfis do usuário para determinar role
@@ -180,57 +259,31 @@ public sealed class AuthController : ControllerBase
             .Where(up => up.UserId == refreshToken.UserId && up.TenantId == refreshToken.TenantId)
             .ToListAsync(cancellationToken);
 
-        // Determinar role baseado nos perfis
-        string role = "atendimento"; // default
-        if (userProfiles.Any(up => up.Profile.Name == "Admin Master" || up.Profile.Name == "Admin"))
+        // Determinar role canônica baseado nos perfis
+        string role = DetermineRole(user, userProfiles);
+
+        // ROTAÇÃO: Invalida o token atual consumido e gera um novo
+        refreshToken.RevokedAt = DateTimeOffset.UtcNow;
+
+        var nextRefreshToken = JwtTokenService.CreateRefreshToken();
+        var nextRefreshTokenEntity = new RefreshToken
         {
-            role = "administrador";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Gerente"))
-        {
-            role = "gerente";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Financeiro"))
-        {
-            role = "financeiro";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Fiscal"))
-        {
-            role = "fiscal";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Vendedor"))
-        {
-            role = "vendedor";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Caixa"))
-        {
-            role = "caixa";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Balconista"))
-        {
-            role = "recepcao";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Supervisor"))
-        {
-            role = "supervisor";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Auditor"))
-        {
-            role = "auditor";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Leitura"))
-        {
-            role = "leitura";
-        }
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            TenantId = user.TenantId,
+            TokenHash = nextRefreshToken,
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(14),
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+
+        _dbContext.RefreshTokens.Add(nextRefreshTokenEntity);
+        await _dbContext.SaveChangesAsync(cancellationToken);
 
         var (accessToken, expiresAt) = _jwtTokenService.CreateAccessToken(
             refreshToken.UserId,
             refreshToken.TenantId,
-            refreshToken.User.Email,
+            user.Email,
             role);
-
-        // Não invalidar o refresh token existente para evitar problemas de concorrência
-        // O frontend pode fazer múltiplas requisições simultâneas com o mesmo refresh token
 
         return Ok(new
         {
@@ -238,11 +291,12 @@ public sealed class AuthController : ControllerBase
             {
                 accessToken,
                 accessTokenExpiresInSeconds = (expiresAt - DateTimeOffset.UtcNow).TotalSeconds,
-                refreshToken = request.RefreshToken,
-                refreshTokenExpiresInSeconds = (refreshToken.ExpiresAt - DateTimeOffset.UtcNow).TotalSeconds
+                refreshToken = nextRefreshToken,
+                refreshTokenExpiresInSeconds = 14 * 24 * 60 * 60
             }
         });
     }
+
 
     [HttpPost("logout")]
     [Authorize]
@@ -297,48 +351,14 @@ public sealed class AuthController : ControllerBase
             .Where(up => up.UserId == user.Id && up.TenantId == user.TenantId)
             .ToListAsync(cancellationToken);
 
-        // Determinar role baseado nos perfis
-        string role = "atendimento"; // default
-        if (userProfiles.Any(up => up.Profile.Name == "Admin Master" || up.Profile.Name == "Admin"))
-        {
-            role = "administrador";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Gerente"))
-        {
-            role = "gerente";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Financeiro"))
-        {
-            role = "financeiro";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Fiscal"))
-        {
-            role = "fiscal";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Vendedor"))
-        {
-            role = "vendedor";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Caixa"))
-        {
-            role = "caixa";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Balconista"))
-        {
-            role = "recepcao";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Supervisor"))
-        {
-            role = "supervisor";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Auditor"))
-        {
-            role = "auditor";
-        }
-        else if (userProfiles.Any(up => up.Profile.Name == "Leitura"))
-        {
-            role = "leitura";
-        }
+        string role = DetermineRole(user, userProfiles);
+        var primaryProfile = userProfiles
+            .Select(up => up.Profile)
+            .FirstOrDefault(p => p != null && !string.IsNullOrWhiteSpace(p.Name));
+
+        string groupName = user.IsTenantDirector
+            ? "Diretor"
+            : (primaryProfile?.Name ?? user.JobTitle ?? (char.ToUpper(role[0]) + role[1..]));
 
         // Buscar branchId do usuário
         string branchId = user.PrimaryBranchId?.ToString() ?? "Matriz";
@@ -352,6 +372,9 @@ public sealed class AuthController : ControllerBase
                 name = user.Name,
                 tenantId = user.TenantId,
                 role = role,
+                groupName = groupName,
+                jobTitle = user.JobTitle ?? groupName,
+                isTenantDirector = user.IsTenantDirector,
                 branchId = branchId,
                 branchScopeMode = "local",
                 allowedBranchIds = new[] { branchId },
@@ -387,6 +410,25 @@ public sealed class AuthController : ControllerBase
             data = new
             {
                 permissions = permissionCodes
+            }
+        });
+    }
+
+    [HttpGet("capabilities")]
+    [Authorize]
+    public async Task<IActionResult> MyCapabilities(CancellationToken cancellationToken)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+
+        var tenantFeatureService = _serviceProvider.GetRequiredService<TenantFeatureService>();
+        var fiscalEnabled = await tenantFeatureService.IsFiscalEnabledAsync(tenantId, cancellationToken);
+
+        return Ok(new
+        {
+            data = new
+            {
+                fiscalEnabled = fiscalEnabled,
+                nfceEmissionAvailable = false // Phase 2 capability rule: always false
             }
         });
     }
@@ -427,26 +469,31 @@ public sealed class AuthController : ControllerBase
                 return BadRequest(new { code = "DOMAIN_SLUG_EXISTS", message = "Domínio já está em uso.", details = new { domainSlug = request.DomainSlug } });
             }
 
-            // Verificar se email já existe
+            // Gerar internalEmail e internalEmailDomain
+            var internalEmailDomain = $"{request.DomainSlug}.oticasaas.com";
+            var internalEmail = $"{request.FirstName.Trim().ToLower().Replace(" ", "")}.{request.LastName.Trim().ToLower().Replace(" ", "")}@{request.DomainSlug}.com";
+
+            // Verificar se email de login gerado já existe no sistema
             var existingUser = await _dbContext.Users
                 .AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Email == request.SecondaryEmail && u.DeletedAt == null, cancellationToken);
+                .FirstOrDefaultAsync(u => u.Email == internalEmail && u.DeletedAt == null, cancellationToken);
 
             if (existingUser != null)
             {
-                _logger.LogWarning("Signup-v2 falhou: email já cadastrado {Email}", request.SecondaryEmail);
-                return BadRequest(new { code = "EMAIL_EXISTS", message = "Email já cadastrado.", details = new { email = request.SecondaryEmail } });
+                _logger.LogWarning("Signup-v2 falhou: email de login já cadastrado {Email}", internalEmail);
+                return BadRequest(new { code = "EMAIL_EXISTS", message = "O e-mail de login gerado para esta empresa já está em uso.", details = new { email = internalEmail } });
             }
-
-            // Gerar internalEmail e internalEmailDomain
-            var internalEmailDomain = $"{request.DomainSlug}.oticasaas.com";
-            var internalEmail = $"{request.FirstName.ToLower()}.{request.LastName.ToLower()}@{internalEmailDomain}";
 
             // Criar Tenant
             var tenant = new OticaSaas.Domain.Entities.Tenant
             {
                 Id = Guid.NewGuid(),
                 Name = request.TradeName,
+                DomainSlug = request.DomainSlug,
+                InternalEmailDomain = internalEmailDomain,
+                BillingEmail = request.SecondaryEmail,
+                PlanCode = request.PlanCode,
+                CnpjRoot = normalizedCnpj.Length >= 8 ? normalizedCnpj.Substring(0, 8) : normalizedCnpj,
                 Status = "active",
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow
@@ -478,7 +525,7 @@ public sealed class AuthController : ControllerBase
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenant.Id,
-                Email = request.SecondaryEmail,
+                Email = internalEmail,
                 Name = $"{request.FirstName} {request.LastName}",
                 FirstName = request.FirstName,
                 LastName = request.LastName,
@@ -494,6 +541,7 @@ public sealed class AuthController : ControllerBase
                 MfaEnabled = false,
                 IsLocked = false,
                 InvalidLoginAttempts = 0,
+                IsTenantDirector = true,
                 Status = "active",
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow
@@ -603,10 +651,42 @@ public sealed class AuthController : ControllerBase
 
         return cnpj.EndsWith(digito1.ToString() + digito2.ToString());
     }
+
+    private static string DetermineRole(User user, List<UserProfile> userProfiles)
+    {
+        if (user.IsTenantDirector) return "administrador";
+
+        var profileNames = userProfiles.Select(p => p.Profile?.Name ?? "").ToList();
+
+        if (profileNames.Any(n => n.Contains("Admin", StringComparison.OrdinalIgnoreCase) || n.Contains("Diretor", StringComparison.OrdinalIgnoreCase)))
+            return "administrador";
+        if (profileNames.Any(n => n.Contains("Gerente", StringComparison.OrdinalIgnoreCase)))
+            return "gerente";
+        if (profileNames.Any(n => n.Contains("Supervisor", StringComparison.OrdinalIgnoreCase)))
+            return "supervisor";
+        if (profileNames.Any(n => n.Contains("Controladoria", StringComparison.OrdinalIgnoreCase)))
+            return "controladoria";
+        if (profileNames.Any(n => n.Contains("Financeiro", StringComparison.OrdinalIgnoreCase)))
+            return "financeiro";
+        if (profileNames.Any(n => n.Contains("Fiscal", StringComparison.OrdinalIgnoreCase)))
+            return "fiscal";
+        if (profileNames.Any(n => n.Contains("Vendedor", StringComparison.OrdinalIgnoreCase) || n.Contains("Consultor", StringComparison.OrdinalIgnoreCase)))
+            return "vendedor";
+        if (profileNames.Any(n => n.Contains("Caixa", StringComparison.OrdinalIgnoreCase)))
+            return "caixa";
+        if (profileNames.Any(n => n.Contains("Estoque", StringComparison.OrdinalIgnoreCase)))
+            return "estoquista";
+        if (profileNames.Any(n => n.Contains("Compras", StringComparison.OrdinalIgnoreCase)))
+            return "compras";
+        if (profileNames.Any(n => n.Contains("Governança", StringComparison.OrdinalIgnoreCase)))
+            return "governanca";
+
+        return "atendimento";
+    }
 }
 
-public record LoginRequest(string Email, string Password, bool RememberMe = false);
-public record RefreshRequest(string RefreshToken);
+public record LoginRequest(string Email, string Password, bool RememberMe = false, string? CompanyCode = null, string? TenantSlug = null, Guid? TenantId = null);
+public record RefreshRequest(string? RefreshToken = null);
 public record LogoutRequest();
 public record SignupV2Request(
     string TradeName,

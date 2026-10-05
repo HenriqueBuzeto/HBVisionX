@@ -1,0 +1,314 @@
+{
+  "Name": "StockPositionReport",
+  "Body": {
+    "ReportItems": [
+      {
+        "Type": "textbox",
+        "Name": "ReportTitle",
+        "Value": "=Parameters!Title.Value",
+        "Style": {
+          "FontSize": "16pt",
+          "FontWeight": "Bold",
+          "Color": "#0F172A",
+          "TextAlign": "Center"
+        },
+        "Top": "0.15in",
+        "Left": "0in",
+        "Width": "10.6in",
+        "Height": "0.3in"
+      },
+      {
+        "Type": "textbox",
+        "Name": "ReportSubtitle",
+        "Value": "=\"Empresa: \" & Parameters!TenantName.Value & \" | Filial/Escopo: \" & Parameters!BranchScope.Value & \" | Filtro Status: \" & Parameters!StatusFilter.Value & \" | Emissão: \" & Parameters!GeneratedAt.Value",
+        "Style": {
+          "FontSize": "8.5pt",
+          "Color": "#475569",
+          "TextAlign": "Center"
+        },
+        "Top": "0.45in",
+        "Left": "0in",
+        "Width": "10.6in",
+        "Height": "0.2in"
+      },
+      {
+        "Type": "table",
+        "Name": "StockPositionTable",
+        "Top": "0.75in",
+        "Left": "0in",
+        "Width": "10.6in",
+        "Height": "0.5in",
+        "DataSetName": "StockRows",
+        "Header": {
+          "TableRows": [
+            {
+              "Height": "0.25in",
+              "TableCells": [
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Sku",
+                    "Value": "SKU",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8pt", "BackgroundColor": "#F1F5F9", "PaddingLeft": "3pt" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Product",
+                    "Value": "Produto",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8pt", "BackgroundColor": "#F1F5F9", "PaddingLeft": "3pt" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Brand",
+                    "Value": "Marca",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8pt", "BackgroundColor": "#F1F5F9", "PaddingLeft": "3pt" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Branch",
+                    "Value": "Filial",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8pt", "BackgroundColor": "#F1F5F9", "PaddingLeft": "3pt" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Warehouse",
+                    "Value": "Depósito",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8pt", "BackgroundColor": "#F1F5F9", "PaddingLeft": "3pt" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Physical",
+                    "Value": "Físico",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8pt", "TextAlign": "Right", "BackgroundColor": "#F1F5F9" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Reserved",
+                    "Value": "Reserv.",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8pt", "TextAlign": "Right", "BackgroundColor": "#F1F5F9" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Available",
+                    "Value": "Disponível",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8pt", "TextAlign": "Right", "BackgroundColor": "#F1F5F9" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Min",
+                    "Value": "Mín.",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8pt", "TextAlign": "Right", "BackgroundColor": "#F1F5F9" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Cost",
+                    "Value": "Custo Médio",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8pt", "TextAlign": "Right", "BackgroundColor": "#F1F5F9" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_TotalValue",
+                    "Value": "Valor Estoque",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8pt", "TextAlign": "Right", "BackgroundColor": "#F1F5F9", "PaddingRight": "3pt" }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "Details": {
+          "TableRows": [
+            {
+              "Height": "0.22in",
+              "TableCells": [
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Sku",
+                    "Value": "=Fields!sku.Value",
+                    "Style": { "FontSize": "7.5pt", "PaddingLeft": "3pt" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Product",
+                    "Value": "=Fields!productName.Value",
+                    "Style": { "FontSize": "7.5pt", "PaddingLeft": "3pt" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Brand",
+                    "Value": "=Fields!brandName.Value",
+                    "Style": { "FontSize": "7.5pt", "PaddingLeft": "3pt" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Branch",
+                    "Value": "=Fields!branchName.Value",
+                    "Style": { "FontSize": "7.5pt", "PaddingLeft": "3pt" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Warehouse",
+                    "Value": "=Fields!warehouseName.Value",
+                    "Style": { "FontSize": "7.5pt", "PaddingLeft": "3pt" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Physical",
+                    "Value": "=Fields!physical.Value",
+                    "Style": { "FontSize": "7.5pt", "TextAlign": "Right" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Reserved",
+                    "Value": "=Fields!reserved.Value",
+                    "Style": { "FontSize": "7.5pt", "TextAlign": "Right", "Color": "#E11D48" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Available",
+                    "Value": "=Fields!available.Value",
+                    "Style": { "FontSize": "7.5pt", "FontWeight": "Bold", "TextAlign": "Right", "Color": "#059669" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Min",
+                    "Value": "=Fields!minStock.Value",
+                    "Style": { "FontSize": "7.5pt", "TextAlign": "Right", "Color": "#64748B" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Cost",
+                    "Value": "=Fields!averageCostFormatted.Value",
+                    "Style": { "FontSize": "7.5pt", "TextAlign": "Right", "Color": "#475569" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_TotalValue",
+                    "Value": "=Fields!inventoryValueFormatted.Value",
+                    "Style": { "FontSize": "7.5pt", "FontWeight": "Bold", "TextAlign": "Right", "PaddingRight": "3pt" }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Page": {
+    "PageHeader": {
+      "Height": "0.25in",
+      "ReportItems": [
+        {
+          "Type": "textbox",
+          "Name": "HeaderNote",
+          "Value": "Ótica ERP SaaS — Documento de Posição Operacional de Estoque (Estoque V2)",
+          "Style": { "FontSize": "7pt", "Color": "#94A3B8" },
+          "Top": "0.02in",
+          "Left": "0in",
+          "Width": "5in",
+          "Height": "0.2in"
+        }
+      ]
+    },
+    "PageFooter": {
+      "Height": "0.3in",
+      "ReportItems": [
+        {
+          "Type": "textbox",
+          "Name": "FooterGeneratedAt",
+          "Value": "=\"Gerado em: \" & Parameters!GeneratedAt.Value",
+          "Style": { "FontSize": "7pt", "Color": "#64748B" },
+          "Top": "0.05in",
+          "Left": "0in",
+          "Width": "5in",
+          "Height": "0.2in"
+        },
+        {
+          "Type": "textbox",
+          "Name": "FooterPageNumber",
+          "Value": "=\"Página \" & Globals!PageNumber & \" de \" & Globals!TotalPages",
+          "Style": { "FontSize": "7pt", "Color": "#64748B", "TextAlign": "Right" },
+          "Top": "0.05in",
+          "Left": "6.6in",
+          "Width": "4in",
+          "Height": "0.2in"
+        }
+      ]
+    },
+    "PaperSize": "A4",
+    "Orientation": "Landscape",
+    "Margins": {
+      "Top": "0.4in",
+      "Bottom": "0.4in",
+      "Left": "0.4in",
+      "Right": "0.4in"
+    }
+  },
+  "DataSets": [
+    {
+      "Name": "StockRows",
+      "Fields": [
+        { "Name": "sku", "DataField": "sku" },
+        { "Name": "productName", "DataField": "productName" },
+        { "Name": "brandName", "DataField": "brandName" },
+        { "Name": "branchName", "DataField": "branchName" },
+        { "Name": "warehouseName", "DataField": "warehouseName" },
+        { "Name": "physical", "DataField": "physical" },
+        { "Name": "reserved", "DataField": "reserved" },
+        { "Name": "available", "DataField": "available" },
+        { "Name": "minStock", "DataField": "minStock" },
+        { "Name": "averageCostFormatted", "DataField": "averageCostFormatted" },
+        { "Name": "inventoryValueFormatted", "DataField": "inventoryValueFormatted" }
+      ]
+    }
+  ],
+  "ReportParameters": [
+    { "Name": "Title", "DataType": "String" },
+    { "Name": "TenantName", "DataType": "String" },
+    { "Name": "BranchScope", "DataType": "String" },
+    { "Name": "StatusFilter", "DataType": "String" },
+    { "Name": "GeneratedAt", "DataType": "String" }
+  ]
+}

@@ -19,7 +19,12 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(x => x.Status).IsRequired().HasDefaultValue("active");
         builder.Property(x => x.Price).HasPrecision(12, 2);
         builder.Property(x => x.Cost).HasPrecision(12, 2);
+        builder.Property(x => x.ProductType).IsRequired().HasDefaultValue("frame");
         builder.Property(x => x.StockControl).HasDefaultValue(true);
+
+        builder.Property(x => x.Version)
+            .IsConcurrencyToken()
+            .HasDefaultValue(1);
 
         builder.Property(x => x.TaxProfile).HasColumnType("jsonb");
         builder.Property(x => x.Attributes).HasColumnType("jsonb");
@@ -33,13 +38,24 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasIndex(x => new { x.TenantId, x.CreatedAt })
             .HasDatabaseName("ix_products_tenant_created_at_desc");
 
-        // IMPORTANT:
-        // Partial unique index for SKU must be applied via migration manually:
-        // CREATE UNIQUE INDEX ux_products_tenant_sku ON products (tenant_id, sku) WHERE sku IS NOT NULL;
+        // Partial unique index for SKU
+        builder.HasIndex(x => new { x.TenantId, x.Sku })
+            .IsUnique()
+            .HasDatabaseName("ux_products_tenant_sku")
+            .HasFilter("\"sku\" IS NOT NULL AND \"deleted_at\" IS NULL");
+
+        builder.HasIndex(x => new { x.TenantId, x.Id })
+            .HasDatabaseName("ux_products_tenant_id")
+            .IsUnique();
 
         builder.HasOne(x => x.Brand)
             .WithMany()
             .HasForeignKey(x => x.BrandId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.Model)
+            .WithMany()
+            .HasForeignKey(x => x.ModelId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(x => x.Category)

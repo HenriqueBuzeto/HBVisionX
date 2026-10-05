@@ -14,7 +14,6 @@ import { computeSaleTotals, type SaleLineItemLike } from "@/lib/domain/pdv/saleM
 import {
   computeOrderDiscount,
   computePaymentSummary,
-  emitNfceMock,
   type NfceConsumer,
   type NfcePayment,
   type NfcePaymentMethod,
@@ -39,6 +38,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CustomerSearchModal, type CustomerRow } from "@/features/pdv/nfce/components/CustomerSearchModal";
 import { useKeyboardFlow } from "@/features/pdv/nfce/components/useKeyboardFlow";
 import { SefazTransmissionStatus, type TransmissionState } from "@/features/pdv/nfce/components/SefazTransmissionStatus";
+import { PdvCreditGuard } from "@/features/pdv/nfce/components/PdvCreditGuard";
 
 type StepId = "customer" | "commercial" | "review";
 
@@ -159,46 +159,9 @@ export function SaleFinalizeModal({
 
     setTransmission({ status: "transmitting" });
     try {
-      const result = await emitNfceMock({
-        items,
-        consumer,
-        payments,
-        context: {
-          ...context,
-          notes,
-          coupon,
-          orderDiscount: validation.orderDiscount
-        }
-      });
-
-      setTransmission({ status: "authorized", protocol: result.protocol, accessKey: result.accessKey });
-
-      const current =
-        safeGetJSON<
-          Array<{
-            id: string;
-            issuedAt: string;
-            total: number;
-            consumer?: { cpfCnpj?: string; name?: string };
-            accessKey: string;
-            protocol: string;
-          }>
-        >(storageKeys.nfceIssued) ?? [];
-
-      const next = [
-        {
-          id: `nfce_${Date.now()}`,
-          issuedAt: result.issuedAt,
-          total: validation.orderDiscount.total,
-          consumer: { cpfCnpj: consumer.cpfCnpj, name: consumer.name },
-          accessKey: result.accessKey,
-          protocol: result.protocol
-        },
-        ...(Array.isArray(current) ? current : [])
-      ];
-      safeSetJSON(storageKeys.nfceIssued, next);
-
-      onAfterAuthorized();
+      // TODO: Implementar chamada real ao backend para emissão de NFC-e
+      // Por enquanto, a funcionalidade está desabilitada para evitar dados de mockup
+      throw new Error("Emissão de NFC-e não implementada. Configure a integração com SEFAZ.");
     } catch {
       setTransmission({ status: "error", reason: "Falha ao comunicar com a SEFAZ. Tente novamente." });
     } finally {
@@ -419,6 +382,18 @@ export function SaleFinalizeModal({
                         dataFlowBase={10 + idx * 3}
                       />
                     ))}
+                  </div>
+
+                  {/* Integração Nativa com o Motor de Risco de Crédito (PdvCreditGuard) */}
+                  <div className="mt-4 border-t border-border pt-4">
+                    <PdvCreditGuard
+                      tenantId="a1b2c3d4-e5f6-7890-1234-567890abcdef"
+                      customerId="c1b2c3d4-e5f6-7890-1234-567890abcdef"
+                      requestedAmount={order.total}
+                      paymentMethodCode={payments[0]?.method === "credit" ? "CARNE_PROPRIO" : payments[0]?.method === "debit" ? "BOLETO_FATURADO" : "PIX"}
+                      saleDraftId={`PDV-DRAFT-${Date.now()}`}
+                      onReservationCreated={(resId) => console.log("Reserva de crédito criada:", resId)}
+                    />
                   </div>
 
                   <div className="mt-3 grid grid-cols-3 gap-2">

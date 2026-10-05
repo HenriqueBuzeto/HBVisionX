@@ -1,0 +1,17 @@
+import { NextResponse } from "next/server";
+import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
+
+export const runtime = "nodejs";
+
+export async function POST(request: Request, { params }: { params: { branchId: string; id: string } }) {
+  try {
+    const { res, payload } = await fetchBackendJson({
+      path: `/v1/branches/${params.branchId}/financial/payables/${params.id}/cancel`,
+      method: "POST",
+      requestHeaders: request.headers,
+    });
+    return NextResponse.json(payload ?? null, { status: res.status });
+  } catch (err: any) {
+    return NextResponse.json({ message: err?.message ?? "Erro interno no servidor proxy" }, { status: 500 });
+  }
+}

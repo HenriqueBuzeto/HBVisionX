@@ -26,22 +26,31 @@ public sealed class FiscalDocumentConfiguration : IEntityTypeConfiguration<Fisca
         builder.Property(x => x.SefazStatusCode).HasMaxLength(16);
         builder.Property(x => x.SefazMessage).HasMaxLength(1024);
 
+        // New properties mappings
+        builder.Property(x => x.XmlContent).HasColumnType("text");
+        builder.Property(x => x.DanfeContent).HasColumnType("bytea");
+        builder.Property(x => x.ProviderName).HasMaxLength(64);
+        builder.Property(x => x.LastError).HasColumnType("text");
+        builder.Property(x => x.CancellationReason).HasMaxLength(256);
+        builder.Property(x => x.IdempotencyKey).HasMaxLength(128);
+
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
 
         builder.HasIndex(x => x.TenantId)
             .HasDatabaseName("ix_fiscal_documents_tenant_id");
 
-        builder.HasIndex(x => new { x.TenantId, x.BranchId, x.Status })
-            .HasDatabaseName("ix_fiscal_documents_tenant_branch_status");
-
-        builder.HasIndex(x => new { x.TenantId, x.BranchId, x.Model, x.Series, x.Number })
-            .HasDatabaseName("ix_fiscal_documents_tenant_branch_model_series_number");
-
-        builder.HasIndex(x => new { x.TenantId, x.AccessKey })
+        // Unique index: tenant_id + branch_id + sale_id (prevent multiple documents per sale)
+        builder.HasIndex(x => new { x.TenantId, x.BranchId, x.SaleId })
             .IsUnique()
-            .HasDatabaseName("ux_fiscal_documents_tenant_access_key")
-            .HasFilter("\"access_key\" IS NOT NULL AND \"deleted_at\" IS NULL");
+            .HasDatabaseName("ux_fiscal_documents_tenant_branch_sale")
+            .HasFilter("\"sale_id\" IS NOT NULL AND \"deleted_at\" IS NULL");
+
+        // Partial unique index: tenant_id + branch_id + idempotency_key (prevent duplicate submissions)
+        builder.HasIndex(x => new { x.TenantId, x.BranchId, x.IdempotencyKey })
+            .IsUnique()
+            .HasDatabaseName("ux_fiscal_documents_tenant_branch_idempotency")
+            .HasFilter("\"idempotency_key\" IS NOT NULL AND \"deleted_at\" IS NULL");
 
         builder.HasOne(x => x.Branch)
             .WithMany()

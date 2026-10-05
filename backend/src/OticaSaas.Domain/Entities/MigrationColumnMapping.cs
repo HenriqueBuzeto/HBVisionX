@@ -6,11 +6,16 @@ public sealed class MigrationColumnMapping : BaseEntity
 
     public Guid MigrationSourceColumnId { get; set; }
 
-    public string TargetColumn { get; set; } = string.Empty;
+    public string SourceColumnName { get; set; } = string.Empty;
+    public string TargetColumnName { get; set; } = string.Empty;
 
-    public string Confidence { get; set; } = "low";
+    public double Confidence { get; set; }
     public string Status { get; set; } = "suggested";
 
     public MigrationTableMapping? MigrationTableMapping { get; set; }
     public MigrationSourceColumn? MigrationSourceColumn { get; set; }
+
+    public Guid TenantId { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string? TransformationRule { get; set; }
 }

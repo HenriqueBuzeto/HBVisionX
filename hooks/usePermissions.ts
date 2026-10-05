@@ -1,45 +1,41 @@
-// LEGACY_RBAC - Desativado em 26/05/2026
-// Sistema desativou RBAC por permissões. Hook mantido para compatibilidade mas retorna sempre true.
-// Futuramente refazer RBAC do zero com nova arquitetura.
-
+// Hook de permissões enterprise consumindo o SecurityProvider
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useSecurity } from "@/components/providers/SecurityProvider";
+import { useCallback } from "react";
 
-const PERMISSION_COOKIE_NAME = "user_permissions";
-
-type PermissionMap = Record<string, boolean>;
-
-/**
- * Hook global para verificar permissões do usuário.
- * LEGACY_RBAC - Desativado: sempre retorna true (sem verificação de permissões)
- */
 export function usePermissions() {
-  const router = useRouter();
-  const [permissions, setPermissions] = useState<PermissionMap>({});
-  const [isLoaded, setIsLoaded] = useState(true); // LEGACY_RBAC - Já carregado
+  const security = useSecurity();
 
-  // LEGACY_RBAC - Sempre retorna true (sem verificação de permissão)
   const can = useCallback(
-    (module: string, action: string): boolean => {
-      return true;
+    (moduleOrCode: string, action?: string): boolean => {
+      if (!security.isLoaded) return false;
+      if (security.isTenantDirector) return true;
+
+      if (action) {
+        const fullCode = `${moduleOrCode}.${action}`.toLowerCase();
+        return security.can(fullCode);
+      }
+
+      return security.can(moduleOrCode);
     },
-    []
+    [security]
   );
 
-  // LEGACY_RBAC - Sempre retorna true (sem verificação de permissão)
   const canModule = useCallback(
-    (module: string): boolean => {
-      return true;
+    (moduleName: string): boolean => {
+      if (!security.isLoaded) return false;
+      if (security.isTenantDirector) return true;
+      return security.can(moduleName);
     },
-    []
+    [security]
   );
 
   return {
     can,
     canModule,
-    permissions,
-    isLoaded
+    isLoaded: security.isLoaded,
+    isTenantDirector: security.isTenantDirector,
+    security
   };
 }

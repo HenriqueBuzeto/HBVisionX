@@ -1,0 +1,379 @@
+{
+  "Name": "SalesSummaryReport",
+  "Body": {
+    "ReportItems": [
+      {
+        "Type": "textbox",
+        "Name": "ReportTitle",
+        "Value": "=Parameters!Title.Value",
+        "Style": {
+          "FontSize": "18pt",
+          "FontWeight": "Bold",
+          "Color": "#0F172A",
+          "TextAlign": "Center"
+        },
+        "Top": "0.2in",
+        "Left": "0in",
+        "Width": "7.5in",
+        "Height": "0.35in"
+      },
+      {
+        "Type": "textbox",
+        "Name": "ReportSubtitle",
+        "Value": "=\"Empresa: \" & Parameters!TenantName.Value & \" | Filial: \" & Parameters!BranchName.Value & \" | Período: \" & Parameters!Period.Value",
+        "Style": {
+          "FontSize": "9pt",
+          "Color": "#475569",
+          "TextAlign": "Center"
+        },
+        "Top": "0.55in",
+        "Left": "0in",
+        "Width": "7.5in",
+        "Height": "0.25in"
+      },
+      {
+        "Type": "textbox",
+        "Name": "KpiSectionHeader",
+        "Value": "1. RESUMO EXECUTIVO DO PERÍODO",
+        "Style": {
+          "FontSize": "11pt",
+          "FontWeight": "Bold",
+          "Color": "#1E293B",
+          "BackgroundColor": "#F1F5F9",
+          "PaddingLeft": "6pt"
+        },
+        "Top": "0.9in",
+        "Left": "0in",
+        "Width": "7.5in",
+        "Height": "0.25in"
+      },
+      {
+        "Type": "table",
+        "Name": "KpiSummaryTable",
+        "Top": "1.2in",
+        "Left": "0in",
+        "Width": "7.5in",
+        "Height": "0.5in",
+        "DataSetName": "Kpis",
+        "Header": {
+          "TableRows": [
+            {
+              "Height": "0.25in",
+              "TableCells": [
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_TotalSold",
+                    "Value": "Faturamento Bruto",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8.5pt", "TextAlign": "Right", "BackgroundColor": "#F8FAFC" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_SalesCount",
+                    "Value": "Vendas Concluídas",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8.5pt", "TextAlign": "Right", "BackgroundColor": "#F8FAFC" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_AvgTicket",
+                    "Value": "Ticket Médio",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8.5pt", "TextAlign": "Right", "BackgroundColor": "#F8FAFC" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Discounts",
+                    "Value": "Descontos",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8.5pt", "TextAlign": "Right", "BackgroundColor": "#F8FAFC" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Margin",
+                    "Value": "Margem Bruta %",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8.5pt", "TextAlign": "Right", "BackgroundColor": "#F8FAFC" }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "Details": {
+          "TableRows": [
+            {
+              "Height": "0.25in",
+              "TableCells": [
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_TotalSold",
+                    "Value": "=Fields!TotalSoldFormatted.Value",
+                    "Style": { "FontSize": "8.5pt", "FontWeight": "Bold", "TextAlign": "Right" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_SalesCount",
+                    "Value": "=Fields!SalesCount.Value",
+                    "Style": { "FontSize": "8.5pt", "TextAlign": "Right" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_AvgTicket",
+                    "Value": "=Fields!AvgTicketFormatted.Value",
+                    "Style": { "FontSize": "8.5pt", "TextAlign": "Right" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Discounts",
+                    "Value": "=Fields!DiscountsFormatted.Value",
+                    "Style": { "FontSize": "8.5pt", "Color": "#DC2626", "TextAlign": "Right" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Margin",
+                    "Value": "=Fields!MarginLabel.Value",
+                    "Style": { "FontSize": "8.5pt", "FontWeight": "Bold", "TextAlign": "Right" }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "Type": "textbox",
+        "Name": "DimensionalHeader",
+        "Value": "=\"2. ANÁLISE HISTÓRICA POR DIMENSÃO CANÔNICA (SNAPSHOT): \" & Parameters!GroupByLabel.Value",
+        "Style": {
+          "FontSize": "11pt",
+          "FontWeight": "Bold",
+          "Color": "#1E293B",
+          "BackgroundColor": "#F1F5F9",
+          "PaddingLeft": "6pt"
+        },
+        "Top": "1.8in",
+        "Left": "0in",
+        "Width": "7.5in",
+        "Height": "0.25in"
+      },
+      {
+        "Type": "table",
+        "Name": "GroupedDataTable",
+        "Top": "2.1in",
+        "Left": "0in",
+        "Width": "7.5in",
+        "Height": "0.5in",
+        "DataSetName": "GroupedData",
+        "Header": {
+          "TableRows": [
+            {
+              "Height": "0.25in",
+              "TableCells": [
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_DimKey",
+                    "Value": "Dimensão / Agrupamento",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8.5pt", "BackgroundColor": "#F8FAFC", "PaddingLeft": "4pt" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Quantity",
+                    "Value": "Qtd Itens",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8.5pt", "TextAlign": "Right", "BackgroundColor": "#F8FAFC" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Revenue",
+                    "Value": "Faturamento",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8.5pt", "TextAlign": "Right", "BackgroundColor": "#F8FAFC" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Cost",
+                    "Value": "CMV (Custo)",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8.5pt", "TextAlign": "Right", "BackgroundColor": "#F8FAFC" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_DimMargin",
+                    "Value": "Margem %",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8.5pt", "TextAlign": "Right", "BackgroundColor": "#F8FAFC" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "H_Share",
+                    "Value": "Part. %",
+                    "Style": { "FontWeight": "Bold", "FontSize": "8.5pt", "TextAlign": "Right", "BackgroundColor": "#F8FAFC" }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "Details": {
+          "TableRows": [
+            {
+              "Height": "0.22in",
+              "TableCells": [
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_DimKey",
+                    "Value": "=Fields!dimensionKey.Value",
+                    "Style": { "FontSize": "8pt", "PaddingLeft": "4pt" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Quantity",
+                    "Value": "=Fields!quantity.Value",
+                    "Style": { "FontSize": "8pt", "TextAlign": "Right" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Revenue",
+                    "Value": "=Fields!revenueFormatted.Value",
+                    "Style": { "FontSize": "8pt", "FontWeight": "Bold", "TextAlign": "Right" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Cost",
+                    "Value": "=Fields!costFormatted.Value",
+                    "Style": { "FontSize": "8pt", "Color": "#64748B", "TextAlign": "Right" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_DimMargin",
+                    "Value": "=Fields!marginFormatted.Value",
+                    "Style": { "FontSize": "8pt", "FontWeight": "Bold", "TextAlign": "Right" }
+                  }
+                },
+                {
+                  "Item": {
+                    "Type": "textbox",
+                    "Name": "D_Share",
+                    "Value": "=Fields!sharePercentFormatted.Value",
+                    "Style": { "FontSize": "8pt", "TextAlign": "Right" }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Page": {
+    "PageHeader": {
+      "Height": "0.3in",
+      "ReportItems": [
+        {
+          "Type": "textbox",
+          "Name": "HeaderNote",
+          "Value": "Ótica ERP SaaS — Documento de Relatório Comercial",
+          "Style": { "FontSize": "7pt", "Color": "#94A3B8" },
+          "Top": "0.05in",
+          "Left": "0in",
+          "Width": "4in",
+          "Height": "0.2in"
+        }
+      ]
+    },
+    "PageFooter": {
+      "Height": "0.35in",
+      "ReportItems": [
+        {
+          "Type": "textbox",
+          "Name": "FooterGeneratedAt",
+          "Value": "=\"Gerado em: \" & Parameters!GeneratedAt.Value",
+          "Style": { "FontSize": "7.5pt", "Color": "#64748B" },
+          "Top": "0.05in",
+          "Left": "0in",
+          "Width": "4in",
+          "Height": "0.25in"
+        },
+        {
+          "Type": "textbox",
+          "Name": "FooterPageNumber",
+          "Value": "=\"Página \" & Globals!PageNumber & \" de \" & Globals!TotalPages",
+          "Style": { "FontSize": "7.5pt", "Color": "#64748B", "TextAlign": "Right" },
+          "Top": "0.05in",
+          "Left": "4.5in",
+          "Width": "3in",
+          "Height": "0.25in"
+        }
+      ]
+    },
+    "PaperSize": "A4",
+    "Orientation": "Portrait",
+    "Margins": {
+      "Top": "0.5in",
+      "Bottom": "0.5in",
+      "Left": "0.5in",
+      "Right": "0.5in"
+    }
+  },
+  "DataSets": [
+    {
+      "Name": "Kpis",
+      "Fields": [
+        { "Name": "TotalSoldFormatted", "DataField": "totalSoldFormatted" },
+        { "Name": "SalesCount", "DataField": "salesCount" },
+        { "Name": "AvgTicketFormatted", "DataField": "avgTicketFormatted" },
+        { "Name": "DiscountsFormatted", "DataField": "discountsFormatted" },
+        { "Name": "MarginLabel", "DataField": "marginLabel" }
+      ]
+    },
+    {
+      "Name": "GroupedData",
+      "Fields": [
+        { "Name": "dimensionKey", "DataField": "dimensionKey" },
+        { "Name": "quantity", "DataField": "quantity" },
+        { "Name": "revenueFormatted", "DataField": "revenueFormatted" },
+        { "Name": "costFormatted", "DataField": "costFormatted" },
+        { "Name": "marginFormatted", "DataField": "marginFormatted" },
+        { "Name": "sharePercentFormatted", "DataField": "sharePercentFormatted" }
+      ]
+    }
+  ],
+  "ReportParameters": [
+    { "Name": "Title", "DataType": "String" },
+    { "Name": "TenantName", "DataType": "String" },
+    { "Name": "BranchName", "DataType": "String" },
+    { "Name": "Period", "DataType": "String" },
+    { "Name": "GroupByLabel", "DataType": "String" },
+    { "Name": "GeneratedAt", "DataType": "String" }
+  ]
+}

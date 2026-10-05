@@ -20,8 +20,12 @@ export type BranchScopeMode = "local" | "group" | "global";
 
 export type AdminPermission =
   | "admin.access"
+  | "admin.users.view"
   | "admin.users.manage"
+  | "admin.groups.view"
+  | "admin.groups.manage"
   | "admin.profiles.manage"
+  | "admin.permissions.view"
   | "admin.permissions.manage"
   | "admin.audit.view"
   | "admin.logs.view"
@@ -46,8 +50,12 @@ export type StockPermission =
 
 export const ALL_ADMIN_PERMISSIONS: AdminPermission[] = [
   "admin.access",
+  "admin.users.view",
   "admin.users.manage",
+  "admin.groups.view",
+  "admin.groups.manage",
   "admin.profiles.manage",
+  "admin.permissions.view",
   "admin.permissions.manage",
   "admin.audit.view",
   "admin.logs.view",
@@ -151,16 +159,39 @@ export const ALL_CUSTOMER_PERMISSIONS: CustomerPermission[] = [
   "customer.approve_sensitive_changes"
 ];
 
-// LEGACY_RBAC - ROLE_PERMISSIONS vazio, não usado no fluxo ativo
-// REMOVIDO: ROLE_PERMISSIONS era uma lista hardcoded de mapeamento role → permissions
-// O backend deve ser a única fonte de verdade para permissões
-// Permissões devem ser obtidas via GET /permissions/my, calculadas pelo PermissionService (profile + overrides)
-export const ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {} as Record<UserRole, PermissionKey[]>;
+export const ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
+  administrador: [
+    ...ALL_ADMIN_PERMISSIONS,
+    ...ALL_CUSTOMER_PERMISSIONS,
+    ...ALL_STOCK_PERMISSIONS
+  ],
+  gerente: [
+    ...ALL_CUSTOMER_PERMISSIONS,
+    ...ALL_STOCK_PERMISSIONS
+  ],
+  financeiro: [
+    "customer.view",
+    "customer.view.financial",
+    "customer.edit.financial"
+  ],
+  fiscal: [],
+  vendedor: [],
+  caixa: [],
+  recepcao: [],
+  atendimento: [],
+  supervisor: [],
+  auditor: [],
+  leitura: [],
+  portal_cliente: []
+} as Record<UserRole, PermissionKey[]>;
 
 export type AuthUserContext = {
   userId: string;
   name: string;
   role: UserRole;
+  groupName?: string;
+  jobTitle?: string;
+  isTenantDirector?: boolean;
   branchId: string;
   branchScopeMode: BranchScopeMode;
   allowedBranchIds?: string[];
@@ -195,3 +226,13 @@ export const SENSITIVE_CUSTOMER_FIELDS = [
 
 export type SensitiveCustomerField = (typeof SENSITIVE_CUSTOMER_FIELDS)[number];
 
+export function getEffectivePermissions(auth: AuthUserContext): PermissionKey[] {
+  if (auth.isPortalOwner || auth.role === "administrador") {
+    return Array.from(new Set([...ALL_ADMIN_PERMISSIONS, ...ALL_CUSTOMER_PERMISSIONS, ...ALL_STOCK_PERMISSIONS]));
+  }
+  const base = ROLE_PERMISSIONS[auth.role] || [];
+  const extras = auth.extraPermissions || [];
+  const denied = new Set(auth.deniedPermissions || []);
+  const merged = new Set([...base, ...extras]);
+  return Array.from(merged).filter((p) => !denied.has(p));
+}

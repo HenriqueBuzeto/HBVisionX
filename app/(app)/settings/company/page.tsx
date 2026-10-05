@@ -17,7 +17,17 @@ type CompanySettings = {
   updatedAt: string;
 };
 
+import { RouteGuard } from "@/components/security/RouteGuard";
+
 export default function SettingsCompanyPage() {
+  return (
+    <RouteGuard permission="admin.company.manage">
+      <SettingsCompanyContent />
+    </RouteGuard>
+  );
+}
+
+function SettingsCompanyContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<CompanySettings | null>(null);

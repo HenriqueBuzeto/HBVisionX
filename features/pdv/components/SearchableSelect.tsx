@@ -45,7 +45,7 @@ export function SearchableSelect({
   }, [open]);
 
   return (
-    <label className="block">
+    <div className="block">
       <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{label}</span>
       <div ref={wrapRef} className="relative mt-1">
         <Input
@@ -98,6 +98,6 @@ export function SearchableSelect({
           </div>
         ) : null}
       </div>
-    </label>
+    </div>
   );
 }

@@ -40,9 +40,19 @@ type EffectiveSettings = {
   };
 };
 
-const storageKey = "settings:selectedBranchId";
+import { RouteGuard } from "@/components/security/RouteGuard";
 
 export default function SettingsFiscalPage() {
+  return (
+    <RouteGuard permission="fiscal.settings.manage">
+      <SettingsFiscalContent />
+    </RouteGuard>
+  );
+}
+
+const storageKey = "settings.fiscal.branchId";
+
+function SettingsFiscalContent() {
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

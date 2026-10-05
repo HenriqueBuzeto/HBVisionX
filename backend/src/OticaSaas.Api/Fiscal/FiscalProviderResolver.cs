@@ -50,6 +50,10 @@ public sealed class FiscalProviderResolver
             var logger = _loggerFactory.CreateLogger<FocusNFeProvider>();
             return (new FocusNFeProvider(http, logger, _db, baseUrl, apiKey, env.ToString().ToLowerInvariant()), type, env);
         }
+        if (type == FiscalProviderType.Mock)
+        {
+            return (new MockFiscalProvider(), type, env);
+        }
 
         return (new FakeFiscalProvider(), FiscalProviderType.Fake, env);
     }
@@ -62,6 +66,10 @@ public sealed class FiscalProviderResolver
             var logger = _loggerFactory.CreateLogger<FocusNFeProvider>();
             return (new FocusNFeProvider(http, logger, _db, opts.FocusNFe.BaseUrl ?? "", opts.FocusNFe.ApiKey ?? "", opts.Environment.ToString().ToLowerInvariant()), opts.ProviderType, opts.Environment);
         }
+        if (opts.ProviderType == FiscalProviderType.Mock)
+        {
+            return (new MockFiscalProvider(), opts.ProviderType, opts.Environment);
+        }
 
         return (new FakeFiscalProvider(), FiscalProviderType.Fake, opts.Environment);
     }
@@ -73,6 +81,7 @@ public sealed class FiscalProviderResolver
         {
             "focus" => FiscalProviderType.FocusNFe,
             "focusnfe" => FiscalProviderType.FocusNFe,
+            "mock" => FiscalProviderType.Mock,
             "fake" => FiscalProviderType.Fake,
             _ => null
         };

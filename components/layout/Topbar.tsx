@@ -12,12 +12,15 @@ import { useLayout } from "@/components/providers/LayoutProvider";
 import { usePdvSale } from "@/features/pdv/sale/PdvSaleContext";
 import { getPageContext, getFormattedDate } from "@/lib/page-context";
 import type { UserRole } from "@/features/registry/security/permissions";
+import { useSecurity } from "@/components/providers/SecurityProvider";
 import { logout } from "@/services/authService";
+import { usePermissions } from "@/hooks/usePermissions";
 
 type QuickLink = {
   label: string;
   group: string;
   href: string;
+  permission?: string | string[];
 };
 
 type QuickLinksModule = { QUICK_LINKS: QuickLink[] };
@@ -51,45 +54,11 @@ function AppTopbar({ pathname }: { pathname: string }) {
   const [quickLinks, setQuickLinks] = useState<QuickLink[] | null>(null);
   const [quickLinksLoaded, setQuickLinksLoaded] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [realUserName, setRealUserName] = useState<string>("");
+  const [realUserData, setRealUserData] = useState<{ name?: string; groupName?: string; role?: string; jobTitle?: string } | null>(null);
 
+  const { can, isLoaded: permissionsLoaded } = usePermissions();
+  const security = useSecurity();
   const auth = useAuth();
-
-  const roleLabel = useMemo(() => {
-    const labels: Record<UserRole, string> = {
-      administrador: "Administrador",
-      gerente: "Gerente",
-      financeiro: "Financeiro",
-      fiscal: "Fiscal",
-      vendedor: "Vendedor",
-      caixa: "Caixa",
-      recepcao: "Recepção",
-      atendimento: "Atendimento",
-      supervisor: "Supervisor",
-      auditor: "Auditor",
-      leitura: "Leitura",
-      portal_cliente: "Portal do cliente"
-    };
-    return labels[auth.user?.role ?? "atendimento"];
-  }, [auth.user?.role]);
-
-  const handleLogout = async () => {
-    if (loggingOut) return;
-    setLoggingOut(true);
-    try {
-      await logout();
-    } finally {
-      router.replace("/login");
-      router.refresh();
-      setLoggingOut(false);
-    }
-  };
-
-  const displayName = useMemo(() => {
-    const name = (realUserName || auth.user?.name || "").trim();
-    if (!name) return roleLabel;
-    return name.split(" ").filter(Boolean)[0] ?? roleLabel;
-  }, [auth.user?.name, realUserName, roleLabel]);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,19 +66,75 @@ function AppTopbar({ pathname }: { pathname: string }) {
       .then(async (r) => {
         if (!r.ok) return null;
         const body = await r.json().catch(() => null);
-        return (body?.data?.name ?? body?.name ?? "") as string;
+        return (body?.data ?? body) as { name?: string; groupName?: string; role?: string; jobTitle?: string };
       })
-      .then((name) => {
-        if (cancelled) return;
-        if (typeof name === "string" && name.trim()) setRealUserName(name);
+      .then((data) => {
+        if (cancelled || !data) return;
+        setRealUserData(data);
       })
-      .catch(() => {
-        return;
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const fullName = (
+    security.user?.name ||
+    realUserData?.name ||
+    auth.user?.name ||
+    ""
+  ).trim();
+
+  const groupLabel = useMemo(() => {
+    if (security.user?.isTenantDirector || auth.user?.isTenantDirector) {
+      return "Diretor";
+    }
+    if (security.user?.groupName) {
+      return security.user.groupName;
+    }
+    if (realUserData?.groupName) {
+      return realUserData.groupName;
+    }
+    if (auth.user?.groupName) {
+      return auth.user.groupName;
+    }
+    const role = (security.user?.role || realUserData?.role || auth.user?.role || "atendimento").toLowerCase();
+    const labels: Record<string, string> = {
+      administrador: "Administrador",
+      gerente: "Gerente",
+      diretor: "Diretor",
+      financeiro: "Financeiro",
+      fiscal: "Fiscal",
+      vendedor: "Vendedor",
+      caixa: "Caixa",
+      balconista: "Balconista",
+      estoque: "Estoque",
+      compras: "Compras",
+      recepcao: "Recepção",
+      atendimento: "Atendimento",
+      supervisor: "Supervisor",
+      auditor: "Auditor",
+      leitura: "Leitura",
+      portal_cliente: "Portal do cliente"
+    };
+    return labels[role] ?? (role ? role.charAt(0).toUpperCase() + role.slice(1) : "Vendedor");
+  }, [security.user, realUserData, auth.user]);
+
+  const displayName = useMemo(() => {
+    if (!fullName) return groupLabel;
+    const first = fullName.split(" ").filter(Boolean)[0];
+    return first || groupLabel;
+  }, [fullName, groupLabel]);
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      window.location.href = "/login";
+    }
+  };
 
   const greeting = useMemo(() => {
     const hour = time ? Number(time.slice(0, 2)) : new Date().getHours();
@@ -125,11 +150,20 @@ function AppTopbar({ pathname }: { pathname: string }) {
   const results = useMemo(() => {
     const value = query.trim().toLowerCase();
     if (!value) return [];
-    if (!quickLinks) return [];
+    if (!quickLinks || !permissionsLoaded) return [];
     return quickLinks
-      .filter((item) => `${item.group} ${item.label}`.toLowerCase().includes(value))
+      .filter((item) => {
+        if (item.permission) {
+          if (Array.isArray(item.permission)) {
+            if (!item.permission.some((p) => can(p))) return false;
+          } else if (!can(item.permission)) {
+            return false;
+          }
+        }
+        return `${item.group} ${item.label}`.toLowerCase().includes(value);
+      })
       .slice(0, 8);
-  }, [query, quickLinks]);
+  }, [query, quickLinks, permissionsLoaded, can]);
 
   const handleSelect = (href: string) => {
     setQuery("");
@@ -245,8 +279,8 @@ function AppTopbar({ pathname }: { pathname: string }) {
             onBlur={() => setTimeout(() => setIsFocused(false), 120)}
             placeholder="Buscar páginas, menus e ações..."
             className={cn(
-              "h-10 w-full rounded-full border border-neutral-200 dark:border-white/10 bg-white/60 dark:bg-white/[0.04] pl-10 pr-4 text-[13px] font-medium text-foreground placeholder:text-muted-foreground outline-none transition-all duration-200",
-              "shadow-[inset_0_1px_0_rgba(255,255,255,0.75),inset_0_-1px_0_rgba(0,0,0,0.03)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] focus:outline-none focus:ring-2 focus:ring-primary/18 focus:border-primary/35 dark:focus:bg-white/[0.06] transition-all duration-200"
+              "h-10 w-full rounded-full border border-neutral-200 dark:border-white/10 bg-white dark:bg-zinc-950 pl-10 pr-4 text-[13px] font-medium text-foreground placeholder:text-muted-foreground outline-none transition-all duration-200",
+              "shadow-[inset_0_1px_0_rgba(255,255,255,0.75),inset_0_-1px_0_rgba(0,0,0,0.03)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] focus:outline-none focus:ring-2 focus:ring-primary/18 focus:border-primary/35 dark:focus:bg-zinc-900 transition-all duration-200"
             )}
           />
           <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -295,7 +329,7 @@ function AppTopbar({ pathname }: { pathname: string }) {
           <div className="flex items-center gap-3 pl-3 ml-1 border-l border-black/5 dark:border-white/5 rounded-full pr-2.5 py-1.5 hover:bg-neutral-100/70 dark:hover:bg-white/5 transition-all duration-200">
             <div className="hidden sm:block text-right">
               <p className="text-[13px] font-medium text-foreground">{displayName}</p>
-              <p className="text-[11px] text-muted-foreground/90">{roleLabel}</p>
+              <p className="text-[11px] text-muted-foreground/90">{groupLabel}</p>
             </div>
             <Avatar className="h-9 w-9 ring-1 ring-border/30 rounded-full">
               <AvatarFallback className="bg-primary/10 text-primary text-sm font-semibold">
@@ -312,9 +346,11 @@ function AppTopbar({ pathname }: { pathname: string }) {
 function PdvTopbar() {
   const { theme, toggleTheme } = useTheme();
   const { toggleMobileSidebar } = useLayout();
-  // PDV: Topbar minimalista. Contexto de venda fica no painel abaixo da busca.
   const { state } = usePdvSale();
+  const router = useRouter();
+  const auth = useAuth();
   const [time, setTime] = useState<string>("");
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     const update = () => {
@@ -331,68 +367,110 @@ function PdvTopbar() {
     return () => clearInterval(id);
   }, []);
 
-  return (
-    <header className="fixed top-0 right-0 left-0 md:left-[var(--sidebar-width)] z-30 flex h-[78px] w-full md:w-[calc(100%-var(--sidebar-width))] items-center justify-between gap-4 border-b border-border/80 bg-card/80 backdrop-blur-md px-4 shadow-card md:px-6 dark:bg-card/90 dark:backdrop-blur-lg">
-      {/* Botão de menu (mobile) */}
-      <button
-        type="button"
-        onClick={toggleMobileSidebar}
-        className="md:hidden flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-        aria-label="Abrir menu"
-      >
-        <Menu className="h-5 w-5" />
-      </button>
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      router.replace("/login");
+      router.refresh();
+      setLoggingOut(false);
+    }
+  };
 
-      {/* Identidade + operador */}
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <div className="hidden flex-col md:flex">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            PDV Ótica
-          </span>
-          <span className="truncate text-sm font-semibold text-foreground">
-            Operador: {state.operator.name}
-          </span>
+  const security = useSecurity();
+  const operatorName = state.operator.name || security.user?.name || auth.user?.name || "Operador";
+  const groupLabel = security.user?.isTenantDirector
+    ? "Diretor"
+    : (security.user?.groupName || auth.user?.groupName || "Operador PDV");
+  const displayOperatorName = operatorName.split(" ").filter(Boolean)[0] || operatorName;
+  const isOpen = state.cashRegisterStatus === "open";
+
+  return (
+    <header className="fixed top-0 right-0 left-0 md:left-[var(--sidebar-width)] z-30 flex h-[68px] w-full md:w-[calc(100%-var(--sidebar-width))] items-center justify-between gap-4 border-b border-black/5 dark:border-white/5 bg-white/70 dark:bg-[#0f1115]/80 backdrop-blur-[10px] px-4 md:px-6 shadow-[0_10px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.45)]">
+      {/* Lado Esquerdo: Menu Mobile & Status do Caixa */}
+      <div className="flex min-w-0 items-center gap-4">
+        <button
+          type="button"
+          onClick={toggleMobileSidebar}
+          className="md:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-neutral-200 dark:border-white/10 bg-white/60 dark:bg-white/[0.04] text-muted-foreground hover:bg-neutral-100 dark:hover:bg-white/5 transition-all duration-200"
+          aria-label="Abrir menu"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+
+        {/* Indicador Elegante de Status de Caixa */}
+        <div className="flex items-center gap-3">
+          <div
+            className={cn(
+              "flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold tracking-wide border transition-all duration-200 shadow-sm",
+              isOpen
+                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20 ring-1 ring-emerald-500/10"
+                : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20 ring-1 ring-rose-500/10"
+            )}
+          >
+            <span className="relative flex h-2 w-2">
+              {isOpen && (
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              )}
+              <span
+                className={cn(
+                  "relative inline-flex rounded-full h-2 w-2",
+                  isOpen ? "bg-emerald-500" : "bg-rose-500"
+                )}
+              />
+            </span>
+            <span>{isOpen ? "Caixa Aberto" : "Caixa Fechado"}</span>
+          </div>
+
+          <div className="hidden lg:block text-xs text-muted-foreground font-medium border-l border-neutral-200 dark:border-white/10 pl-3">
+            <span>Operador: </span>
+            <strong className="text-foreground font-semibold">{displayOperatorName}</strong>
+          </div>
         </div>
       </div>
 
-      {/* Status do caixa + hora */}
-      <div className="hidden items-center gap-2 text-[11px] text-muted-foreground md:flex">
-        <span
-          className={cn(
-            "inline-flex items-center gap-2 rounded-full border px-3 py-1",
-            state.cashRegisterStatus === "open"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          )}
-        >
-          <span
-            className={cn(
-              "h-2 w-2 rounded-full",
-              state.cashRegisterStatus === "open" ? "bg-emerald-500" : "bg-rose-500"
-            )}
-          />
-          {state.cashRegisterStatus === "open" ? "Caixa aberto" : "Caixa fechado"}
-        </span>
-        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1">
-          <Clock3 className="h-4 w-4" />
-          {time || "--:--"}
-        </span>
-      </div>
+      {/* Relógio, Tema e Ações de Perfil */}
+      <div className="flex items-center justify-end flex-1 shrink-0">
+        <div className="flex items-center gap-2.5 rounded-full border border-black/5 dark:border-white/5 bg-white/60 dark:bg-white/[0.04] px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] dark:shadow-none">
+          <div className="hidden items-center gap-1.5 px-2 text-[12px] font-semibold text-muted-foreground lg:flex">
+            <Clock3 className="h-3.5 w-3.5" />
+            <span>{time || "--:--"}</span>
+          </div>
 
-      {/* Ações do usuário */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className="hidden h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors md:flex"
-          aria-label="Alternar tema"
-        >
-          {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-        </button>
-        <Button variant="outline" size="sm" className="hidden md:inline-flex">
-          Ajuda
-        </Button>
-        <Button size="sm">Sair</Button>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-muted-foreground hover:bg-neutral-200 hover:text-foreground dark:bg-white/5 dark:hover:bg-white/10 transition-all duration-200"
+            aria-label="Alternar tema"
+          >
+            {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+          </button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="h-9 w-9 rounded-full text-muted-foreground hover:text-foreground"
+            aria-label="Sair"
+          >
+            <LogOut className="h-4 w-4" />
+          </Button>
+
+          <div className="flex items-center gap-3 pl-3 ml-1 border-l border-black/5 dark:border-white/5 rounded-full pr-2.5 py-1.5 hover:bg-neutral-100/70 dark:hover:bg-white/5 transition-all duration-200">
+            <div className="hidden sm:block text-right">
+              <p className="text-[13px] font-semibold text-foreground">{displayOperatorName}</p>
+              <p className="text-[11px] font-medium text-muted-foreground">{groupLabel}</p>
+            </div>
+            <Avatar className="h-9 w-9 ring-1 ring-border/30 rounded-full">
+              <AvatarFallback className="bg-primary/10 text-primary text-sm font-bold">
+                {(displayOperatorName?.[0] ?? "O").toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+          </div>
+        </div>
       </div>
     </header>
   );

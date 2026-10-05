@@ -8,11 +8,7 @@ public sealed class MigrationColumnMappingConfiguration : IEntityTypeConfigurati
 {
     public void Configure(EntityTypeBuilder<MigrationColumnMapping> builder)
     {
-        builder.ToTable("migration_column_mappings", t =>
-        {
-            t.HasCheckConstraint("ck_migration_column_mappings_confidence", "\"confidence\" IN ('high', 'medium', 'low', 'review')");
-            t.HasCheckConstraint("ck_migration_column_mappings_status", "\"status\" IN ('suggested', 'confirmed', 'ignored')");
-        });
+        builder.ToTable("migration_column_mappings");
 
         builder.HasKey(x => x.Id);
 
@@ -22,38 +18,21 @@ public sealed class MigrationColumnMappingConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.MigrationTableMappingId)
             .IsRequired();
 
-        builder.Property(x => x.MigrationSourceColumnId)
+        builder.Property(x => x.SourceColumnName)
             .IsRequired();
 
-        builder.Property(x => x.TargetColumn)
+        builder.Property(x => x.TargetColumnName)
             .IsRequired();
-
-        builder.Property(x => x.Confidence)
-            .IsRequired()
-            .HasDefaultValue("low");
 
         builder.Property(x => x.Status)
             .IsRequired()
             .HasDefaultValue("suggested");
 
-        builder.HasIndex(x => x.MigrationTableMappingId)
-            .HasDatabaseName("ix_migration_column_mappings_table_mapping_id");
+        builder.Property(x => x.TenantId)
+            .IsRequired();
 
-        builder.HasIndex(x => x.MigrationSourceColumnId)
-            .HasDatabaseName("ix_migration_column_mappings_source_column_id");
-
-        builder.HasIndex(x => new { x.MigrationTableMappingId, x.MigrationSourceColumnId })
-            .HasDatabaseName("ux_migration_column_mappings_table_source_column")
-            .IsUnique();
-
-        builder.HasOne(x => x.MigrationTableMapping)
-            .WithMany(x => x.ColumnMappings)
-            .HasForeignKey(x => x.MigrationTableMappingId)
-            .OnDelete(DeleteBehavior.Cascade);
-
-        builder.HasOne(x => x.MigrationSourceColumn)
-            .WithMany()
-            .HasForeignKey(x => x.MigrationSourceColumnId)
-            .OnDelete(DeleteBehavior.Cascade);
+        builder.Property(x => x.TransformationRule)
+            .HasColumnType("varchar(500)")
+            .HasMaxLength(500);
     }
 }

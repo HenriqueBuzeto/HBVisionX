@@ -17,8 +17,10 @@ export async function GET(request: Request) {
         requestHeaders: request.headers
       });
       if (res.ok) {
-        const normalized = normalizeBackendListResult<any>({ payload, page, pageSize });
-        return jsonPaged(normalized);
+        const rawData = (payload as any)?.items ?? (payload as any)?.data ?? payload;
+        const items = Array.isArray(rawData) ? rawData : (rawData?.items ?? []);
+        const total = typeof (payload as any)?.total === "number" ? (payload as any).total : items.length;
+        return jsonPaged({ items, page, pageSize, total });
       }
       if (res.status !== 404) {
         return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar permissões" });

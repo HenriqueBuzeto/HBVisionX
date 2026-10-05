@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -18,6 +18,7 @@ namespace OticaSaas.Infrastructure.Migrations
                 nullable: false,
                 defaultValue: false);
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS refresh_tokens CASCADE;");
             migrationBuilder.CreateTable(
                 name: "refresh_tokens",
                 columns: table => new

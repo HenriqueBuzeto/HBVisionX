@@ -9,15 +9,18 @@ namespace OticaSaas.Application.Modules.CustomerTags.Handlers;
 public class ListCustomerTagsQueryHandler : IQueryHandler<ListCustomerTagsQuery, Result<PagedResult<CustomerTagDto>>>
 {
     private readonly ICurrentTenant _currentTenant;
+    private readonly ICurrentUser _currentUser;
     private readonly CustomerTagRepository _repository;
     private readonly ILogger<ListCustomerTagsQueryHandler> _logger;
 
     public ListCustomerTagsQueryHandler(
         ICurrentTenant currentTenant,
+        ICurrentUser currentUser,
         CustomerTagRepository repository,
         ILogger<ListCustomerTagsQueryHandler> logger)
     {
         _currentTenant = currentTenant;
+        _currentUser = currentUser;
         _repository = repository;
         _logger = logger;
     }
@@ -55,6 +58,13 @@ public class ListCustomerTagsQueryHandler : IQueryHandler<ListCustomerTagsQuery,
             Page = query.Page,
             PageSize = query.PageSize
         };
+
+        _logger.LogInformation(
+            "CustomerTags.List - TenantId: {TenantId}, UserId: {UserId}, ExecutionTime: {ExecutionTime}, Success: true, TotalCount: {TotalCount}",
+            _currentTenant.TenantId,
+            _currentUser.UserId,
+            DateTime.UtcNow,
+            totalCount);
 
         return Result<PagedResult<CustomerTagDto>>.Success(pagedResult);
     }

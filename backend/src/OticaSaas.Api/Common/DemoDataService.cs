@@ -28,6 +28,64 @@ public sealed class DemoDataService
         return JsonSerializer.Serialize(value);
     }
 
+    public async Task<DemoSeedResult> EnsureSeededForTenantAsync(Guid targetTenantId, CancellationToken cancellationToken)
+    {
+        Console.WriteLine($"[DemoDataService.EnsureSeededForTenantAsync] Starting seed process for Tenant {targetTenantId}...");
+
+        var tenant = await _db.Tenants.FirstOrDefaultAsync(t => t.Id == targetTenantId, cancellationToken);
+        if (tenant is null)
+        {
+            tenant = new Tenant
+            {
+                Id = targetTenantId,
+                Name = "HB Studio Dev",
+                Status = "active",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            };
+            _db.Tenants.Add(tenant);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        var branches = await EnsureBranchesAsync(tenant.Id, cancellationToken);
+        var users = await EnsureUsersAsync(tenant.Id, cancellationToken);
+        await EnsureProfilesAndPermissionsAsync(tenant.Id, users, cancellationToken);
+
+        var created = new DemoSeedCreatedCounts();
+
+        created.Insurances = await EnsureInsurancesAsync(tenant.Id, cancellationToken);
+        created.Suppliers = await EnsureSuppliersAsync(tenant.Id, cancellationToken);
+        created.Laboratories = await EnsureLaboratoriesAsync(tenant.Id, cancellationToken);
+        created.Doctors = await EnsureDoctorsAsync(tenant.Id, cancellationToken);
+        created.Customers = await EnsureCustomersAsync(tenant.Id, cancellationToken);
+
+        await EnsureCustomerGroupsAsync(tenant.Id, cancellationToken);
+        await EnsureCustomerAgreementsAsync(tenant.Id, cancellationToken);
+
+        var productData = await EnsureProductsAsync(tenant.Id, cancellationToken);
+        created.ProductBrands = productData.brands;
+        created.ProductCategories = productData.categories;
+        created.ProductCollections = productData.collections;
+        created.Products = productData.products;
+
+        var now = DateTimeOffset.UtcNow;
+        created.CashSessions = await EnsureCashSessionsAsync(tenant.Id, branches, users, now, cancellationToken);
+        created.CashMovements = await EnsureCashMovementsAsync(tenant.Id, branches, users, now, cancellationToken);
+        created.Sales = await EnsureSalesAsync(tenant.Id, branches, users, now, cancellationToken);
+
+        await EnsureStockCoreAsync(tenant.Id, branches, users, now, cancellationToken);
+
+        return new DemoSeedResult
+        {
+            TenantId = tenant.Id,
+            TenantName = tenant.Name,
+            BranchIds = branches.Select(b => b.Id).ToList(),
+            UserEmails = users.Select(u => u.Email).ToList(),
+            Password = DemoPassword,
+            Created = created
+        };
+    }
+
     public async Task<DemoSeedResult> EnsureSeededAsync(CancellationToken cancellationToken)
     {
         Console.WriteLine("[DemoDataService.EnsureSeededAsync] Starting seed process...");
@@ -702,7 +760,8 @@ public sealed class DemoDataService
                 TenantId = tenantId,
                 Name = $"{faker.Company.CompanyName()} Distribuidora",
                 Document = faker.Random.ReplaceNumbers("##############"),
-                Contact = ToJson(new { email = faker.Internet.Email(), phone = faker.Phone.PhoneNumber() }),
+                Email = faker.Internet.Email(),
+                Phone = faker.Phone.PhoneNumber(),
                 Address = ToJson(new { city = faker.Address.City(), state = faker.Address.StateAbbr() }),
                 Tags = ["fornecedor"],
                 Notes = "Fornecedor demo",
@@ -733,7 +792,8 @@ public sealed class DemoDataService
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 Name = $"Laboratório {faker.Company.CompanyName()}",
-                Contact = ToJson(new { email = faker.Internet.Email(), phone = faker.Phone.PhoneNumber() }),
+                Email = faker.Internet.Email(),
+                Phone = faker.Phone.PhoneNumber(),
                 Address = ToJson(new { city = faker.Address.City(), state = faker.Address.StateAbbr() }),
                 Tags = ["laboratório"],
                 Notes = "Laboratório demo",
@@ -871,9 +931,9 @@ public sealed class DemoDataService
                 Name = "VIP",
                 Description = "Clientes com alta recorrência",
                 DefaultDiscountPercentage = 10m,
-                Active = true,
-                CreatedAt = now,
-                UpdatedAt = now,
+                IsActive = true,
+                CreatedAt = now.UtcDateTime,
+                UpdatedAt = now.UtcDateTime,
                 DeletedAt = null
             },
             new()
@@ -883,9 +943,9 @@ public sealed class DemoDataService
                 Name = "Funcionários",
                 Description = "Equipe interna",
                 DefaultDiscountPercentage = 15m,
-                Active = true,
-                CreatedAt = now,
-                UpdatedAt = now,
+                IsActive = true,
+                CreatedAt = now.UtcDateTime,
+                UpdatedAt = now.UtcDateTime,
                 DeletedAt = null
             },
             new()
@@ -895,9 +955,9 @@ public sealed class DemoDataService
                 Name = "Empresa",
                 Description = "Compras corporativas",
                 DefaultDiscountPercentage = 8m,
-                Active = true,
-                CreatedAt = now,
-                UpdatedAt = now,
+                IsActive = true,
+                CreatedAt = now.UtcDateTime,
+                UpdatedAt = now.UtcDateTime,
                 DeletedAt = null
             },
             new()
@@ -907,9 +967,9 @@ public sealed class DemoDataService
                 Name = "Aniversariantes",
                 Description = "Campanha de aniversário",
                 DefaultDiscountPercentage = 5m,
-                Active = true,
-                CreatedAt = now,
-                UpdatedAt = now,
+                IsActive = true,
+                CreatedAt = now.UtcDateTime,
+                UpdatedAt = now.UtcDateTime,
                 DeletedAt = null
             },
             new()
@@ -919,9 +979,9 @@ public sealed class DemoDataService
                 Name = "Primeira Compra",
                 Description = "Clientes novos",
                 DefaultDiscountPercentage = 7m,
-                Active = true,
-                CreatedAt = now,
-                UpdatedAt = now,
+                IsActive = true,
+                CreatedAt = now.UtcDateTime,
+                UpdatedAt = now.UtcDateTime,
                 DeletedAt = null
             }
         };
@@ -1549,12 +1609,12 @@ public sealed class DemoDataService
                     TenantId = tenantId,
                     BranchId = branch.Id,
                     ProductId = product.Id,
-                    PhysicalQty = physical,
-                    ReservedQty = 0,
-                    InTransferQty = 0,
-                    InConditionalQty = 0,
-                    BlockedQty = 0,
-                    ConsignedQty = 0,
+                    PhysicalQuantity = physical,
+                    ReservedQuantity = 0,
+                    LegacyInTransferQuantity = 0,
+                    LegacyInConditionalQuantity = 0,
+                    BlockedQuantity = 0,
+                    LegacyConsignedQuantity = 0,
                     Status = "active",
                     CreatedAt = now,
                     UpdatedAt = now,
@@ -1569,9 +1629,9 @@ public sealed class DemoDataService
                     TenantId = tenantId,
                     BranchId = branch.Id,
                     ProductId = product.Id,
-                    QuantityDelta = physical,
-                    QuantityBefore = 0,
-                    QuantityAfter = physical,
+                    PhysicalDelta = physical,
+                    PhysicalBefore = 0,
+                    PhysicalAfter = physical,
                     MovementType = "initial_load",
                     ReferenceType = "demo_seed",
                     ReferenceId = seedRefId,

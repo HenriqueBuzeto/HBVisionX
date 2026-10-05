@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -11,6 +11,11 @@ namespace OticaSaas.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+DROP TABLE IF EXISTS customer_tag_links CASCADE;
+DROP TABLE IF EXISTS customer_tags CASCADE;
+");
+
             migrationBuilder.CreateTable(
                 name: "customer_tags",
                 columns: table => new

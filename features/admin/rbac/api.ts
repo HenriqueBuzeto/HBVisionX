@@ -24,6 +24,8 @@ export type AdminUser = {
   isPdvUser?: boolean | null;
   isBackofficeUser?: boolean | null;
   status?: string | null;
+  isTenantDirector?: boolean | null;
+  authRevision?: number | null;
   isLocked?: boolean | null;
   lockedReason?: string | null;
   lastLoginAt?: string | null;
@@ -81,13 +83,33 @@ export async function fetchUsers(params?: AdminListParams) {
 }
 
 export async function createUser(input: {
+  name?: string | null;
   email: string;
-  firstName: string;
-  lastName: string;
-  password: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  password?: string;
+  passwordHash?: string;
   profileIds: string[];
+  displayName?: string | null;
+  phone?: string | null;
+  cpf?: string | null;
+  internalCode?: string | null;
+  avatarUrl?: string | null;
+  jobTitle?: string | null;
+  department?: string | null;
+  primaryBranchId?: string | null;
+  isPdvUser?: boolean | null;
+  isBackofficeUser?: boolean | null;
+  status?: string | null;
 }) {
   return apiFetchAction<AdminUser>("/api/admin/users", { method: "POST", body: input });
+}
+
+export async function setUserBranches(userId: string, branchIds: string[]) {
+  return apiFetchAction<{ success: boolean }>(`/api/admin/users/${encodeURIComponent(userId)}/branches`, {
+    method: "PUT",
+    body: { branchIds }
+  });
 }
 
 export async function fetchUser(userId: string) {

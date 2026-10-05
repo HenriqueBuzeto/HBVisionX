@@ -10,7 +10,7 @@ public class PermissionConfiguration : IEntityTypeConfiguration<Permission>
     {
         builder.ToTable("permissions", t =>
         {
-            t.HasCheckConstraint("ck_permissions_code_format", "\"code\" ~ '^[a-z]+(\\.[a-z]+)+$'");
+            t.HasCheckConstraint("ck_permissions_code_format", "\"code\" ~ '^[a-z0-9_]+(\\.[a-z0-9_]+)+$'");
         });
 
         builder.HasKey(x => x.Id);
@@ -19,9 +19,11 @@ public class PermissionConfiguration : IEntityTypeConfiguration<Permission>
             .HasDefaultValueSql("gen_random_uuid()");
 
         builder.Property(x => x.Code).IsRequired();
-
-        builder.Property(x => x.SortOrder)
-            .HasDefaultValue(0);
+        builder.Property(x => x.RiskLevel).IsRequired().HasDefaultValue("LOW");
+        builder.Property(x => x.SupportsScope).HasDefaultValue(false);
+        builder.Property(x => x.SupportsPolicy).HasDefaultValue(false);
+        builder.Property(x => x.IsActive).HasDefaultValue(true);
+        builder.Property(x => x.SortOrder).HasDefaultValue(0);
 
         builder.HasIndex(x => x.Code)
             .HasDatabaseName("ux_permissions_code")
@@ -31,3 +33,4 @@ public class PermissionConfiguration : IEntityTypeConfiguration<Permission>
             .HasDatabaseName("ix_permissions_module_resource");
     }
 }
+

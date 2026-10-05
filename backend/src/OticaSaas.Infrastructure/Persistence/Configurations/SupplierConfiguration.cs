@@ -18,14 +18,17 @@ public class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
         builder.Property(x => x.Name)
             .IsRequired();
 
-        builder.Property(x => x.Contact)
-            .HasColumnType("jsonb");
-
         builder.Property(x => x.Address)
-            .HasColumnType("jsonb");
+            .HasMaxLength(250);
 
         builder.Property(x => x.Tags)
             .HasColumnType("text[]");
+
+        builder.Property(x => x.StateRegistration).HasMaxLength(50);
+        builder.Property(x => x.Phone).HasMaxLength(50);
+        builder.Property(x => x.Email).HasMaxLength(150);
+        builder.Property(x => x.ContactName).HasMaxLength(150);
+        builder.Property(x => x.SupplierType).HasMaxLength(50);
 
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");

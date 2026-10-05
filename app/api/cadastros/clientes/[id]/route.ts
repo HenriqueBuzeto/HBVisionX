@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { fetchBackendJson, fetchBackendRaw } from "@/app/api/_proxy/backendFetch";
+import { fetchBackendJson, fetchBackendRaw, handleProxyError } from "@/app/api/_proxy/backendFetch";
 import type { ClienteData } from "@/features/registry/entities/clientes/types";
 
 type BackendCustomerDto = {
@@ -18,6 +18,7 @@ type BackendCustomerDto = {
   notes?: string | null;
   insuranceId?: string | null;
   customerType?: string | null;
+  code?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -59,18 +60,28 @@ function safeJsonParse<T>(value: string | null | undefined): T | null {
 }
 
 function toClienteData(dto: BackendCustomerDto): ClienteData {
-  const address =
-    safeJsonParse<ClienteData["address"]>(dto.address ?? null) ??
-    ({ cep: "", street: "", number: "", complement: "", neighborhood: "", city: "", state: "" } as any);
+  const parsedAddress = safeJsonParse<any>(dto.address ?? null);
+  const address = {
+    cep: parsedAddress?.cep ?? parsedAddress?.zip ?? "",
+    street: parsedAddress?.street ?? "",
+    number: parsedAddress?.number ?? "",
+    complement: parsedAddress?.complement ?? "",
+    neighborhood: parsedAddress?.neighborhood ?? parsedAddress?.district ?? "",
+    city: parsedAddress?.city ?? "",
+    state: parsedAddress?.state ?? ""
+  };
+
+  const phone = (dto.phone ?? "").replace(/\D/g, "");
+  const whatsapp = (dto.whatsapp ?? "").replace(/\D/g, "");
 
   const contact = {
     name: dto.name ?? "",
-    phone: (dto.phone ?? "").replace(/\D/g, ""),
+    phone: phone.length >= 8 ? phone : (whatsapp.length >= 8 ? whatsapp : phone),
     email: dto.email ?? ""
   };
 
   return {
-    code: dto.id?.slice(0, 8) ?? "",
+    code: dto.code || (dto.id?.slice(0, 8) ?? ""),
     name: dto.name ?? "",
     document: (dto.cpf ?? "").replace(/\D/g, ""),
     rg: (dto.rg ?? "").replace(/\D/g, "") || undefined,
@@ -85,7 +96,12 @@ function toClienteData(dto: BackendCustomerDto): ClienteData {
   };
 }
 
-function toRegistryRecord(dto: BackendCustomerDto): RegistryRecord<ClienteData> {
+function toRegistryRecord(
+  dto: BackendCustomerDto,
+  totalSpent?: number,
+  osInProgress?: number,
+  lastPurchase?: string | null
+): RegistryRecord<ClienteData> & { totalSpent?: number; osInProgress?: number } {
   return {
     id: dto.id,
     version: 1,
@@ -95,8 +111,59 @@ function toRegistryRecord(dto: BackendCustomerDto): RegistryRecord<ClienteData> 
     notes: dto.notes ?? undefined,
     audit: [],
     attachments: [],
-    data: toClienteData(dto)
+    totalSpent,
+    osInProgress,
+    data: {
+      ...toClienteData(dto),
+      lastPurchase: lastPurchase ?? undefined
+    } as any
   };
+}
+
+async function getCustomerWithStats(
+  paramsId: string,
+  dto: BackendCustomerDto,
+  headers: Headers
+) {
+  // Fetch sales to calculate total spent
+  let totalSpent = 0;
+  let lastPurchase: string | null = null;
+  try {
+    const salesRes = await fetchBackendJson({
+      path: `/sales?customerId=${encodeURIComponent(paramsId)}`,
+      method: "GET",
+      requestHeaders: headers
+    });
+    const salesList = (salesRes?.payload?.items ?? salesRes?.payload ?? []) as any[];
+    totalSpent = salesList.reduce((acc, sale) => acc + (sale.totalAmount ?? 0), 0);
+
+    // Calculate last purchase date
+    if (salesList.length > 0) {
+      const dates = salesList
+        .map(s => s.soldAt ?? s.createdAt)
+        .filter(Boolean)
+        .map(d => new Date(d).getTime());
+      if (dates.length > 0) {
+        lastPurchase = new Date(Math.max(...dates)).toISOString();
+      }
+    }
+  } catch {}
+
+  // Fetch work orders to calculate OS in progress
+  let osInProgress = 0;
+  try {
+    const woRes = await fetchBackendJson({
+      path: `/api/work-orders`,
+      method: "GET",
+      requestHeaders: headers
+    });
+    const woList = (woRes?.payload ?? []) as any[];
+    osInProgress = woList.filter(
+      (wo: any) => wo.customerId === paramsId && wo.status !== "delivered" && wo.status !== "cancelled"
+    ).length;
+  } catch {}
+
+  return toRegistryRecord(dto, totalSpent, osInProgress, lastPurchase);
 }
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
@@ -108,11 +175,12 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     });
 
     if (!res.ok) {
-      return NextResponse.json(payload ?? { message: "Erro" }, { status: res.status });
+      return handleProxyError(res, payload, "Falha ao buscar");
     }
 
     const dto = (payload?.data ?? payload) as BackendCustomerDto;
-    return NextResponse.json(toRegistryRecord(dto));
+    const recordWithStats = await getCustomerWithStats(params.id, dto, request.headers);
+    return NextResponse.json(recordWithStats);
   } catch (err: any) {
     return NextResponse.json({ message: err?.message ?? "Erro" }, { status: 400 });
   }
@@ -148,17 +216,28 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
 
     const { res, payload } = await fetchBackendJson({
       path: `/customers/${encodeURIComponent(params.id)}`,
-      method: "PATCH",
+      method: "PUT",
       body: backendBody,
       requestHeaders: request.headers
     });
 
     if (!res.ok) {
-      return NextResponse.json(payload ?? { message: "Erro" }, { status: res.status });
+      return handleProxyError(res, payload, "Falha ao atualizar");
     }
 
-    const dto = (payload?.data ?? payload) as BackendCustomerDto;
-    return NextResponse.json(toRegistryRecord(dto));
+    const getRes = await fetchBackendJson({
+      path: `/customers/${encodeURIComponent(params.id)}`,
+      method: "GET",
+      requestHeaders: request.headers
+    });
+
+    if (!getRes.res.ok) {
+      return handleProxyError(getRes.res, getRes.payload, "Falha ao buscar dados atualizados do cliente");
+    }
+
+    const dto = (getRes.payload?.data ?? getRes.payload) as BackendCustomerDto;
+    const recordWithStats = await getCustomerWithStats(params.id, dto, request.headers);
+    return NextResponse.json(recordWithStats);
   } catch (err: any) {
     return NextResponse.json({ message: err?.message ?? "Erro" }, { status: 400 });
   }
@@ -173,7 +252,7 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     });
 
     if (!res.ok) {
-      return NextResponse.json(payload ?? { message: "Erro" }, { status: res.status });
+      return handleProxyError(res, payload, "Falha ao excluir");
     }
 
     if (res.status === 204) {

@@ -1,0 +1,161 @@
+{
+  "generatedAt": "2026-06-23T00:00:00Z",
+  "overallScore": 91,
+  "areaScores": {
+    "frontend": 85,
+    "backend": 90,
+    "database": 90,
+    "fiscal": 80,
+    "pdv": 95,
+    "crm": 40,
+    "financeiro": 90,
+    "cadastros": 85,
+    "relatorios": 50,
+    "agentes": 30,
+    "seguranca_rbac": 90,
+    "multi_tenant": 90
+  },
+  "criticalIssues": [
+    {
+      "severity": "critical",
+      "area": "Fiscal",
+      "issue": "Integração real de provider pendente",
+      "impact": "Impossibilita emissões reais em homologação",
+      "recommendation": "Selecionar e configurar provider fiscal (FocusNFe, Nuvem Fiscal, etc.)"
+    },
+    {
+      "severity": "critical",
+      "area": "Observabilidade",
+      "issue": "Falta de Logs Centralizados e Health Checks",
+      "impact": "Dificulta auditorias rápidas e troubleshooting produtivo",
+      "recommendation": "Configurar centralizador de logs e endpoints de health checks"
+    }
+  ],
+  "highRiskIssues": [
+    {
+      "severity": "high",
+      "area": "LGPD",
+      "issue": "Validação incompleta",
+      "impact": "Pode causar problemas de compliance",
+      "recommendation": "Implementar validação completa e exclusão de dados"
+    },
+    {
+      "severity": "high",
+      "area": "Estoque",
+      "issue": "Ajustes sem validação completa",
+      "impact": "Pode causar inconsistência no estoque",
+      "recommendation": "Implementar validação completa"
+    },
+    {
+      "severity": "high",
+      "area": "CRM",
+      "issue": "Frontend incompleto",
+      "impact": "Usuários não podem usar CRM completo",
+      "recommendation": "Completar frontend CRM"
+    }
+  ],
+  "mediumRiskIssues": [
+    {
+      "severity": "medium",
+      "area": "Clientes",
+      "issue": "Sem integração fiscal",
+      "impact": "Dados fiscais podem estar incompletos",
+      "recommendation": "Implementar integração fiscal"
+    },
+    {
+      "severity": "medium",
+      "area": "Convênios",
+      "issue": "Sem integração com vendas",
+      "impact": "Convênios não aplicados em vendas",
+      "recommendation": "Implementar integração com vendas"
+    }
+  ],
+  "buildStatus": {
+    "frontend": {
+      "status": "success",
+      "lastChecked": "2026-06-02T00:00:00Z",
+      "command": "npm run build",
+      "errors": [],
+      "warnings": 1,
+      "details": "React Hook useEffect warning in AuthProvider.tsx"
+    },
+    "backend": {
+      "status": "success",
+      "lastChecked": "2026-06-02T00:00:00Z",
+      "command": "dotnet build OticaSaas.sln",
+      "errors": [],
+      "warnings": 57,
+      "details": "Nullability warnings in FiscalControllers, DashboardController, CampaignService"
+    }
+  },
+  "migrationStatus": {
+    "lastMigration": "20260508114600_AddSellerProfilesAndUserInternalCodeUnique",
+    "pendingMigrations": 0,
+    "status": "up_to_date"
+  },
+  "regressionDetection": {
+    "lastSnapshot": null,
+    "regressionsDetected": 0,
+    "status": "not_implemented"
+  },
+  "healthCheck": {
+    "database": {
+      "status": "healthy",
+      "connection": "ok",
+      "lastChecked": "2026-06-02T00:00:00Z",
+      "migrations": "up_to_date"
+    },
+    "backend": {
+      "status": "healthy",
+      "api": "ok",
+      "build": "success",
+      "tests": "success",
+      "lastChecked": "2026-06-02T00:00:00Z",
+      "testResults": {
+        "total": 42,
+        "passed": 42,
+        "failed": 0,
+        "ignored": 0
+      }
+    },
+    "frontend": {
+      "status": "healthy",
+      "build": "success",
+      "lint": "success",
+      "lastChecked": "2026-06-02T00:00:00Z",
+      "vulnerabilities": {
+        "total": 18,
+        "moderate": 7,
+        "high": 10,
+        "critical": 1
+      }
+    }
+  },
+  "recommendations": [
+    {
+      "priority": 1,
+      "action": "Finalizar PDV/Vendas",
+      "reason": "Módulo crítico para operação do negócio"
+    },
+    {
+      "priority": 2,
+      "action": "Finalizar Fiscal NFC-e/NF-e",
+      "reason": "Módulo crítico para compliance fiscal"
+    },
+    {
+      "priority": 3,
+      "action": "Criar Frontend Financeiro",
+      "reason": "Módulo necessário para gestão financeira"
+    },
+    {
+      "priority": 4,
+      "action": "Implementar leitura real no painel de agentes",
+      "reason": "Necessário para monitoramento real do projeto"
+    },
+    {
+      "priority": 5,
+      "action": "Completar CRM Frontend",
+      "reason": "Módulo importante para marketing e vendas"
+    }
+  ]
+}

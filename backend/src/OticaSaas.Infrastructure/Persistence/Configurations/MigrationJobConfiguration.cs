@@ -10,13 +10,16 @@ public sealed class MigrationJobConfiguration : IEntityTypeConfiguration<Migrati
     {
         builder.ToTable("migration_jobs", t =>
         {
-            t.HasCheckConstraint("ck_migration_jobs_status", "\"status\" IN ('draft', 'configured', 'staging', 'validated', 'importing', 'completed', 'failed', 'rolled_back')");
+            t.HasCheckConstraint("ck_migration_jobs_status", "\"status\" IN ('Draft', 'SourceConfigured', 'Inspecting', 'WaitingValidation', 'Mapping', 'ManualReview', 'DryRunRunning', 'DryRunCompletedWithIssues', 'DryRunFailed', 'ReadyForApproval', 'Approved', 'Running', 'Paused', 'CompletedWithWarnings', 'Completed', 'Failed', 'RollbackRequired', 'RollingBack', 'RolledBack', 'CancelledBeforeExecution', 'CancelledAfterRollback', 'CancelledWithConflicts')");
         });
 
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Id)
             .HasDefaultValueSql("gen_random_uuid()");
+
+        builder.Property(x => x.TenantId)
+            .IsRequired();
 
         builder.Property(x => x.TargetTenantId)
             .IsRequired();
@@ -32,13 +35,17 @@ public sealed class MigrationJobConfiguration : IEntityTypeConfiguration<Migrati
 
         builder.Property(x => x.Status)
             .IsRequired()
-            .HasDefaultValue("draft");
+            .HasConversion<string>()
+            .HasDefaultValue(MigrationJobState.Draft);
 
         builder.Property(x => x.RollbackAvailable)
             .HasDefaultValue(false);
 
         builder.Property(x => x.Summary)
             .HasColumnType("jsonb");
+
+        builder.Property(x => x.PlanHash)
+            .HasMaxLength(128);
 
         builder.HasIndex(x => x.TargetTenantId)
             .HasDatabaseName("ix_migration_jobs_target_tenant_id");
@@ -48,5 +55,13 @@ public sealed class MigrationJobConfiguration : IEntityTypeConfiguration<Migrati
 
         builder.HasIndex(x => x.CreatedAt)
             .HasDatabaseName("ix_migration_jobs_created_at_desc");
+
+        builder.HasIndex(x => new { x.TenantId, x.Status })
+            .HasDatabaseName("ix_migration_jobs_tenant_status");
+
+        builder.HasMany(x => x.StateHistories)
+            .WithOne(x => x.MigrationJob)
+            .HasForeignKey(x => x.MigrationJobId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

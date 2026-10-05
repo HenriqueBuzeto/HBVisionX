@@ -65,6 +65,12 @@ public sealed class TenantFeatureService
         return features?.CrmAgentEnabled ?? false;
     }
 
+    public async Task<bool> IsFiscalEnabledAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        var features = await GetOrCreateAsync(tenantId, cancellationToken);
+        return features?.FiscalEnabled ?? false;
+    }
+
     public async Task UpdateFeatureAsync(Guid tenantId, string feature, bool enabled, Guid userId, CancellationToken cancellationToken = default)
     {
         var features = await GetOrCreateAsync(tenantId, cancellationToken);

@@ -12,6 +12,7 @@ export const runtime = "nodejs";
 type LoginRequest = {
   email: string;
   password: string;
+  companyCode?: string;
   rememberMe?: boolean;
 };
 
@@ -26,9 +27,11 @@ export async function POST(request: Request) {
       body: {
         email: body.email,
         password: body.password,
+        companyCode: body.companyCode,
         rememberMe: body.rememberMe ?? false
       }
     });
+
 
     if (res.status === 502 && (payload as any)?.message === "fetch failed") {
       throw new Error("fetch failed");
@@ -36,6 +39,13 @@ export async function POST(request: Request) {
 
     if (!res.ok) {
       return NextResponse.json(payload ?? { message: "Erro ao autenticar" }, { status: res.status });
+    }
+
+    if (payload?.requiresMfa) {
+      return NextResponse.json({
+        requiresMfa: true,
+        mfaToken: payload.mfaToken
+      }, { status: 200 });
     }
 
     const data = payload?.data ?? payload;
@@ -56,12 +66,18 @@ export async function POST(request: Request) {
       refreshMaxAgeSeconds: refreshExp
     });
 
-    // Buscar permissões do usuário e salvar em cookie
+    // Buscar permissões do novo usuário logado e salvar em cookie
     try {
+      const permsHeaders = new Headers(request.headers);
+      permsHeaders.set("Authorization", `Bearer ${accessToken}`);
+      if (data?.user?.tenantId) {
+        permsHeaders.set("X-Tenant-Id", String(data.user.tenantId));
+      }
+
       const permsRes = await fetchBackendJson({
         path: "/permissions/my",
         method: "GET",
-        requestHeaders: request.headers
+        requestHeaders: permsHeaders
       });
 
       if (permsRes.res.ok && permsRes.payload?.data?.permissions) {

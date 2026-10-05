@@ -10,7 +10,7 @@ function getSearchParam(name: string): string | null {
 
 export function useMockAuthContext(): AuthUserContext {
   return useMemo(() => {
-    const role = (getSearchParam("role") as UserRole | null) ?? "atendimento";
+    const role = (getSearchParam("role") as UserRole | null) ?? "administrador";
     const branch = getSearchParam("branch") ?? "Matriz";
     const scope = (getSearchParam("scope") as BranchScopeMode | null) ?? "local";
 

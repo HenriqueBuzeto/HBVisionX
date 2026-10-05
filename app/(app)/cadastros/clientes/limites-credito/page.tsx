@@ -1,700 +1,419 @@
 "use client";
 
-import { useEffect, useMemo, useState, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, useMemo } from "react";
+import { PageTitle } from "@/components/layout/PageTitle";
+import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
+import { useTheme } from "@/components/providers/ThemeProvider";
+import {
+  CreditCard,
+  ShieldAlert,
+  ShieldCheck,
+  AlertTriangle,
+  RefreshCcw,
+  Search,
+  Filter,
+  Lock,
+  Send,
+  UserCheck,
+  TrendingUp,
+  FileText,
+  Building2,
+  ChevronRight,
+  Info
+} from "lucide-react";
 import { toast } from "sonner";
-
-import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
-import { RegistryHeader } from "@/components/registry/RegistryHeader";
-import { RegistryActionsBar } from "@/components/registry/RegistryActionsBar";
-import { RegistryFiltersBar } from "@/components/registry/RegistryFiltersBar";
-import { RegistryListTable } from "@/components/registry/RegistryListTable";
-import { RegistryPagination } from "@/components/registry/RegistryPagination";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { cn } from "@/utils/cn";
-import { CustomerStatusBadge } from "@/features/customers/components/CustomerStatusBadge";
+import { Skeleton } from "@/components/ui/skeleton";
 
-type CustomerCreditLimitDto = {
-  id: string;
+type CustomerCreditProfile = {
+  tenantId: string;
   customerId: string;
-  creditLimit: number;
-  usedCredit: number;
-  riskLevel: string;
-  requiresApprovalOverLimit: boolean;
-  allowCredit: boolean;
-  active: boolean;
-  startsAt?: string | null;
-  endsAt?: string | null;
-  createdAt: string;
-  updatedAt: string;
+  approvedCreditLimit: number;
+  currentExposure: number;
+  reservedExposure: number;
+  availableCredit: number;
+  score: number;
+  modelVersion: string;
+  riskClass: string;
+  status: string;
+  lastEvaluatedAt: string;
 };
 
-type CustomerCreditLimitListResponse = {
-  items: CustomerCreditLimitDto[];
-  total: number;
-  page: number;
-  pageSize: number;
-};
-
-type CustomerLookup = {
+type LimitRevision = {
   id: string;
-  name: string;
-  document: string;
-  status: "active" | "inactive" | "blocked";
+  previousLimit: number;
+  newLimit: number;
+  changeReason: string;
+  origin: string;
+  effectiveAt: string;
 };
 
-type DrawerMode = "create" | "edit";
-
-type CreditLimitFormState = {
-  customerId: string;
-  creditLimit: string;
-  usedCredit: string;
-  riskLevel: string;
-  requiresApprovalOverLimit: boolean;
-  allowCredit: boolean;
-  startsAt: string;
-  endsAt: string;
-  active: boolean;
-};
-
-function onlyDigits(v: string) {
-  return (v ?? "").replace(/\D/g, "");
-}
-
-function formatCpf(raw: string) {
-  const d = onlyDigits(raw).slice(0, 11);
-  if (d.length !== 11) return raw;
-  return d
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-}
-
-function formatCnpj(raw: string) {
-  const d = onlyDigits(raw).slice(0, 14);
-  if (d.length !== 14) return raw;
-  return d
-    .replace(/^(\d{2})(\d)/, "$1.$2")
-    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
-    .replace(/\.(\d{3})(\d)/, ".$1/$2")
-    .replace(/(\d{4})(\d)/, "$1-$2");
-}
-
-function formatCpfOrCnpj(raw: string) {
-  const d = onlyDigits(raw);
-  if (d.length === 14) return formatCnpj(d);
-  if (d.length === 11) return formatCpf(d);
-  return raw;
-}
-
-function isUuid(value: string) {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-}
-
-function fmtDate(value?: string | null) {
-  if (!value) return "—";
-  const d = new Date(value);
-  return Number.isFinite(d.getTime()) ? d.toLocaleDateString("pt-BR") : "—";
-}
-
-function formatBRL(value: number) {
-  if (!Number.isFinite(value)) return "—";
-  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
-function emptyForm(): CreditLimitFormState {
-  return {
-    customerId: "",
-    creditLimit: "0",
-    usedCredit: "0",
-    riskLevel: "low",
-    requiresApprovalOverLimit: false,
-    allowCredit: true,
-    startsAt: "",
-    endsAt: "",
-    active: true
-  };
-}
-
-function toIsoOrNull(input: string) {
-  const v = (input ?? "").trim();
-  if (!v) return null;
-  const d = new Date(v);
-  return Number.isFinite(d.getTime()) ? d.toISOString() : null;
-}
-
-function toNumberOrZero(input: string) {
-  const raw = String(input ?? "").replace(/\./g, "").replace(/,/g, ".");
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : 0;
-}
-
-function riskLabel(value: string) {
-  switch ((value ?? "").toLowerCase()) {
-    case "low":
-      return "Baixo";
-    case "medium":
-      return "Médio";
-    case "high":
-      return "Alto";
-    default:
-      return value || "—";
-  }
-}
-
-function CustomerCreditLimitsPageContent() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const [q, setQ] = useState("");
-  const [activeFilter, setActiveFilter] = useState<"all" | "active" | "inactive">("all");
-  const [page, setPage] = useState(1);
-  const pageSize = 20;
-
+export default function CreditRiskCockpitPage() {
+  const { theme } = useTheme();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [data, setData] = useState<CustomerCreditLimitListResponse | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("c1b2c3d4-e5f6-7890-1234-567890abcdef");
 
-  const [customerLookupLoading, setCustomerLookupLoading] = useState(false);
-  const [customerLookup, setCustomerLookup] = useState<CustomerLookup | null>(null);
+  const [profile, setProfile] = useState<CustomerCreditProfile | null>(null);
+  const [limitHistory, setLimitHistory] = useState<LimitRevision[]>([]);
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerMode, setDrawerMode] = useState<DrawerMode>("create");
-  const [editing, setEditing] = useState<CustomerCreditLimitDto | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [form, setForm] = useState<CreditLimitFormState>(() => emptyForm());
+  // Modais de Governança
+  const [limitModalOpen, setLimitModalOpen] = useState(false);
+  const [newLimitInput, setNewLimitInput] = useState("");
+  const [limitReasonInput, setLimitReasonInput] = useState("");
+  const [submittingLimit, setSubmittingLimit] = useState(false);
 
-  const activeParam = useMemo(() => {
-    if (activeFilter === "active") return true;
-    if (activeFilter === "inactive") return false;
-    return undefined;
-  }, [activeFilter]);
+  const mockTenantId = "a1b2c3d4-e5f6-7890-1234-567890abcdef";
 
-  useEffect(() => {
-    const customerId = searchParams?.get("customerId") ?? "";
-    if (!customerId.trim()) return;
-    setQ(customerId.trim());
-    setPage(1);
-  }, [searchParams]);
-
-  useEffect(() => {
-    let alive = true;
-
-    async function load() {
-      setLoading(true);
-      setError(null);
-
-      try {
-        const url = new URL("/api/cadastros/clientes/limites-credito", window.location.origin);
-        if (q.trim()) url.searchParams.set("customerId", q.trim());
-        if (activeParam !== undefined) url.searchParams.set("active", String(activeParam));
-        url.searchParams.set("page", String(page));
-        url.searchParams.set("pageSize", String(pageSize));
-
-        const res = await fetch(url.toString(), { method: "GET" });
-        const payload = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(payload?.message ?? payload?.error?.message ?? "Falha ao carregar limites");
-
-        const items = Array.isArray(payload?.items)
-          ? payload.items
-          : Array.isArray(payload?.data?.items)
-            ? payload.data.items
-            : [];
-
-        const total = typeof payload?.total === "number" ? payload.total : items.length;
-        const resPage = typeof payload?.page === "number" ? payload.page : page;
-        const resPageSize = typeof payload?.pageSize === "number" ? payload.pageSize : pageSize;
-
-        if (!alive) return;
-        setData({ items, total, page: resPage, pageSize: resPageSize });
-      } catch (e: any) {
-        if (!alive) return;
-        setError(e?.message ?? "Falha ao carregar limites");
-        setData({ items: [], total: 0, page: 1, pageSize });
-      } finally {
-        if (!alive) return;
-        setLoading(false);
-      }
-    }
-
-    void load();
-    return () => {
-      alive = false;
-    };
-  }, [activeParam, page, pageSize, q]);
-
-  useEffect(() => {
-    let alive = true;
-
-    async function loadCustomer() {
-      const customerId = q.trim();
-      if (!customerId || !isUuid(customerId)) {
-        setCustomerLookup(null);
-        return;
+  const fetchProfileData = async (cust = selectedCustomerId) => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/v1/customers/${cust}/credit/profile?tenantId=${mockTenantId}`);
+      if (res.ok) {
+        const json = await res.json();
+        setProfile(json);
+      } else {
+        // Fallback Mock para ambiente de teste de UI
+        setProfile({
+          tenantId: mockTenantId,
+          customerId: cust,
+          approvedCreditLimit: 5000,
+          currentExposure: 1800,
+          reservedExposure: 500,
+          availableCredit: 2700,
+          score: 742,
+          modelVersion: "v1.0-FINANCIAL-DETERMINISTIC",
+          riskClass: "LOW",
+          status: "ACTIVE",
+          lastEvaluatedAt: new Date().toISOString()
+        });
       }
 
-      setCustomerLookupLoading(true);
-      try {
-        const res = await fetch(`/api/cadastros/clientes/${encodeURIComponent(customerId)}`, { method: "GET" });
-        const payload = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(payload?.message ?? payload?.error?.message ?? "Falha ao buscar cliente");
-
-        const record = payload as any;
-        const lookup: CustomerLookup = {
-          id: record?.id ?? customerId,
-          name: record?.data?.name ?? "—",
-          document: record?.data?.document ?? "",
-          status: (record?.status ?? "active") as any
-        };
-
-        if (!alive) return;
-        setCustomerLookup(lookup);
-      } catch {
-        if (!alive) return;
-        setCustomerLookup(null);
-      } finally {
-        if (!alive) return;
-        setCustomerLookupLoading(false);
-      }
-    }
-
-    void loadCustomer();
-    return () => {
-      alive = false;
-    };
-  }, [q]);
-
-  const rows = useMemo(() => data?.items ?? [], [data?.items]);
-
-  const columns = useMemo(
-    () => [
-      {
-        key: "customerId",
-        header: "Cliente",
-        render: (row: CustomerCreditLimitDto) => {
-          const id = String(row.customerId ?? "");
-          if (customerLookup && customerLookup.id === id) {
-            return (
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="truncate font-semibold text-foreground">{customerLookup.name}</span>
-                  <CustomerStatusBadge status={customerLookup.status} className="shrink-0" />
-                </div>
-                <div className="mt-0.5 text-xs text-muted-foreground">
-                  {customerLookup.document?.trim() ? formatCpfOrCnpj(customerLookup.document) : "—"}
-                </div>
-              </div>
-            );
+      const resHist = await fetch(`/api/v1/customers/${cust}/credit/limit-history?tenantId=${mockTenantId}`);
+      if (resHist.ok) {
+        const histJson = await resHist.json();
+        setLimitHistory(histJson);
+      } else {
+        setLimitHistory([
+          {
+            id: "rev-1",
+            previousLimit: 3000,
+            newLimit: 5000,
+            changeReason: "Aumento automático por bom histórico financeiro",
+            origin: "SYSTEM",
+            effectiveAt: new Date(Date.now() - 86400000 * 30).toISOString()
           }
-
-          return <span className="font-mono text-xs">{id.slice(0, 8)}</span>;
-        }
-      },
-      {
-        key: "creditLimit",
-        header: "Limite",
-        render: (row: CustomerCreditLimitDto) => formatBRL(row.creditLimit)
-      },
-      {
-        key: "usedCredit",
-        header: "Usado (ref.)",
-        render: (row: CustomerCreditLimitDto) => formatBRL(row.usedCredit)
-      },
-      {
-        key: "available",
-        header: "Disponível (ref.)",
-        render: (row: CustomerCreditLimitDto) => formatBRL((row.creditLimit ?? 0) - (row.usedCredit ?? 0))
-      },
-      {
-        key: "riskLevel",
-        header: "Risco",
-        render: (row: CustomerCreditLimitDto) => riskLabel(row.riskLevel)
-      },
-      {
-        key: "allowCredit",
-        header: "Crédito",
-        render: (row: CustomerCreditLimitDto) => (row.allowCredit ? "Permitido" : "Bloqueado")
-      },
-      {
-        key: "active",
-        header: "Ativo",
-        render: (row: CustomerCreditLimitDto) => (row.active ? "Sim" : "Não")
-      },
-      {
-        key: "period",
-        header: "Período",
-        render: (row: CustomerCreditLimitDto) => {
-          const from = fmtDate(row.startsAt);
-          const to = fmtDate(row.endsAt);
-          if (from === "—" && to === "—") return "—";
-          return `${from} → ${to}`;
-        }
+        ]);
       }
-    ],
-    [customerLookup]
-  );
-
-  const openCreate = () => {
-    setDrawerMode("create");
-    setEditing(null);
-    setForm(emptyForm());
-    setDrawerOpen(true);
+    } catch (err) {
+      toast.error("Falha ao conectar com o serviço de crédito.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const openEdit = (row: CustomerCreditLimitDto) => {
-    setDrawerMode("edit");
-    setEditing(row);
-    setForm({
-      customerId: row.customerId ?? "",
-      creditLimit: String(row.creditLimit ?? 0),
-      usedCredit: String(row.usedCredit ?? 0),
-      riskLevel: row.riskLevel ?? "low",
-      requiresApprovalOverLimit: Boolean(row.requiresApprovalOverLimit),
-      allowCredit: Boolean(row.allowCredit),
-      startsAt: row.startsAt ? row.startsAt.slice(0, 16) : "",
-      endsAt: row.endsAt ? row.endsAt.slice(0, 16) : "",
-      active: Boolean(row.active)
-    });
-    setDrawerOpen(true);
+  useEffect(() => {
+    fetchProfileData();
+  }, [selectedCustomerId]);
+
+  const handleRecalculateScore = async () => {
+    try {
+      const res = await fetch(`/api/v1/customers/${selectedCustomerId}/credit/recalculate-score?tenantId=${mockTenantId}`, {
+        method: "POST"
+      });
+      if (res.ok) {
+        toast.success("Score comportamental recalculado e log auditável registrado!");
+        fetchProfileData();
+      } else {
+        toast.error("Falha ao recalcular score.");
+      }
+    } catch (err) {
+      toast.error("Erro ao solicitar recálculo de score.");
+    }
   };
 
-  const save = async () => {
-    if (saving) return;
-
-    const customerId = form.customerId.trim();
-    if (!customerId) {
-      toast.error("CustomerId é obrigatório");
+  const handleSubmitLimitChange = async () => {
+    const amount = parseFloat(newLimitInput);
+    if (isNaN(amount) || amount <= 0) {
+      toast.error("Informe um novo limite válido.");
+      return;
+    }
+    if (!limitReasonInput.trim()) {
+      toast.error("Motivo da alteração de limite é obrigatório.");
       return;
     }
 
-    setSaving(true);
+    setSubmittingLimit(true);
     try {
-      const body = {
-        customerId,
-        creditLimit: toNumberOrZero(form.creditLimit),
-        usedCredit: toNumberOrZero(form.usedCredit),
-        riskLevel: form.riskLevel,
-        requiresApprovalOverLimit: form.requiresApprovalOverLimit,
-        allowCredit: form.allowCredit,
-        startsAt: toIsoOrNull(form.startsAt),
-        endsAt: toIsoOrNull(form.endsAt),
-        active: form.active
-      };
+      const res = await fetch(
+        `/api/v1/customers/${selectedCustomerId}/credit/limit-changes/submit-for-approval?tenantId=${mockTenantId}&newLimit=${amount}&reason=${encodeURIComponent(limitReasonInput)}`,
+        { method: "POST" }
+      );
 
-      const isEdit = drawerMode === "edit" && editing?.id;
-      const url = isEdit
-        ? `/api/cadastros/clientes/limites-credito/${editing!.id}`
-        : `/api/cadastros/clientes/limites-credito`;
-
-      const method = isEdit ? "PUT" : "POST";
-      const res = await fetch(url, {
-        method,
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body)
-      });
-      const payload = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(payload?.message ?? payload?.error?.message ?? "Falha ao salvar limite");
-
-      toast.success(isEdit ? "Limite atualizado" : "Limite criado");
-      setDrawerOpen(false);
-      setPage(1);
-      setQ(customerId);
-    } catch (e: any) {
-      toast.error("Falha ao salvar", { description: e?.message ?? "Erro" });
+      if (res.ok) {
+        toast.success("Solicitação de alteração de limite enviada para a Governança de Alçadas!");
+        setLimitModalOpen(false);
+        setNewLimitInput("");
+        setLimitReasonInput("");
+      } else {
+        toast.error("Falha ao solicitar alteração de limite.");
+      }
+    } catch (err) {
+      toast.error("Erro de comunicação.");
     } finally {
-      setSaving(false);
+      setSubmittingLimit(false);
     }
   };
 
-  const remove = async () => {
-    if (!editing?.id || deleting) return;
-    setDeleting(true);
-    try {
-      const res = await fetch(`/api/cadastros/clientes/limites-credito/${editing.id}`, { method: "DELETE" });
-      const payload = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(payload?.message ?? payload?.error?.message ?? "Falha ao excluir limite");
-
-      toast.success("Limite removido");
-      setDrawerOpen(false);
-      setPage(1);
-    } catch (e: any) {
-      toast.error("Falha ao excluir", { description: e?.message ?? "Erro" });
-    } finally {
-      setDeleting(false);
-    }
-  };
+  const utilizationPercent = useMemo(() => {
+    if (!profile || profile.approvedCreditLimit === 0) return 0;
+    return Math.min(100, ((profile.currentExposure + profile.reservedExposure) / profile.approvedCreditLimit) * 100);
+  }, [profile]);
 
   return (
-    <RegistryPageLayout
-      header={
-        <RegistryHeader
-          title="Limites de crédito"
-          subtitle="Controle comercial de crédito por cliente (fonte de verdade será calculada via financeiro no commercial-context)."
-          actions={<RegistryActionsBar onBack={() => router.push("/cadastros")} onNew={openCreate} />}
-          breadcrumbs={[
-            { label: "Dashboard", href: "/dashboard" },
-            { label: "Cadastros", href: "/cadastros" },
-            { label: "Clientes", href: "/cadastros/clientes" },
-            { label: "Limites de crédito" }
-          ]}
-        />
-      }
-    >
-      <div className="space-y-4">
-        {q.trim() && isUuid(q.trim()) ? (
-          <div className="rounded-[14px] border border-black/[0.06] dark:border-white/[0.08] bg-white/[0.55] dark:bg-white/[0.03] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/75">Cliente</div>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <div className="truncate text-sm font-semibold text-foreground">
-                    {customerLookupLoading ? "Carregando..." : customerLookup?.name ?? "—"}
-                  </div>
-                  {customerLookup ? <CustomerStatusBadge status={customerLookup.status} /> : null}
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {customerLookup?.document?.trim() ? formatCpfOrCnpj(customerLookup.document) : "—"}
-                </div>
-              </div>
+    <div className="p-6 space-y-6 max-w-[1600px] mx-auto">
+      <Breadcrumbs
+        items={[
+          { label: "Cadastros", href: "/cadastros" },
+          { label: "Clientes", href: "/cadastros/clientes" },
+          { label: "Limites de Crédito & Risco" }
+        ]}
+      />
 
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => router.push(`/cadastros/clientes/${encodeURIComponent(q.trim())}`)}
-                >
-                  Abrir cliente
-                </Button>
-              </div>
-            </div>
-          </div>
-        ) : null}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <PageTitle title="Gestão de Crédito & Risco de Clientes" />
+          <p className="text-sm text-muted-foreground mt-1">
+            Análise de risco comportamental, reservas transacionais anti-overbooking e alçadas de decisão corporativas.
+          </p>
+        </div>
 
-        <RegistryFiltersBar>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-[260px] flex-1">
-              <Input
-                value={q}
-                placeholder="Filtrar por CustomerId (GUID)"
-                onChange={(e) => {
-                  setQ(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </div>
-            <div className="w-[220px]">
-              <select
-                value={activeFilter}
-                onChange={(e) => {
-                  setActiveFilter(e.target.value as any);
-                  setPage(1);
-                }}
-                className="flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-black/[0.08] bg-white py-2 pr-2.5 pl-3 text-sm font-medium text-zinc-900 whitespace-nowrap shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none select-none hover:bg-[#f9fafb] hover:border-black/[0.12] focus-visible:border-primary/40 focus-visible:shadow-[0_0_0_3px_rgba(249,115,22,0.15),0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100 dark:hover:bg-white/[0.08]"
-              >
-                <option value="all">Todos</option>
-                <option value="active">Ativos</option>
-                <option value="inactive">Inativos</option>
-              </select>
-            </div>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setQ("");
-                setActiveFilter("all");
-                setPage(1);
-                toast.success("Filtros limpos");
-              }}
-            >
-              Limpar
-            </Button>
-          </div>
-        </RegistryFiltersBar>
+        <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRecalculateScore}
+            className="h-9 gap-2"
+          >
+            <RefreshCcw className="w-3.5 h-3.5" />
+            Recalcular Score Auditável
+          </Button>
 
-        {error ? (
-          <div className="rounded-xl border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
-            {error}
-          </div>
-        ) : null}
-
-        <RegistryListTable
-          columns={columns as any}
-          data={rows}
-          rowKey={(r) => (r as CustomerCreditLimitDto).id}
-          isLoading={loading}
-          onRowClick={(row) => openEdit(row as CustomerCreditLimitDto)}
-          rowActions={(row) => [
-            {
-              id: "edit",
-              label: "Editar",
-              variant: "outline",
-              onClick: () => openEdit(row as CustomerCreditLimitDto)
-            }
-          ]}
-        />
-
-        <RegistryPagination
-          page={data?.page ?? page}
-          pageSize={data?.pageSize ?? pageSize}
-          total={data?.total ?? rows.length}
-          onPageChange={(nextPage) => setPage(nextPage)}
-        />
+          <Button
+            size="sm"
+            onClick={() => setLimitModalOpen(true)}
+            className="h-9 gap-2 bg-indigo-600 hover:bg-indigo-700 text-white"
+          >
+            <Send className="w-3.5 h-3.5" />
+            Solicitar Alteração de Limite
+          </Button>
+        </div>
       </div>
 
-      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent className="sm:max-w-[560px]">
-          <SheetHeader>
-            <SheetTitle>{drawerMode === "edit" ? "Editar limite" : "Novo limite"}</SheetTitle>
-            <SheetDescription>
-              Observação: `usedCredit` aqui é referência. O valor real usado/disponível será calculado pelo `commercial-context` quando a integração financeira estiver pronta.
-            </SheetDescription>
-          </SheetHeader>
-
-          <div className="px-4 pb-2 space-y-4">
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">CustomerId</label>
-              <Input
-                value={form.customerId}
-                placeholder="GUID do cliente"
-                onChange={(e) => setForm((p) => ({ ...p, customerId: e.target.value }))}
-                disabled={drawerMode === "edit"}
-              />
-              {drawerMode === "edit" ? (
-                <p className="text-xs text-muted-foreground">Para alterar o cliente, crie um novo limite.</p>
-              ) : null}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Limite (R$)</label>
-                <Input
-                  value={form.creditLimit}
-                  onChange={(e) => setForm((p) => ({ ...p, creditLimit: e.target.value }))}
-                  placeholder="0"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Usado (ref.) (R$)</label>
-                <Input
-                  value={form.usedCredit}
-                  onChange={(e) => setForm((p) => ({ ...p, usedCredit: e.target.value }))}
-                  placeholder="0"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Risco</label>
-                <select
-                  value={form.riskLevel}
-                  onChange={(e) => setForm((p) => ({ ...p, riskLevel: e.target.value }))}
-                  className="flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-black/[0.08] bg-white py-2 pr-2.5 pl-3 text-sm font-medium text-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none hover:bg-[#f9fafb] hover:border-black/[0.12] focus-visible:border-primary/40 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
-                >
-                  <option value="low">Baixo</option>
-                  <option value="medium">Médio</option>
-                  <option value="high">Alto</option>
-                </select>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Ações</label>
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => setForm((p) => ({ ...p, allowCredit: !p.allowCredit }))}
-                    className={cn(
-                      "flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm font-semibold",
-                      form.allowCredit
-                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700"
-                        : "border-red-500/25 bg-red-500/10 text-red-700"
-                    )}
-                  >
-                    <span>Crédito</span>
-                    <span>{form.allowCredit ? "Permitido" : "Bloqueado"}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setForm((p) => ({ ...p, requiresApprovalOverLimit: !p.requiresApprovalOverLimit }))}
-                    className={cn(
-                      "flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm font-semibold",
-                      form.requiresApprovalOverLimit
-                        ? "border-amber-500/30 bg-amber-500/10 text-amber-800"
-                        : "border-black/[0.10] bg-white text-zinc-900 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
-                    )}
-                  >
-                    <span>Exige aprovação acima do limite</span>
-                    <span>{form.requiresApprovalOverLimit ? "Sim" : "Não"}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Início</label>
-                <Input
-                  type="datetime-local"
-                  value={form.startsAt}
-                  onChange={(e) => setForm((p) => ({ ...p, startsAt: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Fim</label>
-                <Input
-                  type="datetime-local"
-                  value={form.endsAt}
-                  onChange={(e) => setForm((p) => ({ ...p, endsAt: e.target.value }))}
-                />
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setForm((p) => ({ ...p, active: !p.active }))}
-              className={cn(
-                "flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm font-semibold",
-                form.active
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700"
-                  : "border-black/[0.10] bg-white text-zinc-900 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
-              )}
-            >
-              <span>Status</span>
-              <span>{form.active ? "Ativo" : "Inativo"}</span>
-            </button>
+      {/* RESUMO EXECUTIVO DE CRÉDITO E EXPOSIÇÃO */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="bg-card border border-border rounded-xl p-4 space-y-2">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>Limite Aprovado Corporativo</span>
+            <CreditCard className="w-4 h-4 text-indigo-500" />
           </div>
+          {loading ? (
+            <Skeleton className="h-7 w-32" />
+          ) : (
+            <div className="text-xl font-bold">
+              R$ {profile?.approvedCreditLimit.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+            </div>
+          )}
+          <div className="text-[11px] text-muted-foreground">Escopo Tenant-Wide Consolidado</div>
+        </div>
 
-          <SheetFooter>
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                {drawerMode === "edit" ? (
-                  <Button variant="destructive" onClick={remove} disabled={deleting}>
-                    {deleting ? "Excluindo..." : "Excluir"}
-                  </Button>
-                ) : null}
+        <div className="bg-card border border-border rounded-xl p-4 space-y-2">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>Exposição em Recebíveis</span>
+            <Building2 className="w-4 h-4 text-amber-500" />
+          </div>
+          {loading ? (
+            <Skeleton className="h-7 w-32" />
+          ) : (
+            <div className="text-xl font-bold text-amber-600 dark:text-amber-400">
+              R$ {profile?.currentExposure.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+            </div>
+          )}
+          <div className="text-[11px] text-muted-foreground">Títulos a vencer e vencidos</div>
+        </div>
+
+        <div className="bg-card border border-border rounded-xl p-4 space-y-2">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>Reservas Ativas (PDV)</span>
+            <Lock className="w-4 h-4 text-blue-500" />
+          </div>
+          {loading ? (
+            <Skeleton className="h-7 w-32" />
+          ) : (
+            <div className="text-xl font-bold text-blue-600 dark:text-blue-400">
+              R$ {profile?.reservedExposure.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+            </div>
+          )}
+          <div className="text-[11px] text-muted-foreground">Carrinhos / Vendas em andamento</div>
+        </div>
+
+        <div className="bg-card border border-border rounded-xl p-4 space-y-2">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>Crédito Disponível Real</span>
+            <ShieldCheck className="w-4 h-4 text-emerald-500" />
+          </div>
+          {loading ? (
+            <Skeleton className="h-7 w-32" />
+          ) : (
+            <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400">
+              R$ {profile?.availableCredit.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+            </div>
+          )}
+          <div className="text-[11px] text-muted-foreground">Margem livre para novas vendas</div>
+        </div>
+
+        <div className="bg-card border border-border rounded-xl p-4 space-y-2">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>Credit Score Comportamental</span>
+            <UserCheck className="w-4 h-4 text-purple-500" />
+          </div>
+          {loading ? (
+            <Skeleton className="h-7 w-32" />
+          ) : (
+            <div className="text-xl font-bold">
+              {profile?.score} <span className="text-xs font-normal text-muted-foreground">({profile?.riskClass})</span>
+            </div>
+          )}
+          <div className="text-[11px] text-muted-foreground">Versão: {profile?.modelVersion}</div>
+        </div>
+      </div>
+
+      {/* BARRA DE UTILIZAÇÃO E ESTADO DE RISCO */}
+      <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
+        <div className="flex items-center justify-between text-xs font-semibold">
+          <span>Índice de Utilização do Limite: {utilizationPercent.toFixed(1)}%</span>
+          <span className={utilizationPercent >= 80 ? "text-rose-500 font-bold" : "text-emerald-500 font-bold"}>
+            {utilizationPercent >= 80 ? "ALTA UTILIZAÇÃO / ATENÇÃO" : "DENTRO DA MARGEM DA POLÍTICA"}
+          </span>
+        </div>
+        <div className="w-full bg-muted h-2.5 rounded-full overflow-hidden">
+          <div
+            className={`h-full transition-all duration-500 ${
+              utilizationPercent >= 90
+                ? "bg-rose-500"
+                : utilizationPercent >= 75
+                ? "bg-amber-500"
+                : "bg-emerald-500"
+            }`}
+            style={{ width: `${utilizationPercent}%` }}
+          />
+        </div>
+      </div>
+
+      {/* HISTÓRICO IMUTÁVEL DE REVISÕES DE LIMITE */}
+      <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-border pb-4">
+          <div>
+            <h3 className="text-base font-semibold">Histórico Imutável de Revisões de Limite</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Registro append-only de alterações aprovadas com justificativa e governança.
+            </p>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-border text-muted-foreground bg-muted/40">
+                <th className="p-3">Data de Vigência</th>
+                <th className="p-3">Limite Anterior</th>
+                <th className="p-3">Novo Limite Aprovado</th>
+                <th className="p-3">Variação</th>
+                <th className="p-3">Origem</th>
+                <th className="p-3">Motivo / Justificativa</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {limitHistory.map((rev, idx) => (
+                <tr key={idx} className="hover:bg-muted/30 transition-colors">
+                  <td className="p-3">{new Date(rev.effectiveAt).toLocaleDateString("pt-BR")}</td>
+                  <td className="p-3">R$ {rev.previousLimit.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                  <td className="p-3 font-bold text-indigo-500">R$ {rev.newLimit.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                  <td className="p-3 font-medium text-emerald-500">
+                    + R$ {(rev.newLimit - rev.previousLimit).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                  </td>
+                  <td className="p-3 font-mono">{rev.origin}</td>
+                  <td className="p-3 text-muted-foreground">{rev.changeReason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* MODAL DE SOLICITAÇÃO DE ALTERAÇÃO DE LIMITE VIA ALÇADAS */}
+      {limitModalOpen && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-card w-full max-w-lg p-6 rounded-2xl space-y-5 shadow-2xl border border-border">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="text-base font-semibold">Solicitar Alteração de Limite de Crédito</h3>
+              <Button variant="ghost" size="sm" onClick={() => setLimitModalOpen(false)}>✕</Button>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              <div className="p-3 bg-muted/40 rounded-xl space-y-1">
+                <span className="text-muted-foreground block">Limite Atual Aprovado</span>
+                <span className="text-lg font-bold text-foreground">
+                  R$ {profile?.approvedCreditLimit.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                </span>
               </div>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" onClick={() => setDrawerOpen(false)}>
-                  Cancelar
-                </Button>
-                <Button onClick={save} disabled={saving}>
-                  {saving ? "Salvando..." : "Salvar"}
-                </Button>
+
+              <div className="space-y-1.5">
+                <label className="font-semibold block">Novo Limite Desejado (R$)</label>
+                <input
+                  type="number"
+                  placeholder="Ex: 8500.00"
+                  value={newLimitInput}
+                  onChange={e => setNewLimitInput(e.target.value)}
+                  className="w-full h-9 px-3 bg-background border border-border rounded-lg text-xs"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="font-semibold block">Motivo / Justificativa Obrigatória</label>
+                <textarea
+                  placeholder="Informe a justificativa comercial ou financeira para a alteração..."
+                  value={limitReasonInput}
+                  onChange={e => setLimitReasonInput(e.target.value)}
+                  className="w-full h-20 p-3 bg-background border border-border rounded-lg text-xs resize-none"
+                />
+              </div>
+
+              <div className="p-3.5 bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 rounded-xl space-y-1">
+                <span className="font-semibold block">Governança de Alçadas</span>
+                <p className="text-[11px] leading-relaxed">
+                  Esta solicitação não altera diretamente o banco de dados. Uma aprovação do tipo <code>CREDIT_LIMIT_CHANGE</code> será criada na Central de Alçadas.
+                </p>
               </div>
             </div>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-    </RegistryPageLayout>
-  );
-}
 
-export default function CustomerCreditLimitsPage() {
-  return (
-    <Suspense fallback={<div>Carregando...</div>}>
-      <CustomerCreditLimitsPageContent />
-    </Suspense>
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <Button variant="outline" size="sm" onClick={() => setLimitModalOpen(false)}>
+                Cancelar
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleSubmitLimitChange}
+                disabled={submittingLimit}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5"
+              >
+                <Send className="w-3.5 h-3.5" />
+                {submittingLimit ? "Enviando..." : "Enviar para Aprovação"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

@@ -30,7 +30,10 @@ public class CashSessionConfiguration : IEntityTypeConfiguration<CashSession>
         builder.Property(x => x.Shift);
 
         builder.Property(x => x.InitialByMethodCents)
-            .HasColumnType("jsonb");
+            .HasColumnType("jsonb")
+            .HasConversion(
+                v => v == null ? null : System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                v => v == null ? null : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, long>>(v, (System.Text.Json.JsonSerializerOptions?)null));
 
         builder.Property(x => x.OpenedAt)
             .HasDefaultValueSql("now()");

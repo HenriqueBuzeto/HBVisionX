@@ -298,6 +298,7 @@ public sealed class AdminDemoController : ControllerBase
         var salePayments = new List<OticaSaas.Domain.Entities.SalePayment>();
         var start = now.AddDays(-30);
 
+        var currentSaleSeq = 1000;
         for (var day = 0; day < 30; day++)
         {
             var dayDate = start.AddDays(day);
@@ -305,6 +306,7 @@ public sealed class AdminDemoController : ControllerBase
 
             for (var i = 0; i < salesCount; i++)
             {
+                currentSaleSeq++;
                 var branch = branches[random.Next(branches.Count)];
                 var customer = customers[random.Next(customers.Count)];
                 var user = users[random.Next(users.Count)];
@@ -318,6 +320,7 @@ public sealed class AdminDemoController : ControllerBase
                     CustomerId = customer,
                     SellerUserId = user.Id,
                     CashSessionId = cashSession.Id,
+                    SaleNumber = currentSaleSeq.ToString(),
                     Status = "completed",
                     SubtotalAmount = 0,
                     DiscountAmount = 0,

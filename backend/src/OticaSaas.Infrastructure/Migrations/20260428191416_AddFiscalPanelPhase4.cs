@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -16,6 +16,8 @@ namespace OticaSaas.Infrastructure.Migrations
                 table: "fiscal_files",
                 type: "text",
                 nullable: true);
+
+            migrationBuilder.Sql("DROP TABLE IF EXISTS product_fiscal_profiles CASCADE;");
 
             migrationBuilder.CreateTable(
                 name: "product_fiscal_profiles",

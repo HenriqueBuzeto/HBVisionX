@@ -1,0 +1,8 @@
+namespace OticaSaas.Domain.Entities;
+
+public enum DiscountType
+{
+    None = 0,
+    Percentage = 1,
+    FixedAmount = 2
+}

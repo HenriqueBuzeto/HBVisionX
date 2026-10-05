@@ -4,28 +4,30 @@ using OticaSaas.Domain.Entities;
 
 namespace OticaSaas.Infrastructure.Persistence.Configurations;
 
-public sealed class CustomerGroupConfiguration : IEntityTypeConfiguration<CustomerGroup>
+public class CustomerGroupConfiguration : IEntityTypeConfiguration<CustomerGroup>
 {
-    public void Configure(EntityTypeBuilder<CustomerGroup> b)
+    public void Configure(EntityTypeBuilder<CustomerGroup> builder)
     {
-        b.ToTable("customer_groups");
+        builder.ToTable("customer_groups");
 
-        b.HasKey(x => x.Id).HasName("pk_customer_groups");
-        b.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
+        builder.HasKey(x => x.Id);
 
-        b.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
-        b.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+        builder.Property(x => x.Name)
+            .HasMaxLength(100)
+            .IsRequired();
 
-        b.Property(x => x.Name).HasColumnType("text").IsRequired();
-        b.Property(x => x.Description).HasColumnType("text");
-        b.Property(x => x.DefaultDiscountPercentage).HasPrecision(8, 4);
+        builder.Property(x => x.Description)
+            .HasMaxLength(500);
 
-        b.HasIndex(x => new { x.TenantId, x.Name })
-            .HasDatabaseName("ux_customer_groups_tenant_name_not_deleted")
-            .IsUnique()
-            .HasFilter("deleted_at IS NULL");
+        builder.Property(x => x.DefaultDiscountPercentage)
+            .HasPrecision(8, 4);
 
-        b.HasIndex(x => new { x.TenantId, x.Active })
-            .HasDatabaseName("ix_customer_groups_tenant_active");
+        builder.Property(x => x.Active)
+            .IsRequired();
+
+        builder.HasIndex(x => new { x.TenantId, x.Name, x.DeletedAt })
+            .HasDatabaseName("ix_customer_groups_tenant_name_deleted");
+
+        builder.HasQueryFilter(x => x.DeletedAt == null);
     }
 }

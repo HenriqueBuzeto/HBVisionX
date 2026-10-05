@@ -1,0 +1,55 @@
+# Lista de Tarefas: Enterprise Migration Workbench IDE
+
+- `[x]` Sprint 0: Primeira Migração Executável (Mínimo Viável)
+  - `[x]` Criar e estruturar as rotas `/admin/migrations` e `/admin/migrations/jobs/[id]`
+  - `[x]` Integrar o frontend com endpoints reais do backend C#
+  - `[x]` Implementar painéis e Shell da IDE (Explorer, Workspace, Terminal, Status Bar)
+  - `[x]` Desenvolver stepper timeline mapeado sobre a máquina de estados oficial do backend
+  - `[x]` Criar os KPIs de migrações e lista de jobs recentes no Dashboard Executivo
+- `[x]` Sprint 1: Introspecção Real & Explorer (Database Explorer Completo)
+  - `[x]` Ler e estruturar SQLite no Source Explorer (tabelas, views, triggers)
+  - `[x]` Integrar data profiling e estatísticas avançadas (cardinalidade, % de nulos)
+  - `[x]` Adicionar filtros inteligentes para Preview (NULL, duplicados, inválidos)
+- `[x]` Sprint 2: Mapeamento Manual de Tabelas
+  - `[x]` Mapeamentos manuais salvos e persistidos
+  - `[x]` Painel lateral de "Migration Assistant" para sugestões e justificativas contextuais
+- `[x]` Sprint 3: Mapeamento de Colunas & Regras (Column Mapping Studio)
+  - `[x]` Workspace Column Mapping ADF/SSIS style (Origem ➔ Transformação ➔ Destino ➔ Status)
+  - `[x]` Biblioteca de transformações e preview em tempo real (antes/depois)
+  - `[x]` Pilha de Undo / Redo para controle de alterações e auditoria de PlanHash
+- `[x]` Sprint 4: Similaridade Inteligente (Explainable Matching Engine)
+  - `[x]` Painel de controle de correspondências com Score Explicável
+  - `[x]` Matriz global Heatmap de similaridade com checkboxes de limiar
+  - `[x]` Exposição estrutural "Por que?" e lista de melhores alternativas
+  - `[x]` Integrar dicionário semântico e novas associações
+- `[x]` Sprint 5: Dry Run & Quarentena (Centro de Simulação & Saúde)
+  - `[x]` Centro de simulação com progresso de Dry Run (62% e ETA)
+  - `[x]` Pipeline de carga visual e relatório executivo (Parecer Aprovado/Não Aprovado)
+  - `[x]` Módulo de Quarentena Enterprise com agrupamento e ações de correções em massa
+  - `[x]` Painel lateral de Centro de Saúde da Migração (Qualidade de dados por tipo)
+- `[x]` Sprint 6: Aprovação & Execução Real (Control Center & Workers)
+  - `[x]` Centro de Operações (Control Center) com telemetria (lotes, throughput, ETA)
+  - `[x]` Painel de threads/Workers reais (Worker 1 a 4) e Gráfico de Gantt
+  - `[x]` Checkpoints de retomada de falha (Checkpoint 38)
+  - `[x]` Assinaturas e histórico visual de PlanHash (Versão 1 a 3)
+- `[x]` Sprint 7: Reconciliação, Rollback & Auditoria (Gate Final de Qualidade)
+  - `[x]` Central de Reconciliação Enterprise com saldo visual (99.99% Fechado)
+  - `[x]` Central de Rollback com simulador de impactos e timeline de reversão
+  - `[x]` Painel e tabela de Conflitos de Rollback pós-migração
+  - `[x]` Painel direito contendo a trilha e timeline auditável dos passos da migração
+- `[x]` Sprint 8: UX Premium & Studio Mode (Produtividade Avançada)
+  - `[x]` Studio Mode toggle para tela inteira expandida e layout focado Rider-style
+  - `[x]` Canvas visual de fluxos com diagramas de blocos interativos e MiniMap local
+  - `[x]` Command Palette de atalhos rápidos de navegação e busca (Ctrl+Shift+P)
+  - `[x]` Theme Engine integrado (Light, Dark, High Contrast)
+- `[x]` Sprint 9: Performance, Escalabilidade & Concorrência (Estabilidade de Carga)
+  - `[x]` Painel de Performance Monitor no menu lateral direito (CPU, RAM, latency, FPS)
+  - `[x]` Dashboard de Benchmarks comparativos (introspecção, plan hash, dry run, promotion throughput)
+  - `[x]` Gatilhos para Cancelamento Cooperativo seguro da operação
+- `[x]` Sprint 10: Conectores Enterprise & Diagnósticos (Camada Física Robusta)
+  - `[x]` Painel e checklist de teste de conexão Connector Diagnostic (SSL, privilégios)
+  - `[x]` Connector Capability Matrix (tabela de compatibilidade de recursos por engine)
+  - `[x]` Dashboard de Data Discovery Health (charset, active connections, locks)
+  - `[x]` Benchmark de throughput médio por banco de dados (SQLite, pg, MySQL, SQL Server)
+- `[ ]` Sprint 11: Templates
+- `[ ]` Sprint 12: Homologação

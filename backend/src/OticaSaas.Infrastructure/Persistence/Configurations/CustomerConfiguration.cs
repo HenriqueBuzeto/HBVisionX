@@ -10,7 +10,7 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
     {
         builder.ToTable("customers", t =>
         {
-            t.HasCheckConstraint("ck_customers_cpf_cnpj_digits", "\"cpf\" IS NULL OR \"cpf\" ~ '^\\\\d{11}$' OR \"cpf\" ~ '^\\\\d{14}$'");
+            t.HasCheckConstraint("ck_customers_cpf_cnpj_digits", "\"cpf\" IS NULL OR \"cpf\" ~ '^[0-9]{11}$' OR \"cpf\" ~ '^[0-9]{14}$' OR \"cpf\" LIKE 'v1:%'");
         });
 
         builder.HasKey(x => x.Id);
@@ -21,7 +21,7 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(x => x.Name).IsRequired();
 
         builder.Property(x => x.Cpf)
-            .HasMaxLength(14);
+            .HasMaxLength(250);
 
         builder.Property(x => x.Address)
             .HasColumnType("jsonb");

@@ -29,7 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AuthField } from "@/components/auth/AuthField";
 import { AuthInput } from "@/components/auth/AuthInput";
-import { login as loginWithSession } from "@/services/authService";
+import { login as loginWithSession, verifyMfa } from "@/services/authService";
 import { toast } from "sonner";
 
 type AuthMode = "login" | "signup";
@@ -41,6 +41,7 @@ type AuthSplitCardProps = {
 };
 
 const loginSchema = z.object({
+  companyCode: z.string().optional(),
   email: z
     .string()
     .min(1, "E-mail é obrigatório")
@@ -50,6 +51,7 @@ const loginSchema = z.object({
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
+
 
 function digitsOnly(v: string) {
   return (v || "").replace(/\D/g, "");
@@ -257,15 +259,217 @@ function HeroPanel({
   const isLogin = mode === "login";
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-neutral-950">
-      <div className="absolute inset-0">
-        <Image
-          src={isLogin ? "/auth/login.jpg" : "/auth/cadastro.jpg"}
-          alt=""
-          fill
-          priority
-          className="object-cover"
-        />
+    <div className="relative flex h-full w-full flex-col justify-between overflow-hidden bg-zinc-950 p-12 text-white">
+      {/* Background radial glow */}
+      <div className="absolute inset-0 z-0">
+        <div className="absolute -left-20 -top-20 h-96 w-96 rounded-full bg-orange-600/20 blur-[120px] animate-pulse" style={{ animationDuration: "8s" }} />
+        <div className="absolute -bottom-20 -right-20 h-96 w-96 rounded-full bg-violet-600/15 blur-[120px] animate-pulse" style={{ animationDuration: "12s" }} />
+        {/* Fine grid */}
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.015)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.015)_1px,transparent_1px)] bg-[size:32px_32px]" />
+      </div>
+
+      {/* Top Section: Brand */}
+      <div className="relative z-10 flex items-center gap-2">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 shadow-[0_4px_20px_rgba(249,115,22,0.3)]">
+          <span className="text-lg font-bold text-white">Ó</span>
+        </div>
+        <span className="text-base font-bold tracking-tight bg-gradient-to-r from-white to-zinc-400 bg-clip-text text-transparent">
+          ÓticasSaaS
+        </span>
+      </div>
+
+      {/* Middle Section: Abstract Optics Hub */}
+      <div className="relative z-10 my-auto flex flex-col items-center justify-center w-full">
+        {/* Animated Specs Vector & Connection Nodes */}
+        <div className="relative flex items-center justify-center w-full h-[320px]">
+          {/* Glowing central spectacles SVG */}
+          <motion.div
+            animate={{
+              y: [0, -10, 0],
+            }}
+            transition={{
+              duration: 6,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+            className="relative z-20 flex items-center justify-center p-8 rounded-full bg-white/[0.02] border border-white/5 shadow-[0_0_50px_rgba(249,115,22,0.15)] backdrop-blur-sm"
+          >
+            <svg
+              width="140"
+              height="60"
+              viewBox="0 0 140 60"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="text-white"
+            >
+              {/* Left Lens */}
+              <motion.path
+                d="M10 30C10 16.1929 21.1929 5 35 5C48.8071 5 60 16.1929 60 30C60 43.8071 48.8071 55 35 55C21.1929 55 10 43.8071 10 30Z"
+                stroke="url(#gradient-orange)"
+                strokeWidth="3.5"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 1.5, ease: "easeInOut" }}
+              />
+              {/* Right Lens */}
+              <motion.path
+                d="M80 30C80 16.1929 91.1929 5 105 5C118.807 5 130 16.1929 130 30C130 43.8071 118.807 55 105 55C91.1929 55 80 43.8071 80 30Z"
+                stroke="url(#gradient-orange)"
+                strokeWidth="3.5"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 1.5, ease: "easeInOut", delay: 0.2 }}
+              />
+              {/* Bridge */}
+              <motion.path
+                d="M60 25C65 20 75 20 80 25"
+                stroke="url(#gradient-orange)"
+                strokeWidth="3"
+                strokeLinecap="round"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.8, ease: "easeInOut", delay: 1.2 }}
+              />
+              {/* Temples (Left and Right Extensions) */}
+              <motion.path
+                d="M10 25C5 23 2 18 2 18"
+                stroke="url(#gradient-orange)"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.5, ease: "easeInOut", delay: 1.5 }}
+              />
+              <motion.path
+                d="M130 25C135 23 138 18 138 18"
+                stroke="url(#gradient-orange)"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.5, ease: "easeInOut", delay: 1.5 }}
+              />
+              
+              {/* Gradients */}
+              <defs>
+                <linearGradient id="gradient-orange" x1="0" y1="0" x2="140" y2="60" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#f97316" />
+                  <stop offset="50%" stopColor="#f59e0b" />
+                  <stop offset="100%" stopColor="#ec4899" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </motion.div>
+
+          {/* Dotted Connections & Floating Node Cards */}
+          <div className="absolute inset-0 pointer-events-none">
+            {/* Connection lines from center (SVG overlay) */}
+            <svg className="w-full h-full" viewBox="0 0 400 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+              {/* Top Left Line */}
+              <motion.path
+                d="M200 160 L80 80"
+                stroke="rgba(249, 115, 22, 0.2)"
+                strokeWidth="1.5"
+                strokeDasharray="4 4"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 1.5, delay: 1.5 }}
+              />
+              {/* Top Right Line */}
+              <motion.path
+                d="M200 160 L320 80"
+                stroke="rgba(249, 115, 22, 0.2)"
+                strokeWidth="1.5"
+                strokeDasharray="4 4"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 1.5, delay: 1.5 }}
+              />
+              {/* Bottom Left Line */}
+              <motion.path
+                d="M200 160 L80 240"
+                stroke="rgba(249, 115, 22, 0.2)"
+                strokeWidth="1.5"
+                strokeDasharray="4 4"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 1.5, delay: 1.5 }}
+              />
+              {/* Bottom Right Line */}
+              <motion.path
+                d="M200 160 L320 240"
+                stroke="rgba(249, 115, 22, 0.2)"
+                strokeWidth="1.5"
+                strokeDasharray="4 4"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 1.5, delay: 1.5 }}
+              />
+            </svg>
+
+            {/* Floating Node 1: Vendas */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8, x: -10, y: -10 }}
+              animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+              transition={{ duration: 0.6, delay: 2 }}
+              className="absolute left-6 top-10 flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] px-3.5 py-2 shadow-lg backdrop-blur-sm"
+            >
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-500/10 text-orange-400">
+                <Sparkles className="h-4 w-4" />
+              </div>
+              <span className="text-xs font-semibold tracking-wide text-zinc-200">PDV & Vendas</span>
+            </motion.div>
+
+            {/* Floating Node 2: Ordens de Serviço */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8, x: 10, y: -10 }}
+              animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+              transition={{ duration: 0.6, delay: 2.2 }}
+              className="absolute right-6 top-10 flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] px-3.5 py-2 shadow-lg backdrop-blur-sm"
+            >
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400">
+                <Crown className="h-4 w-4" />
+              </div>
+              <span className="text-xs font-semibold tracking-wide text-zinc-200">Ordem de Serviço</span>
+            </motion.div>
+
+            {/* Floating Node 3: Laboratório */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8, x: -10, y: 10 }}
+              animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+              transition={{ duration: 0.6, delay: 2.4 }}
+              className="absolute left-6 bottom-10 flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] px-3.5 py-2 shadow-lg backdrop-blur-sm"
+            >
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-500/10 text-purple-400">
+                <ShieldCheck className="h-4 w-4" />
+              </div>
+              <span className="text-xs font-semibold tracking-wide text-zinc-200">Laboratório</span>
+            </motion.div>
+
+            {/* Floating Node 4: Financeiro */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8, x: 10, y: 10 }}
+              animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+              transition={{ duration: 0.6, delay: 2.6 }}
+              className="absolute right-6 bottom-10 flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] px-3.5 py-2 shadow-lg backdrop-blur-sm"
+            >
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
+                <CheckCircle2 className="h-4 w-4" />
+              </div>
+              <span className="text-xs font-semibold tracking-wide text-zinc-200">Financeiro & DRE</span>
+            </motion.div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Section: Footer text */}
+      <div className="relative z-10">
+        <h2 className="text-xl font-bold tracking-tight text-white">
+          Gestão inteligente para sua ótica.
+        </h2>
+        <p className="mt-2 text-xs text-zinc-400 max-w-sm leading-relaxed">
+          Controle vendas, ordens de serviço, laboratório e financeiro em uma única plataforma integrada e de alta performance.
+        </p>
       </div>
     </div>
   );
@@ -329,92 +533,162 @@ function LoginForm({
 }) {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState("");
+  const [isSubmittingMfa, setIsSubmittingMfa] = useState(false);
+
+
 
   const {
     register,
     handleSubmit,
-    setError,
-    setValue,
-    getValues,
     formState: { errors, isSubmitting }
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
+    mode: "onSubmit",
+    reValidateMode: "onSubmit",
     defaultValues: {
       email: "",
       password: "",
-      rememberMe: true
+      rememberMe: false
     }
   });
 
-  const syncAutofill = useCallback(() => {
-    const emailEl = document.querySelector<HTMLInputElement>('input[name="email"]');
-    const passEl = document.querySelector<HTMLInputElement>('input[name="password"]');
-
-    const current = getValues();
-
-    const email = emailEl?.value ?? "";
-    const password = passEl?.value ?? "";
-
-    if (email && email !== current.email) {
-      setValue("email", email, { shouldValidate: true, shouldDirty: true });
-    }
-
-    if (password && password !== current.password) {
-      setValue("password", password, { shouldValidate: true, shouldDirty: true });
-    }
-  }, [getValues, setValue]);
-
-  useEffect(() => {
-    const t = window.setTimeout(syncAutofill, 0);
-    return () => window.clearTimeout(t);
-  }, [syncAutofill]);
-
   const onSubmit = async (values: LoginFormValues) => {
-    const email = values.email.trim().toLowerCase();
-    const password = values.password;
-
+    console.log("[LoginForm] Form submitted successfully on client:", values);
     try {
-      await loginWithSession({ email, password, rememberMe: Boolean(values.rememberMe) });
-      router.push("/dashboard");
+      const res = await loginWithSession({
+        companyCode: values.companyCode?.trim() || undefined,
+        email: values.email,
+        password: values.password,
+        rememberMe: values.rememberMe
+      });
+      console.log("[LoginForm] Backend response received:", res);
+
+
+
+      if (res.requiresMfa && res.mfaToken) {
+        setMfaToken(res.mfaToken);
+        toast.info("Autenticação de dois fatores necessária.");
+        return;
+      }
+
+      toast.success("Login efetuado com sucesso!");
+      window.location.href = "/dashboard";
     } catch (err: any) {
-      const msg = String(err?.message ?? "Credenciais inválidas");
-      setError("email", { type: "manual", message: msg });
-      setError("password", { type: "manual", message: msg });
+      toast.error(err?.message ?? "Falha na autenticação.");
     }
   };
 
+  const handleMfaSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaToken) return;
+    if (totpCode.length !== 6) {
+      toast.error("O código MFA deve ter exatamente 6 dígitos.");
+      return;
+    }
+
+    setIsSubmittingMfa(true);
+    try {
+      await verifyMfa({
+        mfaToken,
+        totpCode
+      });
+      toast.success("Autenticação concluída!");
+      router.replace("/dashboard");
+    } catch (err: any) {
+      toast.error(err?.message ?? "Código MFA inválido ou expirado.");
+    } finally {
+      setIsSubmittingMfa(false);
+    }
+  };
+
+  if (mfaToken) {
+    return (
+      <div className="flex h-full w-full flex-col justify-center">
+        <div className="space-y-2 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-orange-100 text-orange-600 dark:bg-orange-950/30 dark:text-orange-400">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Verificação de MFA</h1>
+          <p className="text-sm text-muted-foreground">
+            Insira o código de 6 dígitos gerado pelo seu aplicativo autenticador.
+          </p>
+        </div>
+
+        <form onSubmit={handleMfaSubmit} className="mt-6 space-y-4">
+          <AuthField label="Código Autenticador (MFA)" reserveErrorSpace={false}>
+            <AuthInput
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              placeholder="000000"
+              className="text-center font-mono text-lg tracking-[0.5em] placeholder:tracking-normal placeholder:font-sans"
+              leftIcon={<Lock className="h-4 w-4" />}
+              value={totpCode}
+              onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              disabled={isSubmittingMfa}
+              autoFocus
+            />
+          </AuthField>
+
+          <Button
+            type="submit"
+            className="w-full h-11 !bg-[#f97316] !text-white shadow-[0_14px_34px_rgba(234,88,12,0.22)] transition-all duration-150 hover:-translate-y-px hover:!bg-[#ea580c] hover:shadow-[0_18px_44px_rgba(234,88,12,0.28)]"
+            disabled={isSubmittingMfa || totpCode.length !== 6}
+          >
+            {isSubmittingMfa ? (
+              <span className="inline-flex items-center justify-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Verificando...
+              </span>
+            ) : (
+              "Confirmar Código"
+            )}
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full h-11"
+            onClick={() => {
+              setMfaToken(null);
+              setTotpCode("");
+            }}
+            disabled={isSubmittingMfa}
+          >
+            Voltar para o Login
+          </Button>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full w-full flex-col justify-center">
-      <div className="space-y-5">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Acesse sua conta</h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Entre para continuar sua operação.</p>
-        </div>
+      <div className="space-y-2">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Acessar Conta</h1>
+        <p className="text-sm text-muted-foreground">
+          Entre com seu e-mail e senha para continuar.
+        </p>
       </div>
 
-      <div className="mt-6 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" />
+      <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
 
-      <form
-        onSubmit={(e) => {
-          syncAutofill();
-          return handleSubmit(onSubmit)(e);
-        }}
-        className="mt-6 space-y-4"
-      >
-        <AuthField label="E-mail" error={errors.email}>
+        <AuthField label="E-mail" error={errors.email} reserveErrorSpace={false}>
           <AuthInput
             type="email"
-            autoComplete="email"
-            placeholder="voce@empresa.com"
+            placeholder="nome@empresa.com"
             leftIcon={<Mail className="h-4 w-4" />}
             {...register("email")}
+            disabled={isSubmitting}
           />
         </AuthField>
 
-        <AuthField label="Senha" error={errors.password}>
+        <AuthField label="Senha" error={errors.password} reserveErrorSpace={false}>
           <AuthInput
             type={showPassword ? "text" : "password"}
-            autoComplete="current-password"
             placeholder="Sua senha"
             leftIcon={<Lock className="h-4 w-4" />}
             rightSlot={
@@ -428,52 +702,58 @@ function LoginForm({
               </button>
             }
             {...register("password")}
+            disabled={isSubmitting}
           />
         </AuthField>
 
-        <div className="flex items-center justify-between gap-3 pt-1">
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center justify-between">
+
+          <div className="flex items-center space-x-2">
             <input
+              id="rememberMe"
               type="checkbox"
               className="h-4 w-4 rounded border-input text-primary transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
               {...register("rememberMe")}
+              disabled={isSubmitting}
             />
-            Lembrar-me
-          </label>
-
-          <Link
-            href="/forgot-password"
-            className="text-sm font-medium text-primary transition-colors hover:text-primary/90 hover:underline underline-offset-4"
-          >
-            Esqueci minha senha
-          </Link>
+            <label htmlFor="rememberMe" className="text-xs font-medium text-muted-foreground select-none">
+              Lembrar-me neste dispositivo
+            </label>
+          </div>
         </div>
 
-        <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.99 }} transition={{ duration: 0.18 }}>
-          <Button
-            type="submit"
-            size="lg"
-            className="mt-2 h-11 w-full !bg-[#f97316] !text-white shadow-[0_14px_34px_rgba(234,88,12,0.22)] transition-all duration-150 hover:-translate-y-px hover:!bg-[#ea580c] hover:shadow-[0_18px_44px_rgba(234,88,12,0.28)] focus-visible:ring-2 focus-visible:ring-[#fb923c]/40 active:translate-y-0 active:scale-[0.99]"
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? (
-              <span className="inline-flex items-center justify-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Entrando...
-              </span>
-            ) : (
-              "Entrar"
-            )}
-          </Button>
-        </motion.div>
+        <Button
+          type="submit"
+          className="w-full h-11 !bg-[#f97316] !text-white shadow-[0_14px_34px_rgba(234,88,12,0.22)] transition-all duration-150 hover:-translate-y-px hover:!bg-[#ea580c] hover:shadow-[0_18px_44px_rgba(234,88,12,0.28)]"
+          disabled={isSubmitting}
+          onClick={() => {
+            // Log client-side validation errors to console for developer diagnostics if it blocks submission
+            setTimeout(() => {
+              if (Object.keys(errors).length > 0) {
+                console.warn("[LoginForm] Validation errors active:", errors);
+              }
+            }, 50);
+          }}
+        >
+          {isSubmitting ? (
+            <span className="inline-flex items-center justify-center gap-2">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Entrando...
+            </span>
+          ) : (
+            "Entrar"
+          )}
+        </Button>
+
 
         {!hideSignupLink && (
-          <div className="pt-1 text-center text-sm text-muted-foreground">
+          <div className="pt-2 text-center text-sm text-muted-foreground">
             <span>Não tem conta?</span>{" "}
             <button
               type="button"
               onClick={onToggle}
               className="font-semibold text-primary transition-colors hover:text-primary/90 hover:underline underline-offset-4"
+              disabled={isSubmitting}
             >
               Criar conta
             </button>
@@ -483,6 +763,7 @@ function LoginForm({
     </div>
   );
 }
+
 
 function SignupForm({
   onToggle
@@ -537,7 +818,7 @@ function SignupForm({
   const lastName = watch("lastName");
   const planCode = watch("planCode");
 
-  const baseDomain = String(process.env.NEXT_PUBLIC_INTERNAL_EMAIL_BASE_DOMAIN ?? "seusistema.com")
+  const baseDomain = String(process.env.NEXT_PUBLIC_INTERNAL_EMAIL_BASE_DOMAIN ?? "oticasaas.com")
     .trim()
     .replace(/^\.+|\.+$/g, "")
     .toLowerCase();
@@ -555,8 +836,8 @@ function SignupForm({
     const first = toEmailLocalPart(firstName);
     const surname = toEmailLocalPart(firstSurname(lastName));
     if (!first || !surname) return "-";
-    return `${first}.${surname}@${internalEmailDomainPreview}`;
-  }, [firstName, lastName, internalEmailDomainPreview]);
+    return `${first}.${surname}@${computedSlug}.com`;
+  }, [firstName, lastName, computedSlug]);
 
   const stepMeta = useMemo(
     () =>
@@ -1200,12 +1481,12 @@ export function AuthSplitCard({ mode, onModeChange, hideSignupLink }: AuthSplitC
           transition={panelTransition}
         >
           <div className="relative flex h-full w-full items-center justify-center px-10">
-            <div className="pointer-events-none absolute inset-0">
-              <div className="absolute inset-0 bg-[radial-gradient(900px_circle_at_25%_0%,rgba(234,88,12,0.10),transparent_55%)]" />
-              <div className="absolute inset-0 bg-[radial-gradient(900px_circle_at_100%_10%,rgba(15,23,42,0.04),transparent_60%)]" />
-              <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/80 to-background" />
+            <div className="pointer-events-none absolute inset-0 z-0">
+              <div className="absolute inset-0 bg-[radial-gradient(900px_circle_at_25%_0%,rgba(234,88,12,0.08),transparent_55%)]" />
+              <div className="absolute inset-0 bg-[radial-gradient(900px_circle_at_100%_10%,rgba(15,23,42,0.02),transparent_60%)]" />
+              <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-background/50 to-background" />
             </div>
-            <div className="w-full max-w-xl">
+            <div className="relative z-10 w-full max-w-md rounded-2xl border border-border/60 bg-white/95 dark:border-white/10 dark:bg-zinc-900/90 p-8 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.08)] backdrop-blur-md">
               <AnimatePresence mode="wait" initial={false}>
                 {isLogin ? (
                   <motion.div
@@ -1235,7 +1516,7 @@ export function AuthSplitCard({ mode, onModeChange, hideSignupLink }: AuthSplitC
 
         <div className="absolute inset-0 lg:hidden">
           <div className="flex h-full w-full items-center justify-center px-6 sm:px-10">
-            <div className="w-full max-w-xl">
+            <div className="w-full max-w-md rounded-2xl border border-border/60 bg-white/95 dark:border-white/10 dark:bg-zinc-900/90 p-8 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.08)] backdrop-blur-md">
               <AnimatePresence mode="wait" initial={false}>
                 {isLogin ? (
                   <motion.div

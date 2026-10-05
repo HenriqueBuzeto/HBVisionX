@@ -262,7 +262,7 @@ export default function SignupEmpresaPage() {
   const lastName = watch("lastName");
   const planCode = watch("planCode");
 
-  const baseDomain = String(process.env.NEXT_PUBLIC_INTERNAL_EMAIL_BASE_DOMAIN ?? "seusistema.com")
+  const baseDomain = String(process.env.NEXT_PUBLIC_INTERNAL_EMAIL_BASE_DOMAIN ?? "oticasaas.com")
     .trim()
     .replace(/^\.+|\.+$/g, "")
     .toLowerCase();
@@ -280,8 +280,8 @@ export default function SignupEmpresaPage() {
     const first = toEmailLocalPart(firstName);
     const surname = toEmailLocalPart(firstSurname(lastName));
     if (!first || !surname) return "-";
-    return `${first}.${surname}@${internalEmailDomainPreview}`;
-  }, [firstName, lastName, internalEmailDomainPreview]);
+    return `${first}.${surname}@${computedSlug}.com`;
+  }, [firstName, lastName, computedSlug]);
 
   function canNavigateTo(target: StepKey) {
     if (target === "sucesso") return step === "sucesso";

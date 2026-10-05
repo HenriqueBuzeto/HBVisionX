@@ -23,6 +23,7 @@ export function SecondScreenLayout({
   children,
   footer,
   className,
+  mainClassName,
 }: {
   title: string;
   description?: string;
@@ -34,6 +35,7 @@ export function SecondScreenLayout({
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  mainClassName?: string;
 }) {
   const router = useRouter();
 
@@ -52,7 +54,7 @@ export function SecondScreenLayout({
   };
 
   return (
-    <div className={cn("min-h-[calc(100vh-1px)] bg-[#F8FAFC] px-6 py-6", className)}>
+    <div className={cn("min-h-[calc(100vh-1px)] bg-transparent px-6 py-6", className)}>
       <div className="mx-auto w-full max-w-[1600px] space-y-6">
         <header className="space-y-3">
           {breadcrumbs?.length ? <Breadcrumbs items={breadcrumbs} /> : null}
@@ -81,7 +83,7 @@ export function SecondScreenLayout({
           </div>
         </header>
 
-        <main className="rounded-[24px] border border-slate-200/70 bg-white p-6 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
+        <main className={cn("rounded-[24px] border border-slate-200/70 bg-white p-6 shadow-[0_8px_30px_rgba(15,23,42,0.06)]", mainClassName)}>
           {children}
         </main>
 

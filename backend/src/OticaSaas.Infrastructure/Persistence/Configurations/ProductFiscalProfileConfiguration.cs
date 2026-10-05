@@ -16,6 +16,8 @@ public sealed class ProductFiscalProfileConfiguration : IEntityTypeConfiguration
             .HasDefaultValueSql("gen_random_uuid()");
 
         builder.Property(x => x.Ncm).HasMaxLength(16);
+        builder.Property(x => x.Cest).HasMaxLength(16);
+        builder.Property(x => x.TaxUnit).HasMaxLength(10).HasDefaultValue("UN");
         builder.Property(x => x.CfopSaidaInterna).HasMaxLength(16);
 
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");

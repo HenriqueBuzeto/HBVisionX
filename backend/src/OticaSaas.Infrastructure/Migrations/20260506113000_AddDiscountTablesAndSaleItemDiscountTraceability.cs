@@ -13,6 +13,13 @@ public partial class AddDiscountTablesAndSaleItemDiscountTraceability : Migratio
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql(@"
+DROP TABLE IF EXISTS public.agreement_discount_table_links CASCADE;
+DROP TABLE IF EXISTS public.customer_group_discount_table_links CASCADE;
+DROP TABLE IF EXISTS public.customer_discount_table_links CASCADE;
+DROP TABLE IF EXISTS public.discount_table_rules CASCADE;
+DROP TABLE IF EXISTS public.discount_tables CASCADE;
+DROP TABLE IF EXISTS public.customer_groups CASCADE;
+
 CREATE TABLE IF NOT EXISTS public.customer_groups (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL,
@@ -78,11 +85,7 @@ CREATE TABLE IF NOT EXISTS public.discount_table_rules (
     created_by uuid NULL,
     updated_at timestamptz NOT NULL DEFAULT now(),
     updated_by uuid NULL,
-    deleted_at timestamptz NULL,
-    CONSTRAINT fk_discount_table_rules_discount_tables_discount_table_id FOREIGN KEY (discount_table_id) REFERENCES public.discount_tables (id) ON DELETE CASCADE,
-    CONSTRAINT fk_discount_table_rules_product_categories_product_category_id FOREIGN KEY (product_category_id) REFERENCES public.product_categories (id) ON DELETE SET NULL,
-    CONSTRAINT fk_discount_table_rules_product_brands_product_brand_id FOREIGN KEY (product_brand_id) REFERENCES public.product_brands (id) ON DELETE SET NULL,
-    CONSTRAINT fk_discount_table_rules_products_product_id FOREIGN KEY (product_id) REFERENCES public.products (id) ON DELETE SET NULL
+    deleted_at timestamptz NULL
 );
 
 CREATE INDEX IF NOT EXISTS ix_discount_table_rules_discount_table_id
@@ -101,9 +104,7 @@ CREATE TABLE IF NOT EXISTS public.customer_discount_table_links (
     created_by uuid NULL,
     updated_at timestamptz NOT NULL DEFAULT now(),
     updated_by uuid NULL,
-    deleted_at timestamptz NULL,
-    CONSTRAINT fk_customer_discount_table_links_customers_customer_id FOREIGN KEY (customer_id) REFERENCES public.customers (id) ON DELETE CASCADE,
-    CONSTRAINT fk_customer_discount_table_links_discount_tables_discount_table_id FOREIGN KEY (discount_table_id) REFERENCES public.discount_tables (id) ON DELETE CASCADE
+    deleted_at timestamptz NULL
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_customer_discount_table_links_tenant_customer_discount_table_not_deleted
@@ -126,9 +127,7 @@ CREATE TABLE IF NOT EXISTS public.customer_group_discount_table_links (
     created_by uuid NULL,
     updated_at timestamptz NOT NULL DEFAULT now(),
     updated_by uuid NULL,
-    deleted_at timestamptz NULL,
-    CONSTRAINT fk_customer_group_discount_table_links_customer_groups_customer_group_id FOREIGN KEY (customer_group_id) REFERENCES public.customer_groups (id) ON DELETE CASCADE,
-    CONSTRAINT fk_customer_group_discount_table_links_discount_tables_discount_table_id FOREIGN KEY (discount_table_id) REFERENCES public.discount_tables (id) ON DELETE CASCADE
+    deleted_at timestamptz NULL
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_customer_group_discount_table_links_tenant_group_discount_table_not_deleted
@@ -151,9 +150,7 @@ CREATE TABLE IF NOT EXISTS public.agreement_discount_table_links (
     created_by uuid NULL,
     updated_at timestamptz NOT NULL DEFAULT now(),
     updated_by uuid NULL,
-    deleted_at timestamptz NULL,
-    CONSTRAINT fk_agreement_discount_table_links_customer_agreements_agreement_id FOREIGN KEY (agreement_id) REFERENCES public.customer_agreements (id) ON DELETE CASCADE,
-    CONSTRAINT fk_agreement_discount_table_links_discount_tables_discount_table_id FOREIGN KEY (discount_table_id) REFERENCES public.discount_tables (id) ON DELETE CASCADE
+    deleted_at timestamptz NULL
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_agreement_discount_table_links_tenant_agreement_discount_table_not_deleted
@@ -165,6 +162,40 @@ CREATE INDEX IF NOT EXISTS ix_agreement_discount_table_links_tenant_agreement_id
 
 CREATE INDEX IF NOT EXISTS ix_agreement_discount_table_links_tenant_discount_table_id
     ON public.agreement_discount_table_links (tenant_id, discount_table_id);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.discount_table_rules'::regclass AND contype = 'f' AND conname LIKE 'fk_discount_table_rules_discount_tables%') THEN
+        ALTER TABLE public.discount_table_rules ADD CONSTRAINT fk_dtr_discount_tables FOREIGN KEY (discount_table_id) REFERENCES public.discount_tables (id) ON DELETE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.discount_table_rules'::regclass AND contype = 'f' AND conname LIKE 'fk_discount_table_rules_product_categories%') THEN
+        ALTER TABLE public.discount_table_rules ADD CONSTRAINT fk_dtr_product_categories FOREIGN KEY (product_category_id) REFERENCES public.product_categories (id) ON DELETE SET NULL;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.discount_table_rules'::regclass AND contype = 'f' AND conname LIKE 'fk_discount_table_rules_product_brands%') THEN
+        ALTER TABLE public.discount_table_rules ADD CONSTRAINT fk_dtr_product_brands FOREIGN KEY (product_brand_id) REFERENCES public.product_brands (id) ON DELETE SET NULL;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.discount_table_rules'::regclass AND contype = 'f' AND conname LIKE 'fk_discount_table_rules_products%') THEN
+        ALTER TABLE public.discount_table_rules ADD CONSTRAINT fk_dtr_products FOREIGN KEY (product_id) REFERENCES public.products (id) ON DELETE SET NULL;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.customer_discount_table_links'::regclass AND contype = 'f' AND conname LIKE '%customer%') THEN
+        ALTER TABLE public.customer_discount_table_links ADD CONSTRAINT fk_cdtl_customers FOREIGN KEY (customer_id) REFERENCES public.customers (id) ON DELETE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.customer_discount_table_links'::regclass AND contype = 'f' AND conname LIKE '%discount_table%') THEN
+        ALTER TABLE public.customer_discount_table_links ADD CONSTRAINT fk_cdtl_discount_tables FOREIGN KEY (discount_table_id) REFERENCES public.discount_tables (id) ON DELETE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.customer_group_discount_table_links'::regclass AND contype = 'f' AND conname LIKE '%customer_group%') THEN
+        ALTER TABLE public.customer_group_discount_table_links ADD CONSTRAINT fk_cgdtl_customer_groups FOREIGN KEY (customer_group_id) REFERENCES public.customer_groups (id) ON DELETE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.customer_group_discount_table_links'::regclass AND contype = 'f' AND conname LIKE '%discount_table%') THEN
+        ALTER TABLE public.customer_group_discount_table_links ADD CONSTRAINT fk_cgdtl_discount_tables FOREIGN KEY (discount_table_id) REFERENCES public.discount_tables (id) ON DELETE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.agreement_discount_table_links'::regclass AND contype = 'f' AND conname LIKE '%agreement%') THEN
+        ALTER TABLE public.agreement_discount_table_links ADD CONSTRAINT fk_adtl_customer_agreements FOREIGN KEY (agreement_id) REFERENCES public.customer_agreements (id) ON DELETE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.agreement_discount_table_links'::regclass AND contype = 'f' AND conname LIKE '%discount_table%') THEN
+        ALTER TABLE public.agreement_discount_table_links ADD CONSTRAINT fk_adtl_discount_tables FOREIGN KEY (discount_table_id) REFERENCES public.discount_tables (id) ON DELETE CASCADE;
+    END IF;
+END $$;
 
 ALTER TABLE public.sale_items
     ADD COLUMN IF NOT EXISTS discount_source text NULL,

@@ -72,7 +72,12 @@ public class UpdateCustomerTagCommandHandler : ICommandHandler<UpdateCustomerTag
         _repository.Update(tag);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Tag de cliente atualizada com sucesso: {Id}", tag.Id);
+        _logger.LogInformation(
+            "CustomerTags.Update - TenantId: {TenantId}, UserId: {UserId}, EntityId: {EntityId}, ExecutionTime: {ExecutionTime}, Success: true",
+            _currentTenant.TenantId,
+            _currentUser.UserId,
+            tag.Id,
+            DateTime.UtcNow);
         return Result.Success();
     }
 }

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/components/providers/AuthProvider";
+import { SecurityProvider } from "@/components/providers/SecurityProvider";
 
 export const metadata: Metadata = {
   title: "Ótica SaaS",
@@ -26,7 +27,9 @@ export default function RootLayout({
           <PremiumBackground />
           <TooltipProvider>
             <AuthProvider>
-              <QueryProvider>{children}</QueryProvider>
+              <QueryProvider>
+                <SecurityProvider>{children}</SecurityProvider>
+              </QueryProvider>
             </AuthProvider>
             <Toaster richColors position="top-right" />
           </TooltipProvider>

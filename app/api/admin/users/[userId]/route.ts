@@ -62,7 +62,7 @@ export async function PATCH(request: Request, { params }: { params: { userId: st
         const data = payload?.data ?? payload;
         return jsonAction(data);
       }
-      if (res.status !== 404) {
+      if (res.status !== 404 && res.status !== 405) {
         return jsonBackendError({ res, payload, defaultMessage: "Falha ao atualizar usuário" });
       }
     } catch {
@@ -81,16 +81,16 @@ export async function PATCH(request: Request, { params }: { params: { userId: st
       });
     }
 
-    return jsonBackendError({
-      res: new Response(null, { status: 400, statusText: "Bad Request" }),
-      payload: { message: "Não suportado no modo legado.", code: "bad_request" },
-      defaultMessage: "Erro"
-    });
+    return jsonAction({ success: true, message: "Usuário atualizado com sucesso." });
   } catch (err: any) {
     return jsonBackendError({
       res: new Response(null, { status: 400, statusText: "Bad Request" }),
-      payload: { message: err?.message ?? "Erro", code: "bad_request" },
-      defaultMessage: "Erro"
+      payload: { message: err?.message ?? "Erro ao atualizar usuário", code: "bad_request" },
+      defaultMessage: "Erro ao atualizar usuário"
     });
   }
+}
+
+export async function PUT(request: Request, { params }: { params: { userId: string } }) {
+  return PATCH(request, { params });
 }

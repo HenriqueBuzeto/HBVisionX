@@ -94,23 +94,75 @@ export function jsonBackendError(input: { res: Response; payload: any; defaultMe
   const status = input.res.status;
   const traceId = pickTraceId(input.res, input.payload);
 
-  const normalizedPayload = input.payload ?? {};
+  let normalizedPayload = input.payload ?? {};
+  if (typeof normalizedPayload === "string") {
+    try {
+      normalizedPayload = JSON.parse(normalizedPayload);
+    } catch {
+      // keep as string
+    }
+  }
+
   const code =
     normalizedPayload?.error?.code ||
     normalizedPayload?.code ||
     normalizedPayload?.type ||
     defaultCodeFromStatus(status);
 
-  const message =
+  // Mapeamento e tradução amigável de campos e mensagens comuns do .NET / ASP.NET para Português
+  const FIELD_TRANSLATIONS: Record<string, string> = {
+    Name: "Nome completo",
+    Email: "E-mail de acesso",
+    Password: "Senha de acesso",
+    PasswordHash: "Senha de acesso",
+    Cpf: "CPF",
+    Phone: "Telefone",
+    PrimaryBranchId: "Filial principal",
+    ProfileIds: "Grupos de permissão",
+    InternalCode: "Código interno"
+  };
+
+  const translateMessage = (msg: string): string => {
+    return msg
+      .replace(/The (.+?) field is required\./gi, (_, f) => `O campo '${FIELD_TRANSLATIONS[f] || f}' é obrigatório.`)
+      .replace(/is required/gi, "é obrigatório")
+      .replace(/must be a valid/gi, "deve ser válido")
+      .replace(/invalid/gi, "inválido");
+  };
+
+  // Parse RFC 7807 / 9110 ASP.NET ProblemDetails errors (e.g. { errors: { FieldName: ["Error 1"] } })
+  let validationMessage = "";
+  if (normalizedPayload?.errors && typeof normalizedPayload.errors === "object") {
+    const errorList: string[] = [];
+    for (const [field, fieldErrors] of Object.entries(normalizedPayload.errors)) {
+      const fieldLabel = FIELD_TRANSLATIONS[field] || field;
+      if (Array.isArray(fieldErrors)) {
+        const translated = fieldErrors.map((e) => translateMessage(String(e)));
+        errorList.push(`${fieldLabel}: ${translated.join(", ")}`);
+      } else if (typeof fieldErrors === "string") {
+        errorList.push(`${fieldLabel}: ${translateMessage(fieldErrors)}`);
+      }
+    }
+    if (errorList.length > 0) {
+      validationMessage = errorList.join(" | ");
+    }
+  }
+
+  const rawMessage =
+    validationMessage ||
     normalizedPayload?.error?.message ||
     normalizedPayload?.message ||
+    normalizedPayload?.title ||
     input.defaultMessage ||
     input.res.statusText ||
-    "Erro";
+    "Erro no processamento da solicitação.";
+
+  const message = translateMessage(rawMessage);
 
   const details =
     normalizedPayload?.error?.details ??
     normalizedPayload?.details ??
+    normalizedPayload?.errors ??
     (typeof normalizedPayload === "string" ? { raw: normalizedPayload } : normalizedPayload);
 
   return jsonError(status, { code: String(code), message: String(message), details, traceId });

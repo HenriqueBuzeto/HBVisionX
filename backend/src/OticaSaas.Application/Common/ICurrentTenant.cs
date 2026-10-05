@@ -1,7 +1,7 @@
+using OticaSaas.Domain.Common;
+
 namespace OticaSaas.Application.Common;
 
-public interface ICurrentTenant
+public interface ICurrentTenant : ICurrentTenantContext
 {
-    Guid? TenantId { get; }
-    bool IsAuthenticated { get; }
 }

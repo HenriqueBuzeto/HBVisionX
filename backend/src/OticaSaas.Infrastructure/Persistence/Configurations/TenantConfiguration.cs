@@ -52,6 +52,18 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .IsUnique()
             .HasFilter("\"domain_slug\" IS NOT NULL");
 
+        builder.Property(x => x.GracePeriodDays)
+            .IsRequired()
+            .HasDefaultValue(0);
+
+        builder.Property(x => x.PilotTenantStatus)
+            .IsRequired()
+            .HasMaxLength(50)
+            .HasDefaultValue("PendingConfiguration");
+
+        builder.Property(x => x.AccessRestrictionMode)
+            .HasMaxLength(50);
+
         builder.Property(x => x.CreatedAt)
             .HasDefaultValueSql("now()");
 

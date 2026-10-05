@@ -9,6 +9,9 @@ namespace OticaSaas.Infrastructure.Migrations
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("DROP TABLE IF EXISTS sale_items CASCADE;");
+            migrationBuilder.Sql("DROP TABLE IF EXISTS sales CASCADE;");
+
             migrationBuilder.CreateTable(
                 name: "sales",
                 columns: table => new

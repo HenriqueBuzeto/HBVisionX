@@ -18,6 +18,9 @@ public sealed class MigrationErrorConfiguration : IEntityTypeConfiguration<Migra
         builder.Property(x => x.Id)
             .HasDefaultValueSql("gen_random_uuid()");
 
+        builder.Property(x => x.TenantId)
+            .IsRequired();
+
         builder.Property(x => x.MigrationJobId)
             .IsRequired();
 
@@ -40,14 +43,9 @@ public sealed class MigrationErrorConfiguration : IEntityTypeConfiguration<Migra
         builder.Property(x => x.Payload)
             .HasColumnType("jsonb");
 
-        builder.HasIndex(x => x.MigrationJobId)
-            .HasDatabaseName("ix_migration_errors_job_id");
-
-        builder.HasIndex(x => x.MigrationStagingRowId)
-            .HasDatabaseName("ix_migration_errors_staging_row_id");
-
-        builder.HasIndex(x => x.MigrationSourceTableId)
-            .HasDatabaseName("ix_migration_errors_source_table_id");
+        // Indexes
+        builder.HasIndex(x => new { x.TenantId, x.MigrationJobId })
+            .HasDatabaseName("ix_migration_errors_tenant_job");
 
         builder.HasOne(x => x.MigrationJob)
             .WithMany()

@@ -12,8 +12,158 @@ import { RegistryPagination } from "@/components/registry/RegistryPagination";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { RegistryEntityStatus } from "@/features/registry/adapters";
+import { usePermissions } from "@/hooks/usePermissions";
 import { KpiCard } from "@/features/dashboard/components/KpiCard";
 import type { KpiItem } from "@/features/dashboard/types";
+
+const ENTITY_PERMISSIONS: Record<
+  string,
+  {
+    view: string;
+    create?: string;
+    edit?: string;
+    delete?: string;
+  }
+> = {
+  clientes: {
+    view: "customers.view",
+    create: "customers.create",
+    edit: "customers.edit",
+    delete: "customers.delete",
+  },
+  produtos: {
+    view: "products.view",
+    create: "products.create",
+    edit: "products.edit",
+    delete: "products.delete",
+  },
+  fornecedores: {
+    view: "suppliers.view",
+    create: "suppliers.manage",
+    edit: "suppliers.manage",
+    delete: "suppliers.manage",
+  },
+  medicos: {
+    view: "doctors.view",
+    create: "doctors.manage",
+    edit: "doctors.manage",
+    delete: "doctors.manage",
+  },
+  laboratorios: {
+    view: "laboratories.view",
+    create: "laboratories.manage",
+    edit: "laboratories.manage",
+    delete: "laboratories.manage",
+  },
+  convenios: {
+    view: "customers.agreements.view",
+    create: "customers.edit",
+    edit: "customers.edit",
+    delete: "customers.edit",
+  },
+  tags: {
+    view: "customers.view",
+    create: "customers.tags.manage",
+    edit: "customers.tags.manage",
+    delete: "customers.tags.manage",
+  },
+  bloqueios: {
+    view: "customers.view",
+    create: "customers.block",
+    edit: "customers.block",
+    delete: "customers.block",
+  },
+  profissoes: {
+    view: "customers.view",
+    create: "customers.edit",
+    edit: "customers.edit",
+    delete: "customers.edit",
+  },
+  origens: {
+    view: "customers.view",
+    create: "customers.edit",
+    edit: "customers.edit",
+    delete: "customers.edit",
+  },
+  "grupos-clientes": {
+    view: "customers.groups.view",
+    create: "customers.edit",
+    edit: "customers.edit",
+    delete: "customers.edit",
+  },
+  "condicoes-pagamento": {
+    view: "customers.view",
+    create: "customers.edit",
+    edit: "customers.edit",
+    delete: "customers.edit",
+  },
+  "tabelas-desconto": {
+    view: "pricing.tables.view",
+    create: "pricing.tables.manage",
+    edit: "pricing.tables.manage",
+    delete: "pricing.tables.manage",
+  },
+  "tabelas-preco": {
+    view: "pricing.tables.view",
+    create: "pricing.tables.manage",
+    edit: "pricing.tables.manage",
+    delete: "pricing.tables.manage",
+  },
+  categorias: {
+    view: "products.view",
+    create: "products.categories.manage",
+    edit: "products.categories.manage",
+    delete: "products.categories.manage",
+  },
+  marcas: {
+    view: "products.view",
+    create: "products.categories.manage",
+    edit: "products.categories.manage",
+    delete: "products.categories.manage",
+  },
+  colecoes: {
+    view: "products.view",
+    create: "products.categories.manage",
+    edit: "products.categories.manage",
+    delete: "products.categories.manage",
+  },
+  armacoes: {
+    view: "products.frames.view",
+    create: "products.create",
+    edit: "products.edit",
+    delete: "products.delete",
+  },
+  lentes: {
+    view: "products.lenses.view",
+    create: "products.create",
+    edit: "products.edit",
+    delete: "products.delete",
+  },
+  usuarios: {
+    view: "admin.users.view",
+    create: "admin.users.manage",
+    edit: "admin.users.manage",
+    delete: "admin.users.disable",
+  },
+  cargos: {
+    view: "admin.groups.view",
+    create: "admin.groups.manage",
+    edit: "admin.groups.manage",
+    delete: "admin.groups.manage",
+  },
+  empresas: {
+    view: "admin.access",
+    create: "admin.company.manage",
+    edit: "admin.company.manage",
+    delete: "admin.company.manage",
+  },
+  filiais: {
+    view: "admin.access",
+    create: "admin.branches.manage",
+    edit: "admin.branches.manage",
+    delete: "admin.branches.manage",
+  }
+};
 
 function titleFromEntity(entity: string) {
   return entity
@@ -28,6 +178,10 @@ function CadastrosListPageInner() {
   const params = useParams<{ entity: string }>();
   const searchParams = useSearchParams();
   const entity = params?.entity ?? "";
+  const { can } = usePermissions();
+
+  const entityPermConfig = ENTITY_PERMISSIONS[entity];
+  const canCreate = entityPermConfig?.create ? can(entityPermConfig.create) : false;
 
   const adapter = useMemo(() => createRegistryAdapter(entity), [entity]);
 
@@ -155,7 +309,7 @@ function CadastrosListPageInner() {
           subtitle="Listagem premium com busca e ações rápidas."
           actions={
             <RegistryActionsBar
-              onNew={() => router.push(`/cadastros/${entity}/novo`)}
+              onNew={canCreate ? () => router.push(`/cadastros/${entity}/novo`) : undefined}
               onBack={() => router.push("/dashboard")}
             />
           }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -12,6 +12,21 @@ namespace OticaSaas.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+DROP TABLE IF EXISTS migration_errors CASCADE;
+DROP TABLE IF EXISTS migration_staging_rows CASCADE;
+DROP TABLE IF EXISTS migration_staging_batches CASCADE;
+DROP TABLE IF EXISTS migration_column_mappings CASCADE;
+DROP TABLE IF EXISTS migration_table_mappings CASCADE;
+DROP TABLE IF EXISTS migration_source_columns CASCADE;
+DROP TABLE IF EXISTS migration_source_tables CASCADE;
+DROP TABLE IF EXISTS system_schema_columns CASCADE;
+DROP TABLE IF EXISTS system_schema_tables CASCADE;
+DROP TABLE IF EXISTS migration_sources CASCADE;
+DROP TABLE IF EXISTS migration_audit_logs CASCADE;
+DROP TABLE IF EXISTS migration_jobs CASCADE;
+");
+
             migrationBuilder.CreateTable(
                 name: "migration_jobs",
                 columns: table => new

@@ -1,17 +1,39 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { PageTitle } from "@/components/layout/PageTitle";
-import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
-import { Button } from "@/components/ui/button";
-import { DataTable, type DataTableColumn } from "@/components/data-display/DataTable";
-import { StatusBadge } from "@/components/status/StatusBadge";
-import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiFetch } from "@/lib/apiFetch";
+
+// Core UI & Layout Components
+import { FinancialPageLayout } from "@/components/financial/FinancialPageLayout";
+import { FinancialHeader } from "@/components/financial/FinancialHeader";
+import { FinancialKpiGrid } from "@/components/financial/FinancialKpiGrid";
+import { FinancialInsightPanel } from "@/components/financial/FinancialInsightPanel";
+import { FinancialFilters } from "@/components/financial/FinancialFilters";
+import { FinancialDataTable, ColumnDef } from "@/components/financial/FinancialDataTable";
+import { FinancialDrawer } from "@/components/financial/FinancialDrawer";
+
+// Primitives
+import { Button } from "@/components/ui/button";
+
+// Icons
+import {
+  CreditCard,
+  RefreshCcw,
+  CheckCircle,
+  HelpCircle,
+  AlertTriangle,
+  ExternalLink,
+  Copy,
+  Clock,
+  Unlock,
+  CornerDownRight
+} from "lucide-react";
+
+import { cn } from "@/lib/utils";
+import { formatBRL } from "@/lib/finance/money";
+import { FinancialKpi, FinancialInsight, FinancialFilterState } from "@/components/financial/types";
 
 type SubscriptionDto = {
   id: string;
@@ -49,20 +71,6 @@ type InvoiceDto = {
   pixCopyPaste?: string | null;
 };
 
-function formatMoney(amount: number) {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL"
-  }).format(Number.isFinite(amount) ? amount : 0);
-}
-
-function formatDate(date: string | null | undefined) {
-  if (!date) return "-";
-  const d = new Date(date);
-  if (Number.isNaN(d.getTime())) return "-";
-  return d.toLocaleDateString("pt-BR");
-}
-
 function formatDateTime(date: string | null | undefined) {
   if (!date) return "-";
   const d = new Date(date);
@@ -70,102 +78,68 @@ function formatDateTime(date: string | null | undefined) {
   return d.toLocaleString("pt-BR");
 }
 
-function subscriptionStatusUi(status: string | null | undefined) {
-  const s = String(status ?? "").trim().toLowerCase();
-  if (s === "active") return { label: "Ativa", variant: "success" as const };
-  if (s === "trialing") return { label: "Trial", variant: "default" as const };
-  if (s === "past_due") return { label: "Em atraso", variant: "warning" as const };
-  if (s === "suspended") return { label: "Suspensa", variant: "error" as const };
-  if (s === "canceled") return { label: "Cancelada", variant: "error" as const };
-  return { label: status ? String(status) : "-", variant: "default" as const };
-}
-
-function invoiceStatusUi(status: string | null | undefined) {
-  const s = String(status ?? "").trim().toLowerCase();
-  if (s === "paid") return { label: "Paga", variant: "success" as const };
-  if (s === "open") return { label: "Aberta", variant: "default" as const };
-  if (s === "overdue") return { label: "Vencida", variant: "warning" as const };
-  if (s === "canceled") return { label: "Cancelada", variant: "error" as const };
-  return { label: status ? String(status) : "-", variant: "default" as const };
-}
-
-function providerStatusUi(status: string | null | undefined) {
-  const s = String(status ?? "").trim().toLowerCase();
-  if (!s) return { label: "-", variant: "default" as const };
-
-  const success = new Set(["received", "confirmed", "paid"]);
-  const warning = new Set(["overdue", "pending", "waiting", "unpaid"]);
-  const error = new Set(["deleted", "canceled", "refunded", "chargeback"]);
-
-  if (success.has(s)) return { label: String(status), variant: "success" as const };
-  if (warning.has(s)) return { label: String(status), variant: "warning" as const };
-  if (error.has(s)) return { label: String(status), variant: "error" as const };
-
-  return { label: String(status), variant: "default" as const };
-}
-
 export default function MensalidadesPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [subscription, setSubscription] = useState<SubscriptionDto | null>(null);
   const [invoices, setInvoices] = useState<InvoiceDto[]>([]);
-  const [actionLoading, setActionLoading] = useState<"pix" | "boleto" | "link" | "refresh" | null>(null);
-  const [filterStatus, setFilterStatus] = useState<string>("all");
-  const [filterCompetence, setFilterCompetence] = useState<string>("");
-  const [filterCompetenceQuery, setFilterCompetenceQuery] = useState<string>("");
-  const [onlyOpenOverdue, setOnlyOpenOverdue] = useState<boolean>(false);
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [actionLoading, setActionLoading] = useState<"pix" | "boleto" | "link" | "refresh" | "grace" | null>(null);
+
+  const [filterState, setFilterState] = useState<FinancialFilterState>({ period: "30days" });
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  const [priorityPulse, setPriorityPulse] = useState(false);
-  const priorityRef = useRef(null as HTMLDivElement | null);
-
-  const openInvoice = useMemo(() => {
-    const ordered = [...invoices].sort((a, b) => {
-      const pri = (x: InvoiceDto) => (x.status === "overdue" ? 0 : x.status === "open" ? 1 : 2);
-      return pri(a) - pri(b);
-    });
-    return ordered.find((x) => x.status === "open" || x.status === "overdue") ?? null;
-  }, [invoices]);
-
-  const billingSummary = useMemo(() => {
-    const counts = {
-      overdue: 0,
-      open: 0,
-      paid: 0,
-      canceled: 0
-    };
-
-    let totalOpenAmount = 0;
-    for (const inv of invoices) {
-      const s = String(inv.status ?? "").trim().toLowerCase();
-      if (s === "overdue") counts.overdue += 1;
-      else if (s === "open") counts.open += 1;
-      else if (s === "paid") counts.paid += 1;
-      else if (s === "canceled") counts.canceled += 1;
-
-      if (s === "open" || s === "overdue") {
-        totalOpenAmount += Number.isFinite(inv.amount) ? inv.amount : 0;
-      }
-    }
-
-    return { ...counts, totalOpenAmount };
-  }, [invoices]);
+  const selectedInvoice = useMemo(() => invoices.find(inv => inv.id === selectedInvoiceId) ?? null, [invoices, selectedInvoiceId]);
 
   async function load() {
     setLoading(true);
     try {
-      const sub = await apiFetch<SubscriptionDto>("/api/finance/subscription");
-      const list = await apiFetch<{ items: InvoiceDto[] }>("/api/finance/subscription-invoices");
-
-      setSubscription(sub);
-      setInvoices(Array.isArray(list?.items) ? list.items : []);
-    } catch (err: any) {
-      toast.error("Não foi possível carregar mensalidades", {
-        description: String(err?.message ?? "Erro")
-      });
+      const subRes = (await apiFetch("/api/admin-saas/finance/subscription")) as any;
+      if (subRes.ok) {
+        const subData = await subRes.json();
+        setSubscription(subData);
+      }
+      const invRes = (await apiFetch("/api/admin-saas/finance/invoices")) as any;
+      if (invRes.ok) {
+        const invData = await invRes.json();
+        setInvoices(Array.isArray(invData) ? invData : invData.items || []);
+      }
+    } catch (e: any) {
+      toast.error("Erro ao carregar dados da assinatura");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function ensurePaymentLinks(invoiceId: string) {
+    setActionLoading("refresh");
+    try {
+      const res = (await apiFetch(`/api/admin-saas/finance/invoices/${invoiceId}/links`, { method: "POST" })) as any;
+      if (!res.ok) throw new Error("Erro ao obter links");
+      const nextInvoice = (await res.json()) as InvoiceDto;
+      setInvoices((prev) => prev.map((x) => (x.id === invoiceId ? nextInvoice : x)));
+      toast.success("Dados de pagamento atualizados.");
+      return nextInvoice;
+    } catch (err: any) {
+      toast.error("Erro ao atualizar dados", { description: err?.message ?? "Tente novamente." });
+      return null;
+    } finally {
+      setActionLoading(null);
+    }
+  }
+
+  async function requestGrace() {
+    setActionLoading("grace");
+    try {
+      const res = (await apiFetch("/api/admin-saas/finance/subscription/grace", { method: "POST" })) as any;
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.message ?? `Falha ao liberar: ${res.status}`);
+      toast.success("Liberação efetuada!", { description: "Seu sistema está liberado por 3 dias." });
+      load();
+    } catch (err: any) {
+      toast.error("Falha ao liberar", { description: err?.message ?? "Liberação excedida ou indisponível." });
+    } finally {
+      setActionLoading(null);
     }
   }
 
@@ -173,705 +147,255 @@ export default function MensalidadesPage() {
     load();
   }, []);
 
-  async function ensurePaymentLinks(invoiceId: string) {
-    setActionLoading("refresh");
-    try {
-      const res = await apiFetch<any>(`/api/finance/subscription-invoices/${invoiceId}/payment-link`);
-      const data = res?.data ?? res;
+  // MRR and billing metrics
+  const kpis: FinancialKpi[] = useMemo(() => {
+    const monthlyAmt = subscription?.monthlyAmount ?? 0;
+    const totalOpen = invoices.filter(i => i.status === "open" || i.status === "overdue").reduce((acc, i) => acc + i.amount, 0);
+    const totalVencidas = invoices.filter(i => i.status === "overdue").length;
 
-      setInvoices((prev) =>
-        prev.map((inv) =>
-          inv.id === invoiceId
-            ? {
-                ...inv,
-                providerInvoiceId: data?.providerInvoiceId ?? inv.providerInvoiceId,
-                status: inv.status,
-                provider: inv.provider,
-                ...(data?.providerStatus ? { providerStatus: data.providerStatus } : {}),
-                ...(data?.paymentLinkUrl ? { paymentLinkUrl: data.paymentLinkUrl } : {}),
-                ...(data?.boletoUrl ? { boletoUrl: data.boletoUrl } : {}),
-                ...(data?.pixCopyPaste ? { pixCopyPaste: data.pixCopyPaste } : {})
-              }
-            : inv
-        )
-      );
+    return [
+      {
+        id: "plan_mrr",
+        title: "Mensalidade do Plano",
+        value: monthlyAmt,
+        format: "currency",
+        iconName: "card",
+        changeLabel: subscription?.planCode ? `Plano: ${subscription.planCode}` : "—"
+      },
+      {
+        id: "total_aberto",
+        title: "Total em Aberto",
+        value: totalOpen,
+        format: "currency",
+        iconName: "piggy"
+      },
+      {
+        id: "vencidas_count",
+        title: "Faturas Vencidas",
+        value: totalVencidas,
+        format: "number",
+        iconName: "warning",
+        changeLabel: totalVencidas > 0 ? "Requer Regularização" : "Mensalidades em dia"
+      }
+    ];
+  }, [subscription, invoices]);
 
-      return data;
-    } catch (err: any) {
-      toast.error("Falha ao consultar o provedor de pagamento", {
-        description: String(err?.message ?? "Erro")
+  // Insights
+  const insights: FinancialInsight[] = useMemo(() => {
+    const list: FinancialInsight[] = [];
+    if (subscription?.status === "suspended") {
+      list.push({
+        id: "suspended_sub",
+        type: "error",
+        message: "Assinatura suspensa por inadimplência. Use a Liberação de Confiança para liberar temporariamente por 3 dias."
       });
-      return null;
-    } finally {
-      setActionLoading(null);
+    } else if (subscription?.status === "past_due") {
+      list.push({
+        id: "past_due_sub",
+        type: "warning",
+        message: "Existem mensalidades em atraso. Efetue o pagamento para evitar o bloqueio da conta."
+      });
     }
-  }
-
-  useEffect(() => {
-    if (!subscription) return;
-    if (subscription.status === "suspended") return;
-    try {
-      window.sessionStorage.removeItem("subscription_suspended");
-    } catch {
-      // ignore
-    }
+    return list;
   }, [subscription]);
 
-  async function requestGrace() {
-    try {
-      await apiFetch("/api/finance/subscription", {
-        method: "POST",
-        body: { days: 3 }
-      });
-
-      toast.success("Liberação por confiança solicitada", {
-        description: "Se disponível, você terá 3 dias para regularizar o pagamento."
-      });
-
-      await load();
-    } catch (err: any) {
-      toast.error("Não foi possível solicitar liberação", {
-        description: String(err?.message ?? "Erro")
-      });
+  // Action links helper
+  const handlePixCopy = async (row: InvoiceDto) => {
+    let pix = row.pixCopyPaste ?? null;
+    if (!pix) {
+      const data = await ensurePaymentLinks(row.id);
+      pix = data?.pixCopyPaste ?? null;
     }
-  }
-
-  const statusLabel = subscription?.status ?? "";
-
-  const subUi = subscriptionStatusUi(subscription?.status);
-
-  const invoicesSorted = useMemo(() => {
-    return [...invoices].sort((a, b) => {
-      const aKey = a.competence ?? a.issueDate ?? "";
-      const bKey = b.competence ?? b.issueDate ?? "";
-      return String(bKey).localeCompare(String(aKey));
-    });
-  }, [invoices]);
-
-  const competenceOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const inv of invoices) {
-      const c = (inv.competence ?? "").trim();
-      if (c) set.add(c);
+    if (pix) {
+      await navigator.clipboard.writeText(pix);
+      toast.success("PIX copiado!");
     }
-    return Array.from(set).sort((a, b) => b.localeCompare(a));
-  }, [invoices]);
+  };
 
-  const invoicesFiltered = useMemo(() => {
-    const status = String(filterStatus ?? "all").trim().toLowerCase();
-    const comp = filterCompetence.trim();
-    const compQuery = filterCompetenceQuery.trim();
+  const handleOpenLink = async (row: InvoiceDto, type: "boleto" | "link") => {
+    let url = type === "boleto" ? row.boletoUrl : row.paymentLinkUrl;
+    if (!url) {
+      const data = await ensurePaymentLinks(row.id);
+      url = data ? (type === "boleto" ? data.boletoUrl : data.paymentLinkUrl) : null;
+    }
+    if (url) {
+      window.open(url, "_blank", "noopener,noreferrer");
+    } else {
+      toast.error("Link de pagamento indisponível.");
+    }
+  };
 
-    return invoicesSorted.filter((inv) => {
-      if (onlyOpenOverdue && inv.status !== "open" && inv.status !== "overdue") return false;
-      if (status !== "all" && String(inv.status ?? "").toLowerCase() !== status) return false;
-      if (comp && String(inv.competence ?? "") !== comp) return false;
-      if (compQuery && !String(inv.competence ?? "").includes(compQuery)) return false;
+  // Filtered invoices
+  const filteredInvoices = useMemo(() => {
+    return invoices.filter((i) => {
+      if (filterState.status && filterState.status !== "all" && i.status !== filterState.status) return false;
       return true;
     });
-  }, [filterCompetence, filterCompetenceQuery, filterStatus, invoicesSorted, onlyOpenOverdue]);
+  }, [invoices, filterState]);
 
-  const selectedInvoice = useMemo(() => {
-    if (!selectedInvoiceId) return null;
-    return invoices.find((x) => x.id === selectedInvoiceId) ?? null;
-  }, [invoices, selectedInvoiceId]);
-
-  const invoiceColumns: DataTableColumn<InvoiceDto>[] = useMemo(
-    () => [
-      {
-        key: "competence",
-        header: "Competência",
-        render: (row) => <span className="font-medium tabular-nums">{row.competence ?? "-"}</span>
-      },
-      {
-        key: "dueDate",
-        header: "Vencimento",
-        render: (row) => <span className="tabular-nums">{formatDate(row.dueDate)}</span>
-      },
-      {
-        key: "status",
-        header: "Status",
-        render: (row) => {
-          const ui = invoiceStatusUi(row.status);
-          return <StatusBadge label={ui.label} variant={ui.variant} />;
-        }
-      },
-      {
-        key: "providerStatus",
-        header: "Provedor",
-        render: (row) => {
-          const ui = providerStatusUi(row.providerStatus);
-          return ui.label === "-" ? <span className="text-xs text-muted-foreground">-</span> : <StatusBadge label={ui.label} variant={ui.variant} />;
-        }
-      },
-      {
-        key: "amount",
-        header: "Valor",
-        render: (row) => <span className="font-semibold tabular-nums">{formatMoney(row.amount)}</span>
-      },
-      {
-        key: "paidAt",
-        header: "Pago em",
-        render: (row) => <span className="tabular-nums">{formatDateTime(row.paidAt)}</span>
-      },
-      {
-        key: "overdueAt",
-        header: "Atrasado desde",
-        render: (row) => <span className="tabular-nums">{formatDateTime(row.overdueAt)}</span>
-      },
-      {
-        key: "actions",
-        header: "Ações",
-        render: (row) => {
-          const actionable = row.status === "open" || row.status === "overdue";
-          const disabled = actionLoading !== null;
-
-          return (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={disabled}
-                onClick={() => {
-                  setSelectedInvoiceId(row.id);
-                  setDetailsOpen(true);
-                }}
-              >
-                Ver detalhes
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={disabled || !actionable}
-                onClick={() => ensurePaymentLinks(row.id)}
-              >
-                {actionLoading === "refresh" ? "Atualizando..." : "Atualizar dados"}
-              </Button>
-
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={disabled || !actionable}
-                onClick={async () => {
-                  setActionLoading("pix");
-                  try {
-                    let pix = row.pixCopyPaste ?? null;
-                    if (!pix) {
-                      const data = await ensurePaymentLinks(row.id);
-                      pix = data?.pixCopyPaste ?? null;
-                    }
-
-                    if (!pix) {
-                      toast.error("PIX indisponível", {
-                        description: "Não foi possível obter o PIX para esta cobrança. Atualize os dados ou use boleto/link."
-                      });
-                      return;
-                    }
-
-                    await navigator.clipboard.writeText(pix);
-                    toast.success("PIX copiado", { description: "Código PIX copiado para a área de transferência." });
-                  } catch (err: any) {
-                    toast.error("Não foi possível copiar o PIX", {
-                      description: String(err?.message ?? "Erro")
-                    });
-                  } finally {
-                    setActionLoading(null);
-                  }
-                }}
-              >
-                {actionLoading === "pix" ? "Copiando..." : "PIX"}
-              </Button>
-
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={disabled || !actionable}
-                onClick={async () => {
-                  setActionLoading("boleto");
-                  try {
-                    let url = row.boletoUrl ?? null;
-                    if (!url) {
-                      const data = await ensurePaymentLinks(row.id);
-                      url = data?.boletoUrl ?? null;
-                    }
-
-                    if (!url) {
-                      toast.error("Boleto indisponível", {
-                        description: "Não foi possível obter o boleto desta cobrança. Atualize os dados ou use PIX/link."
-                      });
-                      return;
-                    }
-
-                    window.open(url, "_blank", "noopener,noreferrer");
-                  } catch (err: any) {
-                    toast.error("Não foi possível abrir o boleto", {
-                      description: String(err?.message ?? "Erro")
-                    });
-                  } finally {
-                    setActionLoading(null);
-                  }
-                }}
-              >
-                {actionLoading === "boleto" ? "Abrindo..." : "Boleto"}
-              </Button>
-
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={disabled || !actionable}
-                onClick={async () => {
-                  setActionLoading("link");
-                  try {
-                    let url = row.paymentLinkUrl ?? null;
-                    if (!url) {
-                      const data = await ensurePaymentLinks(row.id);
-                      url = data?.paymentLinkUrl ?? null;
-                    }
-
-                    if (!url) {
-                      toast.error("Link indisponível", {
-                        description: "Não foi possível obter o link de pagamento desta cobrança."
-                      });
-                      return;
-                    }
-
-                    window.open(url, "_blank", "noopener,noreferrer");
-                  } catch (err: any) {
-                    toast.error("Não foi possível abrir o link", {
-                      description: String(err?.message ?? "Erro")
-                    });
-                  } finally {
-                    setActionLoading(null);
-                  }
-                }}
-              >
-                {actionLoading === "link" ? "Abrindo..." : "Link"}
-              </Button>
-            </div>
-          );
-        }
-      }
-    ],
-    [actionLoading]
-  );
+  // Columns definition
+  const columns: ColumnDef<InvoiceDto>[] = [
+    {
+      id: "competencia",
+      header: "Competência",
+      cell: (row) => <span className="font-bold">{row.competence || "Mensalidade"}</span>,
+      enableSorting: true,
+      sortingKey: "competence"
+    },
+    {
+      id: "vencimento",
+      header: "Vencimento",
+      cell: (row) => <span>{new Date(row.dueDate).toLocaleDateString("pt-BR")}</span>,
+      enableSorting: true,
+      sortingKey: "dueDate"
+    },
+    {
+      id: "valor",
+      header: "Valor",
+      cell: (row) => <span className="font-bold">{formatBRL(row.amount * 100)}</span>,
+      enableSorting: true,
+      sortingKey: "amount"
+    },
+    {
+      id: "status",
+      header: "Situação",
+      cell: (row) => (
+        <span className={cn(
+          "px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase",
+          row.status === "paid" && "bg-emerald-500/10 text-emerald-500",
+          row.status === "open" && "bg-blue-500/10 text-blue-500",
+          row.status === "overdue" && "bg-rose-500/10 text-rose-500"
+        )}>
+          {row.status === "paid" ? "Paga" : row.status === "open" ? "Aberta" : "Vencida"}
+        </span>
+      )
+    },
+    {
+      id: "acoes",
+      header: "",
+      cell: (row) => (
+        row.status !== "paid" ? (
+          <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
+            <Button size="xs" variant="outline" className="rounded-full h-7 text-[10px]" onClick={() => handlePixCopy(row)}>
+              Copiar PIX
+            </Button>
+            <Button size="xs" variant="outline" className="rounded-full h-7 text-[10px]" onClick={() => handleOpenLink(row, "boleto")}>
+              Boleto
+            </Button>
+          </div>
+        ) : null
+      )
+    }
+  ];
 
   return (
-    <div className="space-y-6">
-      <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Financeiro", href: "/financeiro" }, { label: "Mensalidades" }]} />
-
-      <PageTitle
-        title="Mensalidades"
-        description="Acompanhe o status da sua assinatura e regularize pagamentos em aberto."
-      />
-
-      <div
-        className={
-          subscription?.status === "suspended"
-            ? "rounded-2xl border border-rose-500/25 bg-white dark:bg-background p-6 shadow-sm"
-            : subscription?.status === "past_due"
-              ? "rounded-2xl border border-orange-500/25 bg-white dark:bg-background p-6 shadow-sm"
-              : "rounded-2xl border bg-white dark:bg-background p-6 shadow-sm"
-        }
-      >
-        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-          <div>
-            <div className="flex items-center gap-3">
-              <h2 className="text-base font-semibold">Assinatura</h2>
-              {loading ? <StatusBadge label="Carregando..." variant="default" /> : <StatusBadge label={subUi.label} variant={subUi.variant} />}
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {subscription?.status === "suspended"
-                ? "Sua assinatura está suspensa por pendência financeira. Regularize o pagamento para liberar o acesso ao sistema."
-                : subscription?.status === "past_due"
-                  ? "Existem mensalidades em atraso. Regularize para evitar bloqueio de acesso."
-                  : "Assim que o pagamento for confirmado, o acesso é liberado automaticamente."}
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button onClick={load} disabled={loading || actionLoading !== null} variant="outline">
-              Atualizar
+    <FinancialPageLayout isLoading={loading}>
+      <FinancialHeader
+        title="Mensalidades da Assinatura"
+        description="Consulte faturas de seu plano SaaS e gerencie prazos de pagamentos."
+        breadcrumbs={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Financeiro", href: "/financeiro" },
+          { label: "Mensalidades" }
+        ]}
+        pageKey="mensalidades"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={load}
+              className="h-9 w-9 rounded-full border-border bg-card/65 p-0 flex items-center justify-center"
+            >
+              <RefreshCcw className="h-4 w-4" />
             </Button>
-            {subscription?.status && (subscription.status === "suspended" || subscription.status === "past_due") && openInvoice ? (
-              <Button
-                disabled={loading || actionLoading !== null}
-                onClick={async () => {
-                  try {
-                    setPriorityPulse(true);
-                    setTimeout(() => setPriorityPulse(false), 1200);
 
-                    if (priorityRef?.current) {
-                      priorityRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-                    }
-
-                    await ensurePaymentLinks(openInvoice.id);
-                  } catch {
-                    // ignore
-                  }
-                }}
-              >
-                Regularizar agora
-              </Button>
-            ) : null}
             <Button
               onClick={requestGrace}
               disabled={loading || Boolean(subscription?.graceUntil)}
               variant="secondary"
-              className="bg-emerald-600 text-white hover:bg-emerald-700"
-              title={subscription?.graceUntil ? "Liberação já está ativa" : ""}
+              size="sm"
+              className="h-9 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-4 flex items-center gap-1"
             >
-              Liberação de confiança (3 dias)
+              <Unlock className="h-3.5 w-3.5" />
+              Liberação Confiança
             </Button>
-            {subscription?.status && subscription.status !== "suspended" ? (
-              <Button onClick={() => router.replace("/dashboard")} disabled={loading} variant="outline">
-                Voltar ao sistema
-              </Button>
-            ) : null}
           </div>
-        </div>
+        }
+      />
 
-        <div className="mt-5 grid gap-3 md:grid-cols-4">
-          <div className="rounded-xl border bg-white dark:bg-background px-4 py-3 shadow-sm">
-            <p className="text-xs font-medium text-muted-foreground">Plano</p>
-            <p className="mt-1 text-sm font-semibold">{loading ? "Carregando..." : subscription?.planCode || "-"}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{subscription ? `${formatMoney(subscription.monthlyAmount)} / mês` : ""}</p>
-          </div>
+      <FinancialKpiGrid kpis={kpis} />
 
-          <div className="rounded-xl border bg-white dark:bg-background px-4 py-3 shadow-sm">
-            <p className="text-xs font-medium text-muted-foreground">Trial até</p>
-            <p className="mt-1 text-sm font-semibold">{loading ? "Carregando..." : formatDateTime(subscription?.trialEndsAt)}</p>
-          </div>
+      <FinancialInsightPanel insights={insights} />
 
-          <div className="rounded-xl border bg-white dark:bg-background px-4 py-3 shadow-sm">
-            <p className="text-xs font-medium text-muted-foreground">Próxima cobrança</p>
-            <p className="mt-1 text-sm font-semibold">{loading ? "Carregando..." : formatDateTime(subscription?.nextBillingAt)}</p>
-          </div>
+      <FinancialFilters
+        onChange={setFilterState}
+        options={{
+          statuses: [
+            { id: "all", name: "Todos" },
+            { id: "open", name: "Aberta" },
+            { id: "overdue", name: "Vencida" },
+            { id: "paid", name: "Paga" }
+          ]
+        }}
+      />
 
-          <div className="rounded-xl border bg-white dark:bg-background px-4 py-3 shadow-sm">
-            <p className="text-xs font-medium text-muted-foreground">Confiança</p>
-            <p className="mt-1 text-sm font-semibold">
-              {loading ? "Carregando..." : subscription?.graceUntil ? `Ativa até ${formatDateTime(subscription.graceUntil)}` : "Não ativa"}
-            </p>
-          </div>
-        </div>
+      <FinancialDataTable
+        columns={columns}
+        data={filteredInvoices}
+        onRowClick={(row) => {
+          setSelectedInvoiceId(row.id);
+          setIsDrawerOpen(true);
+        }}
+      />
 
-        {openInvoice ? (
-          <div
-            ref={priorityRef as any}
-            className={
-              "mt-5 rounded-xl border bg-white dark:bg-background p-4 shadow-sm transition-shadow " +
-              (priorityPulse ? "shadow-[0_0_0_4px_rgba(249,115,22,0.18)]" : "")
-            }
-          >
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Mensalidade prioritária</p>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold">{openInvoice.competence ?? "-"}</span>
-                  <StatusBadge {...invoiceStatusUi(openInvoice.status)} />
-                  <span className="text-sm text-muted-foreground">Vence em {formatDate(openInvoice.dueDate)}</span>
-                  <span className="text-sm font-semibold">{formatMoney(openInvoice.amount)}</span>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  disabled={actionLoading !== null}
-                  onClick={() => ensurePaymentLinks(openInvoice.id)}
-                >
-                  {actionLoading === "refresh" ? "Atualizando..." : "Atualizar/gerar pagamento"}
-                </Button>
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </div>
-
-      <div className="rounded-2xl border bg-white dark:bg-background p-6 shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold">Mensalidades</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Histórico e detalhes das cobranças da assinatura.</p>
-          </div>
-        </div>
-
-        <div className="mt-4 grid gap-3 md:grid-cols-5">
-          <div className="rounded-xl border bg-white dark:bg-background px-4 py-3 shadow-sm">
-            <p className="text-xs font-medium text-muted-foreground">Vencidas</p>
-            <p className="mt-1 text-sm font-semibold tabular-nums">{billingSummary.overdue}</p>
-          </div>
-          <div className="rounded-xl border bg-white dark:bg-background px-4 py-3 shadow-sm">
-            <p className="text-xs font-medium text-muted-foreground">Abertas</p>
-            <p className="mt-1 text-sm font-semibold tabular-nums">{billingSummary.open}</p>
-          </div>
-          <div className="rounded-xl border bg-white dark:bg-background px-4 py-3 shadow-sm">
-            <p className="text-xs font-medium text-muted-foreground">Pagas</p>
-            <p className="mt-1 text-sm font-semibold tabular-nums">{billingSummary.paid}</p>
-          </div>
-          <div className="rounded-xl border bg-white dark:bg-background px-4 py-3 shadow-sm">
-            <p className="text-xs font-medium text-muted-foreground">Canceladas</p>
-            <p className="mt-1 text-sm font-semibold tabular-nums">{billingSummary.canceled}</p>
-          </div>
-          <div className="rounded-xl border bg-white dark:bg-background px-4 py-3 shadow-sm">
-            <p className="text-xs font-medium text-muted-foreground">Total em aberto</p>
-            <p className="mt-1 text-sm font-semibold tabular-nums">{formatMoney(billingSummary.totalOpenAmount)}</p>
-          </div>
-        </div>
-
-        <div className="mt-4 grid gap-3 md:grid-cols-12">
-          <div className="md:col-span-3">
-            <p className="text-xs font-medium text-muted-foreground mb-1">Status</p>
-            <Select value={filterStatus} onValueChange={setFilterStatus}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Todos" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                <SelectItem value="open">Aberta</SelectItem>
-                <SelectItem value="overdue">Vencida</SelectItem>
-                <SelectItem value="paid">Paga</SelectItem>
-                <SelectItem value="canceled">Cancelada</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="md:col-span-3">
-            <p className="text-xs font-medium text-muted-foreground mb-1">Competência</p>
-            <Select value={filterCompetence || "all"} onValueChange={(v) => setFilterCompetence(v === "all" ? "" : v)}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Todas" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas</SelectItem>
-                {competenceOptions.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="md:col-span-3">
-            <p className="text-xs font-medium text-muted-foreground mb-1">Somente em aberto/atrasadas</p>
-            <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                className="h-4 w-4 rounded border-border/80 text-primary focus-visible:ring-ring"
-                checked={onlyOpenOverdue}
-                onChange={(e) => setOnlyOpenOverdue(e.target.checked)}
-              />
-              <span className="text-sm text-muted-foreground">Exibir só pendentes</span>
-            </div>
-          </div>
-
-          <div className="md:col-span-3">
-            <p className="text-xs font-medium text-muted-foreground mb-1">Busca rápida</p>
-            <Input
-              placeholder="Ex.: 2026-05"
-              value={filterCompetenceQuery}
-              onChange={(e) => setFilterCompetenceQuery(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="mt-4">
-          <DataTable
-            columns={invoiceColumns}
-            data={invoicesFiltered}
-            isLoading={loading}
-            emptyMessage="Nenhuma mensalidade encontrada para esta assinatura."
-            getRowClassName={(row) =>
-              row.status === "overdue"
-                ? "bg-orange-500/5 hover:bg-orange-500/10"
-                : row.status === "open"
-                  ? "bg-primary/0"
-                  : ""
-            }
-            onRowClick={(row) => {
-              setSelectedInvoiceId(row.id);
-              setDetailsOpen(true);
-            }}
-          />
-        </div>
-      </div>
-
-      <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <SheetContent className="sm:max-w-lg">
-          <SheetHeader>
-            <SheetTitle>Detalhes da mensalidade</SheetTitle>
-            <SheetDescription>Visualização auditável (sem payload e sem dados sensíveis).</SheetDescription>
-          </SheetHeader>
-
-          <div className="px-4 space-y-4">
-            {!selectedInvoice ? (
-              <p className="text-sm text-muted-foreground">Nenhuma mensalidade selecionada.</p>
-            ) : (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border bg-white dark:bg-background px-3 py-2 shadow-sm">
-                    <p className="text-xs text-muted-foreground">Competência</p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums">{selectedInvoice.competence ?? "-"}</p>
-                  </div>
-                  <div className="rounded-xl border bg-white dark:bg-background px-3 py-2 shadow-sm">
-                    <p className="text-xs text-muted-foreground">Valor</p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums">{formatMoney(selectedInvoice.amount)}</p>
-                  </div>
-                  <div className="rounded-xl border bg-white dark:bg-background px-3 py-2 shadow-sm">
-                    <p className="text-xs text-muted-foreground">Vencimento</p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums">{formatDate(selectedInvoice.dueDate)}</p>
-                  </div>
-                  <div className="rounded-xl border bg-white dark:bg-background px-3 py-2 shadow-sm">
-                    <p className="text-xs text-muted-foreground">Status interno</p>
-                    <div className="mt-1">
-                      <StatusBadge {...invoiceStatusUi(selectedInvoice.status)} />
+      {/* Drawer */}
+      {selectedInvoice && (
+        <FinancialDrawer
+          open={isDrawerOpen}
+          onOpenChange={setIsDrawerOpen}
+          title={`Detalhamento da Fatura #${selectedInvoice.id.slice(0, 8)}`}
+          description="Consulte links e histórico de pagamento desta competência."
+          tabs={[
+            {
+              value: "resumo",
+              label: "Resumo",
+              content: (
+                <div className="space-y-4 text-xs">
+                  <div className="grid grid-cols-2 gap-3 bg-muted/20 dark:bg-white/[0.01] p-4 rounded-xl border border-border/40">
+                    <div>
+                      <span className="text-muted-foreground block mb-0.5">Competência</span>
+                      <span className="font-bold">{selectedInvoice.competence || "Mensalidade"}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block mb-0.5">Valor</span>
+                      <span className="font-bold text-foreground text-sm">{formatBRL(selectedInvoice.amount * 100)}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block mb-0.5">Vencimento</span>
+                      <span className="font-bold">{new Date(selectedInvoice.dueDate).toLocaleDateString("pt-BR")}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block mb-0.5">Provedor</span>
+                      <span className="font-bold capitalize">{selectedInvoice.provider}</span>
                     </div>
                   </div>
+                  {selectedInvoice.status !== "paid" && (
+                    <div className="flex flex-col gap-2">
+                      <Button size="sm" variant="outline" className="w-full rounded-xl gap-1.5 h-9" onClick={() => handlePixCopy(selectedInvoice)}>
+                        <Copy className="h-4 w-4" /> Copiar Código PIX
+                      </Button>
+                      <Button size="sm" variant="outline" className="w-full rounded-xl gap-1.5 h-9" onClick={() => handleOpenLink(selectedInvoice, "link")}>
+                        <ExternalLink className="h-4 w-4" /> Abrir Link de Pagamento
+                      </Button>
+                    </div>
+                  )}
                 </div>
-
-                <div className="rounded-xl border bg-white dark:bg-background p-3 shadow-sm">
-                  <p className="text-xs text-muted-foreground">Status do provedor</p>
-                  <p className="mt-1 text-sm font-semibold tabular-nums">{selectedInvoice.providerStatus ?? "-"}</p>
-                  <p className="mt-2 text-xs text-muted-foreground">ID no provedor</p>
-                  <p className="mt-1 text-sm font-semibold tabular-nums break-all">{selectedInvoice.providerInvoiceId ?? "-"}</p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border bg-white dark:bg-background px-3 py-2 shadow-sm">
-                    <p className="text-xs text-muted-foreground">Pago em</p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums">{formatDateTime(selectedInvoice.paidAt)}</p>
-                  </div>
-                  <div className="rounded-xl border bg-white dark:bg-background px-3 py-2 shadow-sm">
-                    <p className="text-xs text-muted-foreground">Atrasado desde</p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums">{formatDateTime(selectedInvoice.overdueAt)}</p>
-                  </div>
-                </div>
-
-                <div className="rounded-xl border bg-white dark:bg-background p-3 shadow-sm">
-                  <p className="text-xs text-muted-foreground">Links disponíveis</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Button
-                      variant="outline"
-                      disabled={actionLoading !== null || (selectedInvoice.status !== "open" && selectedInvoice.status !== "overdue")}
-                      onClick={() => ensurePaymentLinks(selectedInvoice.id)}
-                    >
-                      {actionLoading === "refresh" ? "Atualizando..." : "Atualizar/gerar pagamento"}
-                    </Button>
-
-                    <Button
-                      variant="secondary"
-                      className="bg-emerald-600 text-white hover:bg-emerald-700"
-                      disabled={actionLoading !== null || (selectedInvoice.status !== "open" && selectedInvoice.status !== "overdue")}
-                      onClick={async () => {
-                        setActionLoading("pix");
-                        try {
-                          let pix = selectedInvoice.pixCopyPaste ?? null;
-                          if (!pix) {
-                            const data = await ensurePaymentLinks(selectedInvoice.id);
-                            pix = data?.pixCopyPaste ?? null;
-                          }
-
-                          if (!pix) {
-                            toast.error("PIX indisponível", {
-                              description: "Não foi possível obter o PIX desta cobrança. Atualize os dados ou use boleto/link."
-                            });
-                            return;
-                          }
-
-                          await navigator.clipboard.writeText(pix);
-                          toast.success("PIX copiado", { description: "Código PIX copiado para a área de transferência." });
-                        } catch (err: any) {
-                          toast.error("Não foi possível copiar o PIX", {
-                            description: String(err?.message ?? "Erro")
-                          });
-                        } finally {
-                          setActionLoading(null);
-                        }
-                      }}
-                    >
-                      {actionLoading === "pix" ? "Copiando..." : "PIX"}
-                    </Button>
-
-                    <Button
-                      variant="secondary"
-                      className="bg-indigo-600 text-white hover:bg-indigo-700"
-                      disabled={actionLoading !== null || (selectedInvoice.status !== "open" && selectedInvoice.status !== "overdue")}
-                      onClick={async () => {
-                        setActionLoading("boleto");
-                        try {
-                          let url = selectedInvoice.boletoUrl ?? null;
-                          if (!url) {
-                            const data = await ensurePaymentLinks(selectedInvoice.id);
-                            url = data?.boletoUrl ?? null;
-                          }
-
-                          if (!url) {
-                            toast.error("Boleto indisponível", {
-                              description: "Não foi possível obter o boleto desta cobrança. Atualize os dados ou use PIX/link."
-                            });
-                            return;
-                          }
-
-                          window.open(url, "_blank", "noopener,noreferrer");
-                        } catch (err: any) {
-                          toast.error("Não foi possível abrir o boleto", {
-                            description: String(err?.message ?? "Erro")
-                          });
-                        } finally {
-                          setActionLoading(null);
-                        }
-                      }}
-                    >
-                      {actionLoading === "boleto" ? "Abrindo..." : "Boleto"}
-                    </Button>
-
-                    <Button
-                      variant="secondary"
-                      className="bg-sky-600 text-white hover:bg-sky-700"
-                      disabled={actionLoading !== null || (selectedInvoice.status !== "open" && selectedInvoice.status !== "overdue")}
-                      onClick={async () => {
-                        setActionLoading("link");
-                        try {
-                          let url = selectedInvoice.paymentLinkUrl ?? null;
-                          if (!url) {
-                            const data = await ensurePaymentLinks(selectedInvoice.id);
-                            url = data?.paymentLinkUrl ?? null;
-                          }
-
-                          if (!url) {
-                            toast.error("Link indisponível", {
-                              description: "Não foi possível obter o link de pagamento desta cobrança."
-                            });
-                            return;
-                          }
-
-                          window.open(url, "_blank", "noopener,noreferrer");
-                        } catch (err: any) {
-                          toast.error("Não foi possível abrir o link", {
-                            description: String(err?.message ?? "Erro")
-                          });
-                        } finally {
-                          setActionLoading(null);
-                        }
-                      }}
-                    >
-                      {actionLoading === "link" ? "Abrindo..." : "Link"}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <SheetFooter>
-            <Button variant="outline" onClick={() => setDetailsOpen(false)}>
-              Fechar
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-    </div>
+              )
+            }
+          ]}
+        />
+      )}
+    </FinancialPageLayout>
   );
 }

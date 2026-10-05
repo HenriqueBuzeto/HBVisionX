@@ -20,8 +20,8 @@ export function AppShellProviders({ children }: { children: React.ReactNode }) {
   const safePathname = pathname ?? "";
   const isPdv = safePathname.startsWith("/pdv");
   const isUpgradeLanding = safePathname.startsWith("/upgrade-plano");
-  const showTopbar = !isPdv;
-  const wrapperTopPadding = showTopbar ? "pt-[64px]" : "pt-4";
+  const showTopbar = true;
+  const wrapperTopPadding = "pt-[64px]";
 
   useEffect(() => {
     const root = document.documentElement;
@@ -30,8 +30,18 @@ export function AppShellProviders({ children }: { children: React.ReactNode }) {
     if (isUpgradeLanding) root.classList.add(cls);
     else root.classList.remove(cls);
 
-    return () => root.classList.remove(cls);
+    return () => {
+      root.classList.remove(cls);
+    };
   }, [isUpgradeLanding]);
+
+  useEffect(() => {
+    if (isPdv) {
+      document.title = "Ótica SaaS - Balcão";
+    } else {
+      document.title = "Ótica SaaS - Retaguarda";
+    }
+  }, [isPdv]);
 
   useEffect(() => {
     if (isUpgradeLanding) return;
@@ -58,10 +68,12 @@ export function AppShellProviders({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("permission_denied", handlePermissionDenied as EventListener);
   }, []);
 
-  if (isUpgradeLanding) {
+  const isTvMode = safePathname.includes("/montagem/tv") || safePathname.startsWith("/tv/");
+
+  if (isUpgradeLanding || isTvMode) {
     return (
       <LayoutProvider>
-        <div className="min-h-screen bg-[#020617] text-zinc-50" style={{ colorScheme: "dark" }}>
+        <div className="min-h-screen bg-slate-950 text-slate-50" style={{ colorScheme: "dark" }}>
           <main className="min-h-screen">{children}</main>
         </div>
       </LayoutProvider>

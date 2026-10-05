@@ -89,7 +89,7 @@ export const produtoDataSchema = z.object({
     .optional(),
   opticoLente: z
     .object({
-      tipoLente: z.enum(["mono", "multi", "ocupacional", "outro"]).optional(),
+      tipoLente: z.enum(["monofocal", "multifocal", "bifocal", "ocupacional", "outro", "mono", "multi"]).optional(),
       indice: z.string().optional().default(""),
       tratamento: z.string().optional().default(""),
       fotossensivel: z.boolean().optional(),

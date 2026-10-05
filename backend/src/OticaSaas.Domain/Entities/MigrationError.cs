@@ -4,6 +4,7 @@ namespace OticaSaas.Domain.Entities;
 
 public sealed class MigrationError : BaseEntity
 {
+    public Guid TenantId { get; set; }
     public Guid MigrationJobId { get; set; }
 
     public Guid? MigrationStagingRowId { get; set; }

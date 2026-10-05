@@ -8,4 +8,7 @@ public sealed class CustomerGroup : AuditableEntity
     public decimal? DefaultDiscountPercentage { get; set; }
 
     public bool Active { get; set; } = true;
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public bool IsActive { get => Active; set => Active = value; }
 }

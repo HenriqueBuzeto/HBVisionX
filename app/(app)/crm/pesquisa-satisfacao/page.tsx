@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { createRegistryAdapter } from "@/features/registry/adapters";
 import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
 import { RegistryHeader } from "@/components/registry/RegistryHeader";
 import { KpiCard } from "@/features/dashboard/components/KpiCard";
@@ -49,36 +50,21 @@ function toPtBrDate(iso: string) {
 export default function CrmPesquisaSatisfacaoPage() {
   const [segment, setSegment] = useState<Segment>("all");
   const [followUp, setFollowUp] = useState<Record<string, boolean>>({});
+  const [customers, setCustomers] = useState<Array<{ id: string; data?: { code?: string; name?: string } }>>([]);
+
+  useEffect(() => {
+    let alive = true;
+    const adapter = createRegistryAdapter<any>("clientes");
+    adapter.list({ page: 1, pageSize: 50 }).then((res) => {
+      if (!alive) return;
+      setCustomers(res.items ?? []);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   const rows = useMemo<NpsRow[]>(() => {
-    const now = Date.now();
-    return mockClientes.slice(0, 24).map((c, idx) => {
-      const seed = c.id.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-      const score = (seed + idx * 3) % 11;
-      const segment: NpsRow["segment"] = score >= 9 ? "promoter" : score >= 7 ? "neutral" : "detractor";
-      const channel: NpsRow["channel"] = idx % 3 === 0 ? "WhatsApp" : idx % 3 === 1 ? "Email" : "Loja";
-      const createdAt = new Date(now - (idx * 86400000) / 2).toISOString();
-
-      const comment =
-        segment === "detractor"
-          ? "Atendimento ok, mas senti demora e queria mais opções."
-          : segment === "neutral"
-            ? "Boa experiência, poderia ter mais novidades."
-            : "Adorei! Atendimento impecável e me senti bem assistido.";
-
-      return {
-        id: `nps-${c.id}`,
-        customerId: c.id,
-        code: c.data.code,
-        name: c.data.name,
-        score,
-        segment,
-        channel,
-        createdAt,
-        comment
-      };
-    });
-  }, []);
+    return [];
+  }, [customers]);
 
   const filtered = useMemo(() => {
     if (segment === "all") return rows;

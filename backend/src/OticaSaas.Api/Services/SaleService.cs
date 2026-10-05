@@ -1,5 +1,6 @@
 using OticaSaas.Api.Contracts.Sales;
 using OticaSaas.Domain.Entities;
+using OticaSaas.Application.Modules.Sales.Services;
 
 namespace OticaSaas.Api.Services;
 
@@ -8,13 +9,13 @@ public sealed class SaleService
     private readonly SaleDraftService _draftService;
     private readonly SalePaymentService _paymentService;
     private readonly SaleCancellationService _cancellationService;
-    private readonly SaleCompletionService _completionService;
+    private readonly ISaleCompletionService _completionService;
 
     public SaleService(
         SaleDraftService draftService,
         SalePaymentService paymentService,
         SaleCancellationService cancellationService,
-        SaleCompletionService completionService)
+        ISaleCompletionService completionService)
     {
         _draftService = draftService;
         _paymentService = paymentService;
@@ -44,7 +45,12 @@ public sealed class SaleService
 
     public async Task<Sale> CompleteAsync(Guid tenantId, Guid userId, Guid saleId, CompleteSaleRequest request, CancellationToken cancellationToken)
     {
-        return await _completionService.CompleteAsync(tenantId, userId, saleId, request, cancellationToken);
+        var dto = new OticaSaas.Application.Modules.Sales.DTOs.CompleteSaleDto
+        {
+            IdempotencyKey = request.IdempotencyKey ?? Guid.NewGuid().ToString(),
+            SaleNumber = null
+        };
+        return await _completionService.CompleteAsync(tenantId, userId, saleId, dto, cancellationToken);
     }
 
     public async Task<Sale> CancelAsync(Guid tenantId, Guid userId, Guid saleId, CancellationToken cancellationToken)

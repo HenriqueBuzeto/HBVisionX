@@ -21,6 +21,7 @@ public sealed class AdminAuditController : ControllerBase
     }
 
     [HttpGet]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public async Task<ActionResult<object>> List(
         [FromQuery] string? action,
         [FromQuery] string? entityType,
@@ -90,6 +91,7 @@ public sealed class AdminAuditController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public async Task<ActionResult<AuditEvent>> Get(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);

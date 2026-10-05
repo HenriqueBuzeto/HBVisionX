@@ -93,7 +93,7 @@ export function PdvSaleProvider({ children }: { children: React.ReactNode }) {
           id: cryptoRandomId(),
           seq: nextSeq,
           productCode: product.code,
-          barcode: product.barcode,
+          barcode: product.barcode ?? "",
           description: product.description,
           unit: product.unit,
           itemType: product.type,
@@ -291,164 +291,15 @@ export type SaleItem = {
   discountApprovedByUserId?: string;
 };
 
-type MockProduct = {
+export type PdvProduct = {
+  id: string;
   code: string;
-  barcode: string;
+  barcode?: string;
   description: string;
   unit: string;
   type: SaleItemType;
   unitPrice: number;
 };
-
-export type PdvProduct = MockProduct;
-
-const MOCK_PRODUCTS: MockProduct[] = [
-  {
-    code: "1001",
-    barcode: "7890000001001",
-    description: "Armação acetato premium",
-    unit: "UN",
-    type: "frame",
-    unitPrice: 420
-  },
-  {
-    code: "2001",
-    barcode: "7890000002001",
-    description: "Lente multifocal digital",
-    unit: "PAR",
-    type: "lens",
-    unitPrice: 890
-  },
-  {
-    code: "3001",
-    barcode: "7890000003001",
-    description: "Tratamento antirreflexo HD",
-    unit: "UN",
-    type: "treatment",
-    unitPrice: 180
-  },
-  {
-    code: "4001",
-    barcode: "7890000004001",
-    description: "Estojo luxo em couro",
-    unit: "UN",
-    type: "accessory",
-    unitPrice: 95
-  },
-  {
-    code: "1002",
-    barcode: "7890000001002",
-    description: "Armação infantil leve",
-    unit: "UN",
-    type: "frame",
-    unitPrice: 260
-  },
-  {
-    code: "1003",
-    barcode: "7890000001003",
-    description: "Óculos solar premium",
-    unit: "UN",
-    type: "frame",
-    unitPrice: 520
-  },
-  {
-    code: "2002",
-    barcode: "7890000002002",
-    description: "Lente de contato mensal",
-    unit: "CX",
-    type: "lens",
-    unitPrice: 140
-  },
-  {
-    code: "2003",
-    barcode: "7890000002003",
-    description: "Lente de contato diária",
-    unit: "CX",
-    type: "lens",
-    unitPrice: 155
-  },
-  {
-    code: "2004",
-    barcode: "7890000002004",
-    description: "Lente Blue Light (proteção digital)",
-    unit: "PAR",
-    type: "lens",
-    unitPrice: 760
-  },
-  {
-    code: "2005",
-    barcode: "7890000002005",
-    description: "Lente fotossensível (transitions)",
-    unit: "PAR",
-    type: "lens",
-    unitPrice: 980
-  },
-  {
-    code: "3002",
-    barcode: "7890000003002",
-    description: "Tratamento antirreflexo premium",
-    unit: "UN",
-    type: "treatment",
-    unitPrice: 220
-  },
-  {
-    code: "3003",
-    barcode: "7890000003003",
-    description: "Lente com filtro UV 400",
-    unit: "UN",
-    type: "treatment",
-    unitPrice: 90
-  },
-  {
-    code: "4002",
-    barcode: "7890000004002",
-    description: "Acessório: Spray limpa lentes",
-    unit: "UN",
-    type: "accessory",
-    unitPrice: 35
-  },
-  {
-    code: "5001",
-    barcode: "7890000005001",
-    description: "Exame de vista (agendamento)",
-    unit: "UN",
-    type: "service",
-    unitPrice: 120
-  },
-  {
-    code: "5002",
-    barcode: "7890000005002",
-    description: "Ajuste de armação",
-    unit: "UN",
-    type: "service",
-    unitPrice: 60
-  },
-  {
-    code: "5003",
-    barcode: "7890000005003",
-    description: "Limpeza ultrassônica",
-    unit: "UN",
-    type: "service",
-    unitPrice: 75
-  },
-  {
-    code: "5004",
-    barcode: "7890000005004",
-    description: "Seguro da lente (garantia estendida)",
-    unit: "UN",
-    type: "service",
-    unitPrice: 140
-  }
-];
-
-function findMockProduct(query: string) {
-  const lower = query.toLowerCase();
-  return (
-    MOCK_PRODUCTS.find((p) => p.code === query) ??
-    MOCK_PRODUCTS.find((p) => p.barcode === query) ??
-    MOCK_PRODUCTS.find((p) => p.description.toLowerCase().includes(lower))
-  );
-}
 
 function cryptoRandomId() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {

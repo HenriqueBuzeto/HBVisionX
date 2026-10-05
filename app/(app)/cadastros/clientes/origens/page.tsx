@@ -13,6 +13,15 @@ import { RegistryPagination } from "@/components/registry/RegistryPagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { usePermissions } from "@/hooks/usePermissions";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from "@/components/ui/dialog";
 
 type RegistryEntityStatus = "active" | "inactive" | "blocked";
 
@@ -51,6 +60,9 @@ function emptyForm(): FormState {
 
 export default function CustomerOriginsPage() {
   const router = useRouter();
+  const { can } = usePermissions();
+  const canDelete = can("customers.delete");
+  const canCreate = can("customers.create");
 
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<RegistryEntityStatus | "all">("all");
@@ -60,6 +72,7 @@ export default function CustomerOriginsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<ListResponse | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<DrawerMode>("create");
@@ -211,6 +224,117 @@ export default function CustomerOriginsPage() {
     }
   };
 
+  if (drawerOpen) {
+    return (
+      <>
+        <RegistryPageLayout
+          header={
+            <RegistryHeader
+              title={drawerMode === "edit" ? "Editar origem" : "Nova origem"}
+              subtitle="Defina de onde o cliente veio para relatórios e campanhas."
+              actions={
+                <RegistryActionsBar
+                  onBack={() => setDrawerOpen(false)}
+                  onSave={save}
+                  isSaving={saving}
+                />
+              }
+              breadcrumbs={[
+                { label: "Dashboard", href: "/dashboard" },
+                { label: "Cadastros", href: "/cadastros" },
+                { label: "Clientes", href: "/cadastros/clientes" },
+                { label: "Origens", href: "/cadastros/clientes" },
+                { label: drawerMode === "edit" ? "Editar" : "Novo" }
+              ]}
+            />
+          }
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex gap-3">
+                <Button variant="outline" onClick={() => setDrawerOpen(false)}>
+                  Cancelar
+                </Button>
+                {drawerMode === "edit" && canDelete && (
+                  <Button variant="destructive" onClick={() => setShowDeleteConfirm(true)} disabled={deleting}>
+                    Excluir
+                  </Button>
+                )}
+              </div>
+              <span className="text-xs text-muted-foreground">Use “Salvar” no topo.</span>
+            </div>
+          }
+        >
+          <div className="max-w-4xl mx-auto space-y-4">
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+              <h3 className="text-sm font-semibold text-slate-855 border-b pb-2 mb-2">Informações da Origem</h3>
+              
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-muted-foreground">Nome</label>
+                <Input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground">Canal</label>
+                  <Input value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} placeholder="Ex.: Instagram, Google..." />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground">Status</label>
+                  <select
+                    value={form.status}
+                    onChange={(e) => setForm((p) => ({ ...p, status: e.target.value as any }))}
+                    className="flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-black/[0.08] bg-white py-2 pr-2.5 pl-3 text-sm font-medium text-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none hover:bg-[#f9fafb] hover:border-black/[0.12] focus-visible:border-primary/40 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
+                  >
+                    <option value="active">Ativo</option>
+                    <option value="inactive">Inativo</option>
+                    <option value="blocked">Bloqueado</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </RegistryPageLayout>
+
+        {/* Modal de Confirmação de Exclusão */}
+        <Dialog
+          open={showDeleteConfirm}
+          onOpenChange={(open) => {
+            if (!open && !deleting) setShowDeleteConfirm(false);
+          }}
+        >
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-destructive font-semibold">Excluir Origem</DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground pt-2">
+                Tem certeza de que deseja excluir a origem{" "}
+                <strong className="text-foreground">{editing?.data?.name}</strong>?
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="mt-4 flex items-center justify-end gap-2">
+              <Button
+                variant="outline"
+                disabled={deleting}
+                onClick={() => setShowDeleteConfirm(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={deleting}
+                onClick={async () => {
+                  await remove();
+                  setShowDeleteConfirm(false);
+                }}
+              >
+                {deleting ? "Excluindo..." : "Sim, excluir"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
+
   return (
     <RegistryPageLayout
       header={
@@ -298,60 +422,6 @@ export default function CustomerOriginsPage() {
           onPageChange={(nextPage) => setPage(nextPage)}
         />
       </div>
-
-      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent className="sm:max-w-[520px]">
-          <SheetHeader>
-            <SheetTitle>{drawerMode === "edit" ? "Editar origem" : "Nova origem"}</SheetTitle>
-            <SheetDescription>Defina de onde o cliente veio para relatórios e campanhas.</SheetDescription>
-          </SheetHeader>
-
-          <div className="px-4 pb-2 space-y-4">
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Nome</label>
-              <Input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Descrição</label>
-              <Input value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} placeholder="Opcional" />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Status</label>
-              <select
-                value={form.status}
-                onChange={(e) => setForm((p) => ({ ...p, status: e.target.value as any }))}
-                className="flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-black/[0.08] bg-white py-2 pr-2.5 pl-3 text-sm font-medium text-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none hover:bg-[#f9fafb] hover:border-black/[0.12] focus-visible:border-primary/40 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
-              >
-                <option value="active">Ativo</option>
-                <option value="inactive">Inativo</option>
-                <option value="blocked">Bloqueado</option>
-              </select>
-            </div>
-          </div>
-
-          <SheetFooter>
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                {drawerMode === "edit" ? (
-                  <Button variant="destructive" onClick={remove} disabled={deleting}>
-                    {deleting ? "Excluindo..." : "Excluir"}
-                  </Button>
-                ) : null}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" onClick={() => setDrawerOpen(false)}>
-                  Cancelar
-                </Button>
-                <Button onClick={save} disabled={saving}>
-                  {saving ? "Salvando..." : "Salvar"}
-                </Button>
-              </div>
-            </div>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
     </RegistryPageLayout>
   );
 }

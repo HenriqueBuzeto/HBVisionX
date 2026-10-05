@@ -12,6 +12,8 @@ public class Profile : TenantEntity
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
     public string? Notes { get; set; }
+    public int GroupRevision { get; set; } = 1;
+    public int Version { get; set; } = 1;
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 

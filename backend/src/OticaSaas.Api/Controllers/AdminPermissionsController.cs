@@ -1,7 +1,3 @@
-// LEGACY_RBAC - Desativado em 26/05/2026
-// Sistema desativou RBAC por permissões. Controller mantido para compatibilidade mas endpoints estão desativados.
-// Futuramente refazer RBAC do zero com nova arquitetura.
-
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,9 +8,10 @@ using OticaSaas.Infrastructure.Persistence;
 
 namespace OticaSaas.Api.Controllers;
 
-/*
 [ApiController]
 [Authorize]
+[Route("api/v1/admin/permissions")]
+[Route("api/admin/permissions")]
 [Route("admin/permissions")]
 public sealed class AdminPermissionsController : ControllerBase
 {
@@ -26,20 +23,71 @@ public sealed class AdminPermissionsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<Permission>>> List(CancellationToken cancellationToken)
+    [RequirePermission(Permissions.Admin.PermissionsView)]
+    public async Task<IActionResult> List(
+        [FromQuery] string? q,
+        [FromQuery] string? module,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 200,
+        CancellationToken cancellationToken = default)
     {
-        var permissions = await _dbContext.Permissions
+        var query = _dbContext.Permissions
             .AsNoTracking()
-            .OrderBy(p => p.Module)
-            .ThenBy(p => p.Resource)
-            .ThenBy(p => p.Action)
+            .Where(p => p.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var search = q.Trim().ToLower();
+            query = query.Where(p =>
+                p.Code.ToLower().Contains(search) ||
+                p.DisplayName.ToLower().Contains(search) ||
+                (p.Description != null && p.Description.ToLower().Contains(search)) ||
+                (p.Module != null && p.Module.ToLower().Contains(search)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(module))
+        {
+            query = query.Where(p => p.Module == module);
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderBy(p => p.SortOrder)
+            .ThenBy(p => p.Module)
+            .ThenBy(p => p.Code)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(p => new
+            {
+                p.Id,
+                p.Code,
+                p.DisplayName,
+                p.Description,
+                p.Module,
+                p.Resource,
+                p.Action,
+                p.RiskLevel,
+                p.SupportsScope,
+                p.SupportsPolicy,
+                p.PolicyKey,
+                p.Dependencies,
+                p.SortOrder
+            })
             .ToListAsync(cancellationToken);
 
-        return Ok(permissions);
+        return Ok(new
+        {
+            items,
+            page,
+            pageSize,
+            total
+        });
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<Permission>> Get(Guid id, CancellationToken cancellationToken)
+    [RequirePermission(Permissions.Admin.PermissionsView)]
+    public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
     {
         var permission = await _dbContext.Permissions
             .AsNoTracking()
@@ -50,65 +98,7 @@ public sealed class AdminPermissionsController : ControllerBase
             return NotFound(new { message = "Permissão não encontrada." });
         }
 
-        return Ok(permission);
-    }
-
-    [HttpPost]
-    public async Task<ActionResult<Permission>> Create([FromBody] CreatePermissionRequest request, CancellationToken cancellationToken)
-    {
-        var permission = new Permission
-        {
-            Module = request.Module,
-            Resource = request.Resource,
-            Action = request.Action,
-            Description = request.Description
-        };
-
-        _dbContext.Permissions.Add(permission);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        return CreatedAtAction(nameof(Get), new { id = permission.Id }, permission);
-    }
-
-    [HttpPut("{id:guid}")]
-    public async Task<ActionResult<Permission>> Update(Guid id, [FromBody] UpdatePermissionRequest request, CancellationToken cancellationToken)
-    {
-        var permission = await _dbContext.Permissions
-            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
-
-        if (permission == null)
-        {
-            return NotFound(new { message = "Permissão não encontrada." });
-        }
-
-        permission.Module = request.Module;
-        permission.Resource = request.Resource;
-        permission.Action = request.Action;
-        permission.Description = request.Description;
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        return Ok(permission);
-    }
-
-    [HttpDelete("{id:guid}")]
-    public async Task<ActionResult> Delete(Guid id, CancellationToken cancellationToken)
-    {
-        var permission = await _dbContext.Permissions
-            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
-
-        if (permission == null)
-        {
-            return NotFound(new { message = "Permissão não encontrada." });
-        }
-
-        _dbContext.Permissions.Remove(permission);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        return Ok(new { success = true });
+        return Ok(new { data = permission });
     }
 }
 
-public record CreatePermissionRequest(string Module, string Resource, string Action, string? Description);
-public record UpdatePermissionRequest(string Module, string Resource, string Action, string? Description);
-*/

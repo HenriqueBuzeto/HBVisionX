@@ -13,6 +13,15 @@ import { RegistryPagination } from "@/components/registry/RegistryPagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { usePermissions } from "@/hooks/usePermissions";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from "@/components/ui/dialog";
 
 type RegistryEntityStatus = "active" | "inactive" | "blocked";
 
@@ -71,6 +80,9 @@ function toOptionalPercent(value: string) {
 
 export default function CustomerGroupsPage() {
   const router = useRouter();
+  const { can } = usePermissions();
+  const canDelete = can("customers.groups.view") && can("customers.delete");
+  const canCreate = can("customers.groups.view") && can("customers.create");
 
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<RegistryEntityStatus | "all">("all");
@@ -80,6 +92,7 @@ export default function CustomerGroupsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<ListResponse | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<DrawerMode>("create");
@@ -244,6 +257,177 @@ export default function CustomerGroupsPage() {
     }
   };
 
+  if (drawerOpen) {
+    return (
+      <>
+        <RegistryPageLayout
+          header={
+            <RegistryHeader
+              title={drawerMode === "edit" ? "Editar grupo" : "Novo grupo"}
+              subtitle="Segmentação por perfil com regras de desconto e condições comerciais."
+              actions={
+                <RegistryActionsBar
+                  onBack={() => setDrawerOpen(false)}
+                  onSave={save}
+                  isSaving={saving}
+                />
+              }
+              breadcrumbs={[
+                { label: "Dashboard", href: "/dashboard" },
+                { label: "Cadastros", href: "/cadastros" },
+                { label: "Clientes", href: "/cadastros/clientes" },
+                { label: "Grupos de clientes", href: "/cadastros/clientes" },
+                { label: drawerMode === "edit" ? "Editar" : "Novo" }
+              ]}
+            />
+          }
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex gap-3">
+                <Button variant="outline" onClick={() => setDrawerOpen(false)}>
+                  Cancelar
+                </Button>
+                {drawerMode === "edit" && canDelete && (
+                  <Button variant="destructive" onClick={() => setShowDeleteConfirm(true)} disabled={deleting}>
+                    Excluir
+                  </Button>
+                )}
+              </div>
+              <span className="text-xs text-muted-foreground">Use “Salvar” no topo.</span>
+            </div>
+          }
+        >
+          <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+              <h3 className="text-sm font-semibold text-slate-850 border-b pb-2 mb-2">Informações do Grupo</h3>
+              
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-muted-foreground">Nome</label>
+                <Input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-muted-foreground">Descrição</label>
+                <Input value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} placeholder="Opcional" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground">Desconto padrão (%)</label>
+                  <Input
+                    value={form.defaultDiscountPercent}
+                    onChange={(e) => setForm((p) => ({ ...p, defaultDiscountPercent: e.target.value }))}
+                    placeholder="Ex.: 10"
+                    inputMode="decimal"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground">Condição de pagamento (ID ref)</label>
+                  <Input
+                    value={form.defaultPaymentConditionId}
+                    onChange={(e) => setForm((p) => ({ ...p, defaultPaymentConditionId: e.target.value }))}
+                    placeholder="Ex.: uuid"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-muted-foreground">Status</label>
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm((p) => ({ ...p, status: e.target.value as any }))}
+                  className="flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-black/[0.08] bg-white py-2 pr-2.5 pl-3 text-sm font-medium text-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none hover:bg-[#f9fafb] hover:border-black/[0.12] focus-visible:border-primary/40 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
+                >
+                  <option value="active">Ativo</option>
+                  <option value="inactive">Inativo</option>
+                  <option value="blocked">Bloqueado</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="bg-gradient-to-br from-amber-50/60 to-orange-50/20 dark:from-zinc-900 dark:to-zinc-950 border border-amber-200/50 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-5 self-start">
+              <div className="flex items-center gap-2 border-b border-amber-200/30 pb-3">
+                <svg className="w-5 h-5 text-amber-600 dark:text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <h4 className="text-sm font-bold text-amber-900 dark:text-amber-100">Guia de Uso do Recurso</h4>
+              </div>
+
+              <div className="space-y-4 text-xs text-amber-950/80 dark:text-zinc-300 leading-relaxed">
+                <div className="space-y-1">
+                  <h5 className="font-semibold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    O que são Grupos de Clientes?
+                  </h5>
+                  <p className="pl-3">
+                    Permitem segmentar clientes por perfis comuns (como VIP, Funcionários, Atacado ou Convênios específicos) para aplicar regras unificadas de forma automática.
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <h5 className="font-semibold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    Descontos e Condições Comerciais
+                  </h5>
+                  <p className="pl-3">
+                    Defina um percentual padrão de desconto e as condições de faturamento permitidas para este perfil. Ao selecionar o cliente no PDV, o sistema carregará estas vantagens imediatamente.
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <h5 className="font-semibold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    Vantagens
+                  </h5>
+                  <p className="pl-3">
+                    Reduz erros de digitação e aplicação manual de descontos no caixa, acelera o processo de venda e facilita campanhas de marketing direcionadas.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </RegistryPageLayout>
+
+        {/* Modal de Confirmação de Exclusão */}
+        <Dialog
+          open={showDeleteConfirm}
+          onOpenChange={(open) => {
+            if (!open && !deleting) setShowDeleteConfirm(false);
+          }}
+        >
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-destructive font-semibold">Excluir Grupo de Clientes</DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground pt-2">
+                Tem certeza de que deseja excluir o grupo{" "}
+                <strong className="text-foreground">{editing?.data?.name}</strong>?
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="mt-4 flex items-center justify-end gap-2">
+              <Button
+                variant="outline"
+                disabled={deleting}
+                onClick={() => setShowDeleteConfirm(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={deleting}
+                onClick={async () => {
+                  await remove();
+                  setShowDeleteConfirm(false);
+                }}
+              >
+                {deleting ? "Excluindo..." : "Sim, excluir"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
+
   return (
     <RegistryPageLayout
       header={
@@ -337,82 +521,6 @@ export default function CustomerGroupsPage() {
           onPageChange={(nextPage) => setPage(nextPage)}
         />
       </div>
-
-      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent className="sm:max-w-[640px]">
-          <SheetHeader>
-            <SheetTitle>{drawerMode === "edit" ? "Editar grupo" : "Novo grupo"}</SheetTitle>
-            <SheetDescription>
-              MVP: configurações salvas no registry. Produção: este cadastro deve migrar para EF Core e entrar no commercial-context.
-            </SheetDescription>
-          </SheetHeader>
-
-          <div className="px-4 pb-2 space-y-4">
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Nome</label>
-              <Input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Descrição</label>
-              <Input value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} placeholder="Opcional" />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Desconto padrão (%)</label>
-                <Input
-                  value={form.defaultDiscountPercent}
-                  onChange={(e) => setForm((p) => ({ ...p, defaultDiscountPercent: e.target.value }))}
-                  placeholder="Ex.: 10"
-                  inputMode="decimal"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Condição de pagamento (ID ref)</label>
-                <Input
-                  value={form.defaultPaymentConditionId}
-                  onChange={(e) => setForm((p) => ({ ...p, defaultPaymentConditionId: e.target.value }))}
-                  placeholder="Ex.: uuid"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Status</label>
-              <select
-                value={form.status}
-                onChange={(e) => setForm((p) => ({ ...p, status: e.target.value as any }))}
-                className="flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-black/[0.08] bg-white py-2 pr-2.5 pl-3 text-sm font-medium text-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none hover:bg-[#f9fafb] hover:border-black/[0.12] focus-visible:border-primary/40 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
-              >
-                <option value="active">Ativo</option>
-                <option value="inactive">Inativo</option>
-                <option value="blocked">Bloqueado</option>
-              </select>
-            </div>
-          </div>
-
-          <SheetFooter>
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                {drawerMode === "edit" ? (
-                  <Button variant="destructive" onClick={remove} disabled={deleting}>
-                    {deleting ? "Excluindo..." : "Excluir"}
-                  </Button>
-                ) : null}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" onClick={() => setDrawerOpen(false)}>
-                  Cancelar
-                </Button>
-                <Button onClick={save} disabled={saving}>
-                  {saving ? "Salvando..." : "Salvar"}
-                </Button>
-              </div>
-            </div>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
     </RegistryPageLayout>
   );
 }

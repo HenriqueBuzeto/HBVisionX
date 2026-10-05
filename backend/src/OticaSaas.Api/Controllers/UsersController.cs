@@ -11,6 +11,7 @@ namespace OticaSaas.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("users")]
+[Route("api/users")]
 public sealed class UsersController : ControllerBase
 {
     private readonly AppDbContext _dbContext;
@@ -94,6 +95,10 @@ public sealed class UsersController : ControllerBase
             return BadRequest(new { message = "Email já cadastrado neste tenant." });
         }
 
+        var passwordHash = !string.IsNullOrWhiteSpace(request.PasswordHash)
+            ? request.PasswordHash
+            : (!string.IsNullOrWhiteSpace(request.Password) ? BCrypt.Net.BCrypt.HashPassword(request.Password) : string.Empty);
+
         var user = new User
         {
             Id = Guid.NewGuid(),
@@ -112,9 +117,9 @@ public sealed class UsersController : ControllerBase
             JobTitle = request.JobTitle,
             Department = request.Department,
             PrimaryBranchId = request.PrimaryBranchId,
-            IsPdvUser = request.IsPdvUser,
-            IsBackofficeUser = request.IsBackofficeUser,
-            PasswordHash = request.PasswordHash,
+            IsPdvUser = request.IsPdvUser ?? false,
+            IsBackofficeUser = request.IsBackofficeUser ?? false,
+            PasswordHash = passwordHash,
             MustChangePassword = request.MustChangePassword,
             MfaEnabled = request.MfaEnabled,
             PinHash = request.PinHash,
@@ -207,7 +212,7 @@ public sealed class UsersController : ControllerBase
 
 public record CreateUserRequest(
     string Email,
-    string Name,
+    string? Name,
     string? FirstName,
     string? LastName,
     string? SecondaryEmail,
@@ -220,9 +225,10 @@ public record CreateUserRequest(
     string? JobTitle,
     string? Department,
     Guid? PrimaryBranchId,
-    bool IsPdvUser,
-    bool IsBackofficeUser,
-    string PasswordHash,
+    bool? IsPdvUser,
+    bool? IsBackofficeUser,
+    string? Password,
+    string? PasswordHash,
     bool MustChangePassword,
     bool MfaEnabled,
     string? PinHash,

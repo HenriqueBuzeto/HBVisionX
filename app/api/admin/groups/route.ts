@@ -11,17 +11,16 @@ export async function GET(request: Request) {
       const query = new URLSearchParams(url.searchParams);
       const { page, pageSize } = parseQueryPaging(query, { page: 1, pageSize: 200, maxPageSize: 200 });
       const { res, payload } = await fetchBackendJson({
-        path: "/admin/groups",
+        path: "/api/v1/admin/enterprise-groups",
         method: "GET",
         query,
         requestHeaders: request.headers
       });
       if (res.ok) {
-        const normalized = normalizeBackendListResult<any>({ payload, page, pageSize });
-        return jsonPaged(normalized);
-      }
-      if (res.status !== 404) {
-        return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar grupos" });
+        const rawData = (payload as any)?.data ?? payload;
+        const items = Array.isArray(rawData) ? rawData : (rawData?.items ?? []);
+        const total = typeof rawData?.total === "number" ? rawData.total : items.length;
+        return jsonPaged({ items, page, pageSize, total });
       }
     } catch {
       // fallback to legacy implementation

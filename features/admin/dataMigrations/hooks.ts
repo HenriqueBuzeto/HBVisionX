@@ -11,6 +11,7 @@ import {
   getBatchRows,
   getJob,
   importBatch,
+  getReconciliation,
   ingestStaging,
   listJobBatches,
   listJobColumnMappings,
@@ -22,6 +23,7 @@ import {
   listTenantBranches,
   listTenants,
   rollbackJob,
+  deleteJob,
   saveJobMappingsAsTemplate,
   suggestColumnMappings,
   suggestTableMappings,
@@ -197,6 +199,27 @@ export function useJobSources(jobId: string | null | undefined, options?: { enab
   };
 }
 
+export function useJobReconciliation(jobId: string | null | undefined, options?: { enabled?: boolean }) {
+  const enabled = Boolean(jobId) && (options?.enabled ?? true);
+
+  const q = useQuery({
+    queryKey: ["admin", "dataMigrations", "reconciliation", jobId ?? "__none__"],
+    queryFn: () => getReconciliation(jobId as string),
+    enabled,
+    ...QUERY_DEFAULTS
+  });
+
+  return {
+    data: q.data ?? null,
+    loading: q.isLoading,
+    fetching: q.isFetching,
+    error: (q.error as any) ?? null,
+    reload: async () => {
+      await q.refetch();
+    }
+  };
+}
+
 export function useJobTableMappings(jobId: string | null | undefined, options?: { enabled?: boolean }) {
   const enabled = Boolean(jobId) && (options?.enabled ?? true);
 
@@ -338,7 +361,7 @@ export function useMigrationActions() {
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ["admin", "dataMigrations", "sources"] });
       qc.invalidateQueries({ queryKey: ["admin", "dataMigrations", "tableMappings"] });
-      void vars;
+      qc.invalidateQueries({ queryKey: ["admin", "dataMigrations", "sourceTables", vars.sourceId] });
     }
   });
 
@@ -413,7 +436,7 @@ export function useMigrationActions() {
   });
 
   const importMutation = useMutation({
-    mutationFn: ({ jobId, batchId }: { jobId: string; batchId: string }) => importBatch(jobId, batchId),
+    mutationFn: ({ jobId, batchId, selectedTables, replaceExisting }: { jobId: string; batchId: string; selectedTables?: string[]; replaceExisting?: boolean }) => importBatch(jobId, batchId, selectedTables, replaceExisting),
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: dataMigrationsQueryKeys.batches(vars.jobId) });
       qc.invalidateQueries({ queryKey: dataMigrationsQueryKeys.batchRows(vars.jobId, vars.batchId, {}) });
@@ -430,6 +453,13 @@ export function useMigrationActions() {
     }
   });
 
+  const deleteJobMutation = useMutation({
+    mutationFn: ({ jobId }: { jobId: string }) => deleteJob(jobId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "dataMigrations", "jobs"] });
+    }
+  });
+
   return {
     createJob: createJobMutation,
     uploadSource: uploadSourceMutation,
@@ -443,6 +473,7 @@ export function useMigrationActions() {
     ingest: ingestMutation,
     validate: validateMutation,
     importBatch: importMutation,
-    rollback: rollbackMutation
+    rollback: rollbackMutation,
+    deleteJob: deleteJobMutation
   };
 }

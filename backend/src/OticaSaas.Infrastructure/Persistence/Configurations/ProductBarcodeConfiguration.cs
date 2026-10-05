@@ -30,10 +30,17 @@ public sealed class ProductBarcodeConfiguration : IEntityTypeConfiguration<Produ
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
 
+        // Invariante 1: Código de barras único por Tenant (não pode repetir para outros produtos)
         builder.HasIndex(x => new { x.TenantId, x.Barcode })
             .IsUnique()
             .HasDatabaseName("ux_product_barcodes_tenant_barcode")
             .HasFilter("\"deleted_at\" IS NULL");
+
+        // Invariante 2: No máximo UM código de barras principal ativo por Produto
+        builder.HasIndex(x => new { x.TenantId, x.ProductId })
+            .IsUnique()
+            .HasDatabaseName("ux_product_barcodes_tenant_product_primary")
+            .HasFilter("\"is_primary\" = true AND \"deleted_at\" IS NULL");
 
         builder.HasIndex(x => new { x.TenantId, x.ProductId })
             .HasDatabaseName("ix_product_barcodes_tenant_product_id");

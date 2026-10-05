@@ -11,9 +11,9 @@ public sealed class StockAdjustmentDto
     public string ProductName { get; set; } = string.Empty;
     public string? Sku { get; set; }
 
-    public decimal QuantityDelta { get; set; }
-    public decimal? QuantityBefore { get; set; }
-    public decimal? QuantityAfter { get; set; }
+    public decimal PhysicalDelta { get; set; }
+    public decimal? PhysicalBefore { get; set; }
+    public decimal? PhysicalAfter { get; set; }
 
     public string Reason { get; set; } = string.Empty;
     public string Observation { get; set; } = string.Empty;

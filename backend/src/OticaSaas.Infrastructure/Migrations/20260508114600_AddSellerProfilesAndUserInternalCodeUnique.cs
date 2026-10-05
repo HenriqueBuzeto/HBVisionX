@@ -40,6 +40,8 @@ WHERE deleted_at IS NULL
   AND internal_code ~ '^[0-9]+$';
 ");
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS seller_profiles CASCADE;");
+
             migrationBuilder.CreateTable(
                 name: "seller_profiles",
                 columns: table => new

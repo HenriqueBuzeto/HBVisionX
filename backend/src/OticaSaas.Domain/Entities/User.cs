@@ -29,6 +29,8 @@ public class User : TenantEntity
     public string? LockedReason { get; set; }
     public DateTimeOffset? LastLoginAt { get; set; }
     public int InvalidLoginAttempts { get; set; }
+    public bool IsTenantDirector { get; set; }
+    public int AuthRevision { get; set; } = 1;
     public string Status { get; set; } = "active";
     public DateTimeOffset CreatedAt { get; set; }
     public Guid? CreatedBy { get; set; }

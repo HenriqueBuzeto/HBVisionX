@@ -72,7 +72,12 @@ public class CreateCustomerTagCommandHandler : ICommandHandler<CreateCustomerTag
         _repository.Add(tag);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Tag de cliente criada com sucesso: {Id}", tag.Id);
+        _logger.LogInformation(
+            "CustomerTags.Create - TenantId: {TenantId}, UserId: {UserId}, EntityId: {EntityId}, ExecutionTime: {ExecutionTime}, Success: true",
+            _currentTenant.TenantId,
+            _currentUser.UserId,
+            tag.Id,
+            DateTime.UtcNow);
         return Result<Guid>.Success(tag.Id);
     }
 }

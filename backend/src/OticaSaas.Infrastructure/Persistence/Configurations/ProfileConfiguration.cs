@@ -34,6 +34,13 @@ public class ProfileConfiguration : IEntityTypeConfiguration<Profile>
         builder.Property(x => x.RequiresApprovalForSensitiveActions)
             .HasDefaultValue(false);
 
+        builder.Property(x => x.GroupRevision)
+            .HasDefaultValue(1);
+
+        builder.Property(x => x.Version)
+            .HasDefaultValue(1)
+            .IsConcurrencyToken();
+
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
 
@@ -45,3 +52,4 @@ public class ProfileConfiguration : IEntityTypeConfiguration<Profile>
             .HasDatabaseName("ix_profiles_tenant_status");
     }
 }
+

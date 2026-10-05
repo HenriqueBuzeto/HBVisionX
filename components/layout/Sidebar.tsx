@@ -151,14 +151,12 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
           {
             id: "cadastros-clientes-aniversariantes",
             label: "Aniversariantes",
-            comingSoon: true,
-            comingSoonDescription: "Consulta e campanhas por data de aniversário será liberado em breve."
+            href: "/cadastros/clientes/aniversariantes"
           },
           {
             id: "cadastros-clientes-lgpd",
             label: "LGPD",
-            comingSoon: true,
-            comingSoonDescription: "Consentimentos, logs e solicitações LGPD será liberado em breve."
+            href: "/cadastros/clientes/lgpd"
           },
           {
             id: "cadastros-clientes-bloqueios",
@@ -182,23 +180,18 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
         type: "submenu",
         children: [
           { id: "cadastros-produtos-lista", label: "Produtos", href: "/cadastros/produtos" },
+          { id: "cadastros-taxonomia", label: "Taxonomia Comercial", href: "/cadastros/taxonomia" },
+          { id: "cadastros-marcas", label: "Marcas & Modelos", href: "/cadastros/marcas" },
+          { id: "cadastros-colecoes", label: "Coleções", href: "/cadastros/colecoes" },
+          { id: "cadastros-atributos-opticos", label: "Atributos Ópticos", href: "/cadastros/atributos-opticos" },
+          { id: "cadastros-catalogo-lentes", label: "Catálogo de Lentes", href: "/cadastros/catalogo-lentes" },
           {
             id: "cadastros-tabela-desconto",
             label: "Tabela de desconto",
             href: "/cadastros/clientes/tabelas-desconto"
           },
-          { id: "cadastros-categorias", label: "Categorias", href: "/cadastros/categorias" },
-          { id: "cadastros-marcas", label: "Marcas", href: "/cadastros/marcas" },
-          { id: "cadastros-colecoes", label: "Coleções", href: "/cadastros/colecoes" },
           { id: "cadastros-tabelas-preco", label: "Tabelas de preço", href: "/cadastros/tabelas-preco" },
-          { id: "cadastros-servicos", label: "Serviços", href: "/cadastros/servicos" },
-          { id: "cadastros-variacoes-produto", label: "Variações de produto", href: "/cadastros/variacoes-produto" },
-          { id: "cadastros-armacoes", label: "Armações", href: "/cadastros/armacoes" },
-          { id: "cadastros-lentes", label: "Lentes", href: "/cadastros/lentes" },
-          { id: "cadastros-tratamentos", label: "Tratamentos", href: "/cadastros/tratamentos" },
-          { id: "cadastros-materiais", label: "Materiais", href: "/cadastros/materiais" },
-          { id: "cadastros-cores", label: "Cores", href: "/cadastros/cores" },
-          { id: "cadastros-tipos-lentes", label: "Tipos de lentes", href: "/cadastros/tipos-lentes" }
+          { id: "cadastros-servicos", label: "Serviços", href: "/cadastros/servicos" }
         ]
       },
       
@@ -211,22 +204,39 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
     icon: ShoppingCart,
     type: "submenu",
     children: [
-      { id: "comercial-orcamentos", label: "Orçamentos", href: "/comercial/orcamentos" },
-      { id: "comercial-pedidos", label: "Pedidos", href: "/comercial/pedidos" },
-      { id: "comercial-pre-vendas", label: "Pré-vendas", href: "/comercial/pre-vendas" },
-      { id: "comercial-vendas", label: "Vendas", href: "/comercial/vendas" },
+      { id: "comercial-balcao", label: "Balcão (Atendimento)", href: "/pdv/balcao", openInNewTab: true },
       {
-        id: "comercial-pdv-balcao",
-        label: "Abrir Balcão (PDV)",
-        href: "/pdv/balcao",
-        openInNewTab: true
+        id: "comercial-ordens-servico",
+        label: "Ordens de Serviço",
+        type: "submenu",
+        children: [
+          { id: "comercial-os-todas", label: "Todas as OS", href: "/comercial/ordens-servico" },
+          { id: "comercial-os-kanban", label: "Montagem & Laboratório", href: "/comercial/montagem" },
+          { id: "comercial-os-tv", label: "Modo TV", href: "/comercial/montagem/tv", openInNewTab: true }
+        ]
       },
-      { id: "comercial-pdv", label: "PDV (ERP)", href: "/comercial/pdv" },
+      { id: "comercial-pdv", label: "PDV (Caixa / NFC-e)", href: "/pdv/nfce", openInNewTab: true },
+      { id: "comercial-orcamentos", label: "Orçamentos", href: "/comercial/orcamentos" },
+      { id: "comercial-caixa-gestao", label: "Gestão de Caixa", href: "/financeiro/caixa" },
+      {
+        id: "comercial-vendas-submenu",
+        label: "Vendas",
+        type: "submenu",
+        children: [
+          { id: "comercial-vendas-manutencao", label: "Manutenção de vendas", href: "/comercial/vendas/manutencao" },
+          { id: "comercial-vendas-relatorios", label: "Relatórios de vendas", href: "/relatorios/comercial" },
+          { id: "comercial-vendas-por-periodo", label: "Vendas por período", href: "/relatorios/comercial?filtro=periodo" },
+          { id: "comercial-vendas-por-cliente", label: "Vendas por clientes", href: "/relatorios/comercial?filtro=cliente" },
+          { id: "comercial-vendas-por-vendedor", label: "Vendas por vendedor", href: "/relatorios/comercial?filtro=vendedor" }
+        ]
+      },
       { id: "comercial-trocas-devolucoes", label: "Trocas e devoluções", href: "/comercial/trocas-devolucoes" },
       { id: "comercial-comissoes", label: "Comissões", href: "/comercial/comissoes" },
-      { id: "comercial-metas-vendedores", label: "Metas de vendedores", href: "/comercial/metas-vendedores" },
+      { id: "comercial-metas-vendedores", label: "Metas de vendedores", href: "/comercial/metas" },
       { id: "comercial-convenios", label: "Convênios", href: "/comercial/convenios" },
-      { id: "comercial-vale-presente", label: "Vale presente", href: "/comercial/vale-presente" }
+      { id: "comercial-vale-presente", label: "Vale presente", href: "/comercial/vale-presente" },
+      { id: "crm-clv-fidelizacao", label: "CLV & Fidelização", href: "/crm/clv-fidelizacao" },
+      { id: "comercial-pricing", label: "Pricing & Margem", href: "/comercial/pricing" }
     ]
   },
   {
@@ -276,79 +286,57 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
       {
         id: "estoque-ajustes",
         label: "Ajustes",
-        href: "/estoque/ajustes",
-        comingSoon: true,
-        comingSoonDescription: "Solicitação e aprovação de ajustes com motivo obrigatório e geração automática de movimentações após aprovação."
+        href: "/estoque/ajustes"
       },
       {
         id: "estoque-transferencias",
         label: "Transferências",
-        href: "/estoque/transferencias",
-        comingSoon: true,
-        comingSoonDescription: "Transferências multi-filial com envio, recebimento parcial/total, divergência e rastreabilidade por movimentações."
+        href: "/estoque/transferencias"
       },
       {
         id: "estoque-reservas",
         label: "Reservas",
-        href: "/estoque/reservas",
-        comingSoon: true,
-        comingSoonDescription: "Reservas reduzem o disponível (sem baixar físico), com validade, cancelamento e conversão em venda."
+        href: "/estoque/reservas"
       },
       {
         id: "estoque-inventarios",
         label: "Inventário",
-        href: "/estoque/inventarios",
-        comingSoon: true,
-        comingSoonDescription: "Fluxo de inventário por filial com contagem, divergências, aprovação e ajustes automáticos via movimentações."
+        href: "/estoque/inventario"
       },
       {
         id: "estoque-condicional",
         label: "Condicional",
-        href: "/estoque/condicional",
-        comingSoon: true,
-        comingSoonDescription: "Condicional para óticas: custódia temporária, vendas/devoluções parciais e movimentações automáticas por item."
+        href: "/estoque/condicional"
       },
       {
         id: "estoque-consignacao",
         label: "Consignação",
-        href: "/estoque/consignacao",
-        comingSoon: true,
-        comingSoonDescription: "Controle de consignação com buckets dedicados, venda/devolução e fechamento com acerto e histórico."
+        href: "/estoque/consignacao"
       },
       {
         id: "estoque-minimo",
         label: "Estoque mínimo",
-        href: "/estoque/minimo",
-        comingSoon: true,
-        comingSoonDescription: "Regras por produto e filial para mínimo/ideal/ponto de reposição, com alertas e sugestão de compra."
+        href: "/estoque/minimo"
       },
       {
         id: "estoque-parados",
         label: "Produtos parados",
-        href: "/estoque/parados",
-        comingSoon: true,
-        comingSoonDescription: "Identifica itens sem venda por período, por filial, com custo parado e sugestões de ação (promoção/transferência)."
+        href: "/estoque/parados"
       },
       {
         id: "estoque-giro",
         label: "Giro de estoque",
-        href: "/estoque/giro",
-        comingSoon: true,
-        comingSoonDescription: "Análises de giro por produto/categoria/filial, curva ABC e indicadores operacionais para reposição e promoções."
+        href: "/estoque/giro"
       },
       {
         id: "estoque-alertas",
         label: "Alertas",
-        href: "/estoque/alertas",
-        comingSoon: true,
-        comingSoonDescription: "Central de alertas com severidade e status (mínimo, zerado, divergência, movimentação suspeita, etc.)."
+        href: "/estoque/alertas"
       },
       {
         id: "estoque-auditoria",
         label: "Auditoria",
-        href: "/estoque/auditoria",
-        comingSoon: true,
-        comingSoonDescription: "Auditoria avançada do estoque com antes/depois, aprovações, IP (quando disponível) e trilha por entidade."
+        href: "/estoque/auditoria"
       }
     ]
   },
@@ -360,11 +348,11 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
     type: "submenu",
     children: [
       { id: "compras-pedido", label: "Pedido de compra", href: "/compras/pedidos-compra" },
-      { id: "compras-entrada", label: "Entrada de mercadorias", href: "/compras/entrada-mercadorias" },
+      { id: "compras-entrada", label: "Entrada de mercadorias", href: "/compras/recebimentos" },
       { id: "compras-importacao-xml", label: "Importação XML", href: "/compras/importacao-xml" },
-      { id: "compras-conferencia", label: "Conferência de nota", href: "/compras/conferencia-nota" },
-      { id: "compras-devolucao", label: "Devolução ao fornecedor", href: "/compras/devolucao-fornecedor" },
-      { id: "compras-historico", label: "Histórico de compras", href: "/compras/historico" }
+      { id: "compras-conferencia", label: "Conferência de nota", href: "/compras/conferencias" },
+      { id: "compras-devolucao", label: "Devolução ao fornecedor", href: "/compras/devolucoes" },
+      { id: "compras-historico", label: "Histórico de compras", href: "/compras/historico-precos" }
     ]
   },
   {
@@ -376,13 +364,35 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
     children: [
       { id: "financeiro-caixa", label: "Caixa", href: "/financeiro/caixa" },
       { id: "financeiro-mensalidades", label: "Mensalidades", href: "/financeiro/mensalidades" },
-      { id: "financeiro-contas-receber", label: "Contas a receber", href: "/financeiro/contas-receber" },
-      { id: "financeiro-contas-pagar", label: "Contas a pagar", href: "/financeiro/contas-pagar" },
+      {
+        id: "financeiro-contas-receber-submenu",
+        label: "Contas a receber",
+        type: "submenu",
+        children: [
+          { id: "financeiro-contas-receber", label: "Contas a receber", href: "/financeiro/contas-receber" },
+          { id: "financeiro-contas-receber-manutencao", label: "Manutenção", href: "/financeiro/contas-receber/manutencao" },
+          { id: "financeiro-contas-receber-relatorios", label: "Relatórios", href: "/relatorios/financeiro?aba=receber" }
+        ]
+      },
+      {
+        id: "financeiro-contas-pagar-submenu",
+        label: "Contas a pagar",
+        type: "submenu",
+        children: [
+          { id: "financeiro-contas-pagar", label: "Contas a pagar", href: "/financeiro/contas-pagar" },
+          { id: "financeiro-contas-pagar-manutencao", label: "Manutenção", href: "/financeiro/contas-pagar/manutencao" },
+          { id: "financeiro-contas-pagar-relatorios", label: "Relatórios", href: "/relatorios/financeiro?aba=pagar" }
+        ]
+      },
       { id: "financeiro-fluxo-caixa", label: "Fluxo de caixa", href: "/financeiro/fluxo-caixa" },
       { id: "financeiro-plano-contas", label: "Plano de contas", href: "/financeiro/plano-contas" },
       { id: "financeiro-centro-custos", label: "Centro de custos", href: "/financeiro/centro-custos" },
       { id: "financeiro-conciliacao", label: "Conciliação bancária", href: "/financeiro/conciliacao" },
-      { id: "financeiro-dre", label: "DRE simplificado", href: "/financeiro/dre" }
+      { id: "financeiro-dre", label: "DRE simplificado", href: "/financeiro/dre" },
+      { id: "financeiro-orcamento", label: "Orçamento (Budget vs Actual)", href: "/financeiro/orcamento" },
+      { id: "financeiro-forecast", label: "Forecast & Cenários", href: "/financeiro/forecast" },
+      { id: "financeiro-tesouraria", label: "Tesouraria & Liquidez", href: "/financeiro/tesouraria" },
+      { id: "financeiro-cobranca", label: "Cobrança & Recuperação", href: "/financeiro/cobranca" }
     ]
   },
   {
@@ -432,11 +442,89 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
     icon: BarChart3,
     type: "submenu",
     children: [
-      { id: "relatorios-comerciais", label: "Comerciais", href: "/relatorios/comercial" },
-      { id: "relatorios-estoque", label: "Estoque", href: "/relatorios/estoque" },
-      { id: "relatorios-opticos", label: "Ópticos", href: "/relatorios/optica" },
-      { id: "relatorios-financeiros", label: "Financeiros", href: "/relatorios/financeiro" },
-      { id: "relatorios-fiscais", label: "Fiscais", href: "/relatorios/fiscal" }
+      {
+        id: "relatorios-executivos-submenu",
+        label: "Gestão & BI",
+        type: "submenu",
+        children: [
+          { id: "relatorios-executivos-bi", label: "Visão Executiva & BI", href: "/relatorios/bi" },
+          { id: "relatorios-executivos-filiais", label: "Comparativo de Filiais", href: "/relatorios/bi?tab=filiais" },
+          { id: "relatorios-metas", label: "Metas & Performance", href: "/relatorios/bi?tab=metas" }
+        ]
+      },
+      {
+        id: "relatorios-comerciais-submenu",
+        label: "Vendas & Comercial",
+        type: "submenu",
+        children: [
+          { id: "relatorios-comerciais", label: "Vendas Consolidadas", href: "/relatorios/comercial" },
+          { id: "relatorios-vendas-produtos", label: "Análise por Produto", href: "/relatorios/comercial" },
+          { id: "relatorios-vendas-marcas", label: "Vendas por Marca & Linha", href: "/relatorios/comercial" },
+          { id: "relatorios-orcamentos", label: "Orçamentos & Conversão", href: "/relatorios/comercial" },
+          { id: "relatorios-pdv-caixa", label: "Balcão PDV & Cupons", href: "/relatorios/comercial" },
+          { id: "relatorios-comissoes", label: "Comissões de Vendedores", href: "/relatorios/comercial" }
+        ]
+      },
+      {
+        id: "relatorios-clientes-submenu",
+        label: "Clientes & CRM",
+        type: "submenu",
+        children: [
+          { id: "relatorios-clientes", label: "Base de Clientes & RFM", href: "/relatorios/clientes" },
+          { id: "relatorios-clientes-clv", label: "CLV & Retenção (Cohorts)", href: "/relatorios/clientes" },
+          { id: "relatorios-clientes-sem-compra", label: "Inativos & Recuperação", href: "/relatorios/clientes" },
+          { id: "relatorios-convenios", label: "Convênios & Parcerias", href: "/relatorios/clientes" }
+        ]
+      },
+      {
+        id: "relatorios-estoque-submenu",
+        label: "Estoque & Suprimentos",
+        type: "submenu",
+        children: [
+          { id: "relatorios-estoque", label: "Posição & Disponibilidade", href: "/relatorios/estoque" },
+          { id: "relatorios-estoque-giro", label: "Giro, Cobertura & Curva ABC", href: "/relatorios/estoque" },
+          { id: "relatorios-kardex", label: "Kardex & Movimentações", href: "/relatorios/estoque" },
+          { id: "relatorios-compras-fornecedores", label: "Compras & Fornecedores", href: "/relatorios/estoque" },
+          { id: "relatorios-inventario", label: "Inventário & Acuracidade", href: "/relatorios/estoque" }
+        ]
+      },
+      {
+        id: "relatorios-opticos-submenu",
+        label: "Laboratório & OS",
+        type: "submenu",
+        children: [
+          { id: "relatorios-opticos-os", label: "Painel de Ordens de Serviço", href: "/relatorios/laboratorio" },
+          { id: "relatorios-opticos-sla", label: "SLA de Montagem & Lab", href: "/relatorios/laboratorio?tab=sla" },
+          { id: "relatorios-opticos-refacoes", label: "Retrabalhos & Inspeção", href: "/relatorios/laboratorio?tab=retrabalho" },
+          { id: "relatorios-opticos-lentes", label: "Volume por Índice & Tratamento", href: "/relatorios/laboratorio?tab=mix-optico" }
+        ]
+      },
+      {
+        id: "relatorios-financeiros-submenu",
+        label: "Financeiro & DRE",
+        type: "submenu",
+        children: [
+          { id: "relatorios-financeiros", label: "Painel Financeiro Geral", href: "/relatorios/financeiro" },
+          { id: "relatorios-receber", label: "Contas a Receber & Aging", href: "/relatorios/financeiro" },
+          { id: "relatorios-pagar", label: "Contas a Pagar & Compromissos", href: "/relatorios/financeiro" },
+          { id: "relatorios-fluxo-caixa", label: "Fluxo de Caixa (Real x Proj)", href: "/relatorios/financeiro" },
+          { id: "relatorios-dre", label: "DRE Gerencial por Filial", href: "/relatorios/financeiro" },
+          { id: "relatorios-conciliacao", label: "Conciliação & Auditoria Caixa", href: "/relatorios/financeiro" }
+        ]
+      },
+      {
+        id: "relatorios-governanca-submenu",
+        label: "Auditoria & Governança",
+        type: "submenu",
+        children: [
+          { id: "relatorios-auditoria-seguranca", label: "Auditoria & Timeline", href: "/relatorios/governanca?tab=auditoria" },
+          { id: "relatorios-permissoes-enterprise", label: "Permissões Enterprise", href: "/relatorios/governanca?tab=permissoes" },
+          { id: "relatorios-qualidade-catalogo", label: "Qualidade do Catálogo", href: "/relatorios/governanca?tab=catalogo" },
+          { id: "relatorios-qualidade-dados", label: "Qualidade de Dados", href: "/relatorios/governanca?tab=dados" },
+          { id: "relatorios-integridade-tecnica", label: "Integridade Técnica & OCC", href: "/relatorios/governanca?tab=integridade" },
+          { id: "relatorios-excecoes-radar", label: "Radar de Exceções", href: "/relatorios/governanca?tab=excecoes" }
+        ]
+      }
     ]
   },
   {
@@ -462,20 +550,20 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
     icon: Settings,
     type: "submenu",
     children: [
-      { id: "admin-perfis", label: "Grupos de usuários", href: "/administracao/perfis" },
-      { id: "admin-permissoes", label: "Permissões", href: "/administracao/permissoes" },
-      { id: "admin-migracoes", label: "Migrações", href: "/administracao/migracoes" },
-      { id: "admin-auditoria", label: "Auditoria", href: "/administracao/auditoria" },
-      { id: "admin-politicas-seguranca", label: "Políticas de segurança", href: "/administracao/politicas-seguranca" },
-      { id: "admin-sessoes", label: "Sessões", href: "/administracao/sessoes" },
-      { id: "admin-logs", label: "Logs do sistema", href: "/administracao/logs" },
-      { id: "admin-configuracoes", label: "Configurações gerais", href: "/administracao/configuracoes" },
+      { id: "admin-usuarios-perfis", label: "Usuários & Acessos", href: "/administracao/usuarios-perfis" },
+      { id: "admin-perfis", label: "Grupos de Acesso", href: "/administracao/perfis" },
+      { id: "admin-permissoes", label: "Catálogo de Permissões", href: "/administracao/permissoes" },
+      { id: "admin-auditoria", label: "Auditoria de Segurança", href: "/administracao/auditoria" },
+      { id: "admin-politicas-seguranca", label: "Políticas de Segurança", href: "/administracao/politicas-seguranca" },
+      { id: "admin-sessoes", label: "Sessões Ativas", href: "/administracao/sessoes" },
+      { id: "admin-logs", label: "Logs do Sistema", href: "/administracao/logs" },
+      { id: "admin-configuracoes", label: "Configurações Gerais", href: "/administracao/configuracoes" },
       { id: "admin-integracoes", label: "Integrações", href: "/administracao/integracoes" },
       { id: "admin-webhooks", label: "Webhooks", href: "/administracao/webhooks" },
       { id: "admin-api-keys", label: "API Keys", href: "/administracao/api-keys" },
-      { id: "admin-backup", label: "Backup", href: "/administracao/backup" },
-      { id: "admin-monitoramento", label: "Monitoramento", href: "/administracao/monitoramento" },
-      { id: "admin-usuarios-perfis", label: "Usuários", href: "/administracao/usuarios-perfis" }
+      { id: "admin-backup", label: "Backup & Exportação", href: "/administracao/backup" },
+      { id: "admin-migracoes", label: "Migrações", href: "/administracao/migracoes" },
+      { id: "admin-monitoramento", label: "Monitoramento", href: "/administracao/monitoramento" }
     ]
   },
   {
@@ -516,197 +604,293 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
   }
 ];
 
-// Mapeamento de permissões para itens da sidebar
-// Formato: module.action (backend usa resource=null)
-const SIDEBAR_PERMISSIONS: Record<string, { module: string; action: string }> = {
-  // Dashboard
-  "dashboard-visao-geral": { module: "dashboard", action: "view" },
-  "dashboard-indicadores": { module: "dashboard", action: "view" },
-  "dashboard-agenda": { module: "dashboard", action: "view" },
-  "dashboard-pedidos-pendentes": { module: "dashboard", action: "view" },
-  "dashboard-alertas": { module: "dashboard", action: "view" },
-  "dashboard-resumo-financeiro": { module: "dashboard", action: "view" },
+// Mapeamento Canônico de Permissões Enterprise (153 Permissões do Sistema)
+// Cada item ou submenu da sidebar é estritamente controlado pelo catálogo canônico.
+const SIDEBAR_PERMISSIONS: Record<string, string | string[]> = {
+  // === 1. Dashboard ===
+  "dashboard": "dashboard.view",
+  "dashboard-visao-geral": "dashboard.view",
+  "dashboard-indicadores": "dashboard.view",
+  "dashboard-agenda": "dashboard.view",
+  "dashboard-pedidos-pendentes": "dashboard.view",
+  "dashboard-alertas": "dashboard.view",
+  "dashboard-resumo-financeiro": ["dashboard.view", "finance.dashboard.view"],
+
+  // === 2. Cadastros ===
+  "cadastros": ["customers.view", "products.view", "suppliers.view", "doctors.view", "laboratories.view", "admin.users.view"],
   
-  // Cadastros - Clientes
-  "cadastros-clientes-lista": { module: "crm", action: "view" },
-  "cadastros-convenios": { module: "crm", action: "view" },
-  "cadastros-grupos-clientes": { module: "crm", action: "view" },
-  "cadastros-clientes-tags": { module: "crm", action: "view" },
-  "cadastros-clientes-origens": { module: "crm", action: "view" },
-  "cadastros-clientes-profissoes": { module: "crm", action: "view" },
-  "cadastros-clientes-condicoes-pagamento": { module: "crm", action: "view" },
-  "cadastros-clientes-tabelas-desconto": { module: "crm", action: "view" },
-  "cadastros-clientes-limites-credito": { module: "crm", action: "view" },
-  "cadastros-clientes-bloqueios": { module: "crm", action: "view" },
+  // Cadastros -> Clientes
+  "cadastros-clientes": "customers.view",
+  "cadastros-clientes-lista": "customers.view",
+  "cadastros-convenios": ["customers.agreements.view", "customers.view"],
+  "cadastros-empresas-conveniadas": ["customers.agreements.view", "customers.view"],
+  "cadastros-dependentes": "customers.view",
+  "cadastros-grupos-clientes": ["customers.groups.view", "customers.view"],
+  "cadastros-clientes-tags": ["customers.tags.manage", "customers.view"],
+  "cadastros-clientes-origens": "customers.view",
+  "cadastros-clientes-profissoes": "customers.view",
+  "cadastros-clientes-condicoes-pagamento": "customers.view",
+  "cadastros-clientes-tabelas-desconto": ["pricing.tables.view", "customers.view"],
+  "cadastros-clientes-limites-credito": ["customers.credit_limit.edit", "customers.view"],
+  "cadastros-clientes-aniversariantes": ["dashboard.widget.birthdays.view", "customers.view"],
+  "cadastros-clientes-lgpd": ["customers.sensitive_data.view", "customers.view"],
+  "cadastros-clientes-bloqueios": ["customers.block", "customers.view"],
+
+  // Cadastros -> Outros
+  "cadastros-fornecedores": "suppliers.view",
+  "cadastros-medicos": "doctors.view",
+  "cadastros-laboratorios": "laboratories.view",
+  "cadastros-usuarios": "admin.users.view",
+  "cadastros-cargos": "admin.groups.view",
+  "cadastros-empresas": "admin.company.manage",
+  "cadastros-filiais": "admin.branches.manage",
+
+  // Cadastros -> Produtos
+  "cadastros-produtos": "products.view",
+  "cadastros-produtos-lista": "products.view",
+  "cadastros-tabela-desconto": "pricing.tables.view",
+  "cadastros-categorias": ["products.categories.manage", "products.view"],
+  "cadastros-marcas": ["products.categories.manage", "products.view"],
+  "cadastros-colecoes": ["products.categories.manage", "products.view"],
+  "cadastros-tabelas-preco": "pricing.tables.view",
+  "cadastros-servicos": "products.view",
+  "cadastros-variacoes-produto": "products.view",
+  "cadastros-armacoes": ["products.frames.view", "products.view"],
+  "cadastros-lentes": ["products.lenses.view", "products.view"],
+  "cadastros-tratamentos": ["products.lenses.view", "products.view"],
+  "cadastros-materiais": ["products.frames.view", "products.view"],
+  "cadastros-cores": ["products.frames.view", "products.view"],
+  "cadastros-tipos-lentes": ["products.lenses.view", "products.view"],
+
+  // === 3. Comercial ===
+  "comercial": ["sales.view", "sales.create", "quotes.view", "os.view", "cash.access"],
+  "comercial-balcao": ["sales.create", "sales.view"],
+  "comercial-ordens-servico": "os.view",
+  "comercial-os-todas": "os.view",
+  "comercial-os-kanban": "os.view",
+  "comercial-os-tv": "os.view",
+  "comercial-pdv": ["sales.create", "cash.access"],
+  "comercial-orcamentos": "quotes.view",
+  "comercial-caixa-gestao": "cash.access",
+  "comercial-vendas-submenu": "sales.view",
+  "comercial-vendas-manutencao": "sales.view",
+  "comercial-vendas-relatorios": "reports.sales.view",
+  "comercial-vendas-por-periodo": "reports.sales.view",
+  "comercial-vendas-por-cliente": "reports.sales.view",
+  "comercial-vendas-por-vendedor": "reports.sales.view",
+  "comercial-trocas-devolucoes": "returns.view",
+  "comercial-comissoes": "commissions.view",
+  "comercial-metas-vendedores": "sales.goals.view",
+  "comercial-convenios": ["customers.agreements.view", "customers.view"],
+  "comercial-vale-presente": "sales.view",
+  "crm-clv-fidelizacao": "customers.view",
+  "comercial-pricing": "pricing.manage",
+
+  // === 4. Óptica ===
+  "optica": ["os.view", "customers.view"],
+  "optica-receitas": ["os.view", "customers.view"],
+  "optica-historico-receitas": ["os.view", "customers.view"],
+  "optica-medidas-cliente": ["os.view", "customers.view"],
+  "optica-simulacao-lentes": ["os.view", "products.lenses.view", "products.view"],
+  "optica-adaptacao-lentes": ["os.view", "customers.view"],
+  "optica-garantias": "returns.view",
+  "optica-retornos": ["customers.appointments.view", "customers.view"],
+
+  // === 5. Ordens e Laboratório ===
+  "ordens-laboratorio": "os.view",
+  "ordens-os": "os.view",
+  "ordens-itens": "os.view",
+  "ordens-pedidos-lab": ["os.lab.manage", "os.view"],
+  "ordens-acompanhamento": "os.view",
+  "ordens-status": "os.view",
+  "ordens-fila": "os.view",
+  "ordens-remessas": "os.view",
+  "ordens-conferencia": ["os.inspection.execute", "os.view"],
+  "ordens-entregas": ["os.deliver", "os.view"],
+
+  // === 6. Estoque ===
+  "estoque": "stock.view",
+  "estoque-geral": "stock.view",
+  "estoque-filial": "stock.view",
+  "estoque-movimentacoes": "stock.view",
+  "estoque-ajustes": ["stock.adjustment.create", "stock.view"],
+  "estoque-transferencias": ["stock.transfer.create", "stock.view"],
+  "estoque-reservas": "stock.view",
+  "estoque-inventarios": "stock.inventory.view",
+  "estoque-condicional": "stock.view",
+  "estoque-consignacao": "stock.view",
+  "estoque-minimo": ["stock.alerts.view", "stock.view"],
+  "estoque-parados": ["stock.alerts.view", "stock.view"],
+  "estoque-giro": ["reports.stock.view", "stock.view"],
+  "estoque-alertas": "stock.alerts.view",
+  "estoque-auditoria": ["stock.inventory.view", "admin.audit.view"],
+
+  // === 7. Compras ===
+  "compras": "purchases.view",
+  "compras-pedido": "purchases.view",
+  "compras-entrada": "purchases.view",
+  "compras-importacao-xml": ["purchases.nfe.import", "purchases.view"],
+  "compras-conferencia": ["purchases.reconciliation.manage", "purchases.view"],
+  "compras-devolucao": "purchases.view",
+  "compras-historico": "purchases.view",
+
+  // === 8. Financeiro ===
+  "financeiro": "finance.dashboard.view",
+  "financeiro-caixa": ["finance.dashboard.view", "cash.access"],
+  "financeiro-mensalidades": "finance.receivables.view",
+  "financeiro-contas-receber-submenu": "finance.receivables.view",
+  "financeiro-contas-receber": "finance.receivables.view",
+  "financeiro-contas-receber-manutencao": "finance.receivables.view",
+  "financeiro-contas-receber-relatorios": "reports.financial.view",
+  "financeiro-contas-pagar-submenu": "finance.payables.view",
+  "financeiro-contas-pagar": "finance.payables.view",
+  "financeiro-contas-pagar-manutencao": "finance.payables.view",
+  "financeiro-contas-pagar-relatorios": "reports.financial.view",
+  "financeiro-fluxo-caixa": "finance.cashflow.view",
+  "financeiro-plano-contas": "finance.dashboard.view",
+  "financeiro-centro-custos": "finance.dashboard.view",
+  "financeiro-conciliacao": "finance.reconciliation.manage",
+  "financeiro-dre": "finance.dre.view",
+  "financeiro-orcamento": "finance.dashboard.view",
+  "financeiro-forecast": "finance.dashboard.view",
+  "financeiro-tesouraria": "finance.cashflow.view",
+  "financeiro-cobranca": "finance.receivables.renegotiate",
+
+  // === 9. Fiscal ===
+  "fiscal": ["fiscal.documents.view", "fiscal.settings.manage"],
+  "fiscal-configuracao": "fiscal.settings.manage",
+  "fiscal-natureza": "fiscal.settings.manage",
+  "fiscal-cfop": "fiscal.settings.manage",
+  "fiscal-ncm": "fiscal.settings.manage",
+  "fiscal-regras": "fiscal.settings.manage",
+  "fiscal-nfce": "fiscal.documents.view",
+  "fiscal-nfe": "fiscal.documents.view",
+  "fiscal-cancelamentos": "fiscal.document.cancel",
+  "fiscal-carta-correcao": "fiscal.document.cce",
+  "fiscal-inutilizacao": "fiscal.inutilization.manage",
+  "fiscal-xml-emitidos": "fiscal.xml.download",
+  "fiscal-xml-recebidos": "fiscal.xml.download",
+  "fiscal-certificado": "fiscal.settings.manage",
+
+  // === 10. CRM / Pós-venda ===
+  "crm-pos-venda": "customers.view",
+  "crm-carteira": "customers.view",
+  "crm-historico": "customers.view",
+  "crm-campanhas": "customers.view",
+  "crm-lembretes": ["customers.appointments.view", "customers.view"],
+  "crm-aniversariantes": ["dashboard.widget.birthdays.view", "customers.view"],
+  "crm-fidelidade": "customers.view",
+  "crm-indicacoes": "customers.view",
+  "crm-pesquisa": "customers.view",
+
+  // === 11. Relatórios ===
+  "relatorios": ["reports.sales.view", "reports.financial.view", "reports.stock.view", "reports.os.view", "reports.profit.view", "reports.commissions.view", "fiscal.documents.view"],
   
-  // Cadastros - Outros
-  "cadastros-fornecedores": { module: "crm", action: "view" },
-  "cadastros-medicos": { module: "crm", action: "view" },
-  "cadastros-laboratorios": { module: "crm", action: "view" },
-  "cadastros-usuarios": { module: "users", action: "view" },
-  "cadastros-cargos": { module: "crm", action: "view" },
-  "cadastros-empresas": { module: "settings", action: "view" },
-  "cadastros-filiais": { module: "settings", action: "view" },
-  
-  // Cadastros - Produtos
-  "cadastros-produtos-lista": { module: "stock", action: "view" },
-  "cadastros-categorias": { module: "stock", action: "view" },
-  "cadastros-marcas": { module: "stock", action: "view" },
-  "cadastros-colecoes": { module: "stock", action: "view" },
-  "cadastros-tabelas-preco": { module: "stock", action: "view" },
-  "cadastros-servicos": { module: "stock", action: "view" },
-  "cadastros-variacoes-produto": { module: "stock", action: "view" },
-  "cadastros-armacoes": { module: "stock", action: "view" },
-  "cadastros-lentes": { module: "stock", action: "view" },
-  "cadastros-tratamentos": { module: "stock", action: "view" },
-  "cadastros-materiais": { module: "stock", action: "view" },
-  "cadastros-cores": { module: "stock", action: "view" },
-  "cadastros-tipos-lentes": { module: "stock", action: "view" },
-  
-  // Comercial
-  "comercial-orcamentos": { module: "sales", action: "view" },
-  "comercial-pedidos": { module: "sales", action: "view" },
-  "comercial-pre-vendas": { module: "sales", action: "view" },
-  "comercial-vendas": { module: "sales", action: "view" },
-  "comercial-pdv-balcao": { module: "sales", action: "view" },
-  "comercial-pdv": { module: "sales", action: "view" },
-  "comercial-trocas-devolucoes": { module: "sales", action: "view" },
-  "comercial-comissoes": { module: "sales", action: "view" },
-  "comercial-metas-vendedores": { module: "sales", action: "view" },
-  "comercial-convenios": { module: "crm", action: "view" },
-  "comercial-vale-presente": { module: "sales", action: "view" },
-  
-  // Óptica
-  "optica-receitas": { module: "crm", action: "view" },
-  "optica-historico-receitas": { module: "crm", action: "view" },
-  "optica-medidas-cliente": { module: "crm", action: "view" },
-  "optica-simulacao-lentes": { module: "crm", action: "view" },
-  "optica-adaptacao-lentes": { module: "crm", action: "view" },
-  "optica-garantias": { module: "crm", action: "view" },
-  "optica-retornos": { module: "crm", action: "view" },
-  
-  // Ordens e Laboratório
-  "ordens-os": { module: "crm", action: "view" },
-  "ordens-itens": { module: "crm", action: "view" },
-  "ordens-pedidos-lab": { module: "crm", action: "view" },
-  "ordens-acompanhamento": { module: "crm", action: "view" },
-  "ordens-status": { module: "crm", action: "view" },
-  "ordens-fila": { module: "crm", action: "view" },
-  "ordens-remessas": { module: "crm", action: "view" },
-  "ordens-conferencia": { module: "crm", action: "view" },
-  "ordens-entregas": { module: "crm", action: "view" },
-  
-  // Estoque
-  "estoque-geral": { module: "stock", action: "view" },
-  "estoque-filial": { module: "stock", action: "view" },
-  "estoque-movimentacoes": { module: "stock", action: "view" },
-  
-  // Compras
-  "compras-pedido": { module: "stock", action: "view" },
-  "compras-entrada": { module: "stock", action: "view" },
-  "compras-importacao-xml": { module: "fiscal", action: "view" },
-  "compras-conferencia": { module: "fiscal", action: "view" },
-  "compras-devolucao": { module: "stock", action: "view" },
-  "compras-historico": { module: "stock", action: "view" },
-  
-  // Financeiro
-  "financeiro-caixa": { module: "finance", action: "view" },
-  "financeiro-mensalidades": { module: "finance", action: "view" },
-  "financeiro-contas-receber": { module: "finance", action: "view" },
-  "financeiro-contas-pagar": { module: "finance", action: "view" },
-  "financeiro-fluxo-caixa": { module: "finance", action: "view" },
-  "financeiro-plano-contas": { module: "finance", action: "view" },
-  "financeiro-centro-custos": { module: "finance", action: "view" },
-  "financeiro-conciliacao": { module: "finance", action: "view" },
-  "financeiro-dre": { module: "finance", action: "view" },
-  
-  // Fiscal
-  "fiscal-configuracao": { module: "fiscal", action: "view" },
-  "fiscal-natureza": { module: "fiscal", action: "view" },
-  "fiscal-cfop": { module: "fiscal", action: "view" },
-  "fiscal-ncm": { module: "fiscal", action: "view" },
-  "fiscal-regras": { module: "fiscal", action: "view" },
-  "fiscal-nfce": { module: "fiscal", action: "view" },
-  "fiscal-nfe": { module: "fiscal", action: "view" },
-  "fiscal-cancelamentos": { module: "fiscal", action: "view" },
-  "fiscal-carta-correcao": { module: "fiscal", action: "view" },
-  "fiscal-inutilizacao": { module: "fiscal", action: "view" },
-  "fiscal-xml-emitidos": { module: "fiscal", action: "view" },
-  "fiscal-xml-recebidos": { module: "fiscal", action: "view" },
-  "fiscal-certificado": { module: "fiscal", action: "view" },
-  
-  // CRM
-  "crm-carteira": { module: "crm", action: "view" },
-  "crm-historico": { module: "crm", action: "view" },
-  "crm-campanhas": { module: "crm", action: "view" },
-  "crm-lembretes": { module: "crm", action: "view" },
-  "crm-aniversariantes": { module: "crm", action: "view" },
-  "crm-fidelidade": { module: "crm", action: "view" },
-  "crm-indicacoes": { module: "crm", action: "view" },
-  "crm-pos-venda": { module: "crm", action: "view" },
-  "crm-pesquisa": { module: "crm", action: "view" },
-  
-  // Relatórios
-  "relatorios-comerciais": { module: "crm", action: "view" },
-  "relatorios-estoque": { module: "stock", action: "view" },
-  "relatorios-opticos": { module: "crm", action: "view" },
-  "relatorios-financeiros": { module: "finance", action: "view" },
-  "relatorios-fiscais": { module: "fiscal", action: "view" },
-  
-  // E-commerce
-  "ecommerce-catalogo": { module: "crm", action: "view" },
-  "ecommerce-produtos-publicados": { module: "stock", action: "view" },
-  "ecommerce-pedidos-online": { module: "sales", action: "view" },
-  "ecommerce-estoque-site": { module: "stock", action: "view" },
-  "ecommerce-sincronizacao": { module: "settings", action: "view" },
-  "ecommerce-cupons": { module: "sales", action: "view" },
-  "ecommerce-clientes-online": { module: "crm", action: "view" },
-  
-  // Administração
-  "admin-perfis": { module: "users", action: "view" },
-  "admin-permissoes": { module: "users", action: "view" },
-  "admin-migracoes": { module: "users", action: "view" },
-  "admin-auditoria": { module: "users", action: "view" },
-  "admin-politicas-seguranca": { module: "users", action: "view" },
-  "admin-sessoes": { module: "users", action: "view" },
-  "admin-logs": { module: "users", action: "view" },
-  "admin-configuracoes": { module: "settings", action: "view" },
-  "admin-integracoes": { module: "settings", action: "view" },
-  "admin-webhooks": { module: "settings", action: "view" },
-  "admin-api-keys": { module: "settings", action: "view" },
-  "admin-backup": { module: "settings", action: "view" },
-  "admin-monitoramento": { module: "settings", action: "view" },
-  "admin-usuarios-perfis": { module: "users", action: "view" },
-  
-  // Configurações
-  "settings-overview": { module: "settings", action: "view" },
-  "settings-company": { module: "settings", action: "view" },
-  "settings-branches": { module: "settings", action: "view" },
-  "settings-fiscal": { module: "fiscal", action: "view" },
-  "settings-pdv": { module: "settings", action: "view" },
-  "settings-cash": { module: "finance", action: "view" },
-  "settings-printing": { module: "settings", action: "view" },
-  "settings-stock": { module: "stock", action: "view" },
-  "settings-sales": { module: "sales", action: "view" },
-  "settings-finance": { module: "finance", action: "view" },
-  "settings-users-permissions": { module: "users", action: "view" },
-  "settings-integrations": { module: "settings", action: "view" },
-  "settings-audit": { module: "users", action: "view" },
-  
-  // Ajuda
-  "ajuda-base-conhecimento": { module: "settings", action: "view" },
-  "ajuda-tutoriais": { module: "settings", action: "view" },
-  "ajuda-suporte": { module: "settings", action: "view" },
-  "ajuda-sobre": { module: "settings", action: "view" },
-  "ajuda-versao": { module: "settings", action: "view" },
-  
-  // PDV
-  "pdv-nfce": { module: "fiscal", action: "view" },
-  "pdv-balcao": { module: "sales", action: "view" },
-  "pdv-caixa": { module: "finance", action: "view" },
-  "pdv-orcamentos": { module: "sales", action: "view" },
-  "pdv-pedidos": { module: "sales", action: "view" },
-  "pdv-historico": { module: "sales", action: "view" },
+  // Relatórios -> Gestão & BI
+  "relatorios-executivos-submenu": ["reports.sales.view", "reports.profit.view", "dashboard.view"],
+  "relatorios-executivos-bi": ["reports.sales.view", "reports.profit.view"],
+  "relatorios-executivos-filiais": ["reports.sales.view", "admin.branches.manage"],
+  "relatorios-metas": ["reports.sales.view", "goals.view"],
+
+  // Relatórios -> Vendas & Comercial
+  "relatorios-comerciais-submenu": "reports.sales.view",
+  "relatorios-comerciais": "reports.sales.view",
+  "relatorios-vendas-produtos": "reports.sales.view",
+  "relatorios-vendas-marcas": "reports.sales.view",
+  "relatorios-orcamentos": "sales.view",
+  "relatorios-pdv-caixa": ["sales.view", "cash.view"],
+  "relatorios-comissoes": ["reports.commissions.view", "reports.sales.view"],
+
+  // Relatórios -> Clientes & CRM
+  "relatorios-clientes-submenu": ["reports.sales.view", "customers.view"],
+  "relatorios-clientes": ["reports.sales.view", "customers.view"],
+  "relatorios-clientes-clv": ["reports.sales.view", "customers.view"],
+  "relatorios-clientes-sem-compra": ["reports.sales.view", "customers.view"],
+  "relatorios-convenios": ["customers.agreements.view", "customers.view"],
+
+  // Relatórios -> Estoque & Suprimentos
+  "relatorios-estoque-submenu": "reports.stock.view",
+  "relatorios-estoque": "reports.stock.view",
+  "relatorios-estoque-giro": "reports.stock.view",
+  "relatorios-kardex": ["reports.stock.view", "stock.kardex.view"],
+  "relatorios-compras-fornecedores": ["suppliers.view", "reports.stock.view"],
+  "relatorios-inventario": ["stock.inventory.manage", "reports.stock.view"],
+
+  // Relatórios -> Laboratório & OS
+  "relatorios-opticos-submenu": ["reports.os.view", "laboratory.view"],
+  "relatorios-opticos-os": ["reports.os.view", "laboratory.view"],
+  "relatorios-opticos-sla": ["reports.os.view", "laboratory.view"],
+  "relatorios-opticos-refacoes": ["reports.os.view", "laboratory.view"],
+  "relatorios-opticos-lentes": ["reports.os.view", "products.lenses.view"],
+
+  // Relatórios -> Financeiro & DRE
+  "relatorios-financeiros-submenu": "reports.financial.view",
+  "relatorios-financeiros": "reports.financial.view",
+  "relatorios-receber": ["reports.financial.view", "finance.receivables.view"],
+  "relatorios-pagar": ["reports.financial.view", "finance.payables.view"],
+  "relatorios-fluxo-caixa": ["reports.financial.view", "finance.cashflow.view"],
+  "relatorios-dre": ["reports.financial.view", "reports.profit.view"],
+  "relatorios-conciliacao": ["reports.financial.view", "cash.view"],
+
+  // Relatórios -> Fiscal & Auditoria (Central 7: Auditoria & Governança)
+  "relatorios-governanca-submenu": ["admin.audit.view", "admin.permissions.view", "products.view"],
+  "relatorios-auditoria-seguranca": "admin.audit.view",
+  "relatorios-permissoes-enterprise": "admin.permissions.view",
+  "relatorios-qualidade-catalogo": "products.view",
+  "relatorios-qualidade-dados": "admin.audit.view",
+  "relatorios-integridade-tecnica": "admin.access",
+  "relatorios-excecoes-radar": "admin.audit.view",
+
+  // === 12. E-commerce ===
+  "ecommerce": ["products.view", "sales.view"],
+  "ecommerce-catalogo": "products.view",
+  "ecommerce-produtos-publicados": "products.view",
+  "ecommerce-pedidos-online": "sales.view",
+  "ecommerce-estoque-site": "stock.view",
+  "ecommerce-sincronizacao": "admin.integrations.manage",
+  "ecommerce-cupons": "sales.view",
+  "ecommerce-clientes-online": "customers.view",
+
+  // === 13. Administração ===
+  "administracao": "admin.access",
+  "admin-usuarios-perfis": "admin.users.view",
+  "admin-perfis": "admin.groups.view",
+  "admin-permissoes": "admin.permissions.view",
+  "admin-auditoria": "admin.audit.view",
+  "admin-politicas-seguranca": "admin.access",
+  "admin-sessoes": "admin.access",
+  "admin-logs": "admin.audit.view",
+  "admin-configuracoes": "admin.company.manage",
+  "admin-integracoes": "admin.integrations.manage",
+  "admin-webhooks": "admin.integrations.manage",
+  "admin-api-keys": "admin.integrations.manage",
+  "admin-backup": "admin.backup.manage",
+  "admin-migracoes": "admin.access",
+  "admin-monitoramento": "admin.access",
+
+  // === 14. Configurações Gerais ===
+  "configuracoes": ["admin.access", "admin.company.manage", "fiscal.settings.manage"],
+  "settings-overview": "admin.access",
+  "settings-company": "admin.company.manage",
+  "settings-branches": "admin.branches.manage",
+  "settings-fiscal": "fiscal.settings.manage",
+  "settings-pdv": "admin.access",
+  "settings-cash": "cash.access",
+  "settings-printing": "admin.access",
+  "settings-stock": "stock.view",
+  "settings-sales": "sales.view",
+  "settings-finance": "finance.dashboard.view",
+  "settings-users-permissions": "admin.users.view",
+  "settings-integrations": "admin.integrations.manage",
+  "settings-audit": "admin.audit.view",
+
+  // === 15. PDV Dedicado ===
+  "pdv-nfce": ["fiscal.documents.view", "sales.create"],
+  "pdv-balcao": "sales.create",
+  "pdv-caixa": "cash.access",
+  "pdv-orcamentos": "quotes.view",
+  "pdv-pedidos": "sales.view",
+  "pdv-historico": "sales.view"
 };
 
 const PDV_SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
@@ -732,7 +916,7 @@ const PDV_SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
     label: "Caixa",
     icon: DollarSign,
     type: "page",
-    href: "/pdv/caixa"
+    href: "/pdv/nfce"
   },
   {
     id: "pdv-orcamentos",
@@ -778,6 +962,18 @@ function Submenu({
   onComingSoonClick: (item: { title: string; description?: string }) => void;
 }) {
   const [openNested, setOpenNested] = useState<string | null>(null);
+
+  useEffect(() => {
+    const activeChild = items.find(
+      (child) =>
+        (child.type ?? "page") === "submenu" &&
+        child.children?.some((nested) => nested.href && isActivePath(activeHref, nested.href))
+    );
+    if (activeChild) {
+      setOpenNested(activeChild.id);
+    }
+  }, [activeHref, items]);
+
   return (
     <div
       className={cn(
@@ -899,7 +1095,7 @@ function Submenu({
 export function Sidebar() {
   const pathname = usePathname();
   const { isMobileSidebarOpen, closeMobileSidebar, isSidebarCollapsed, toggleSidebarCollapsed } = useLayout();
-  const { can } = usePermissions();
+  const { can, isLoaded } = usePermissions();
   const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
   const [comingSoonModal, setComingSoonModal] = useState<{ title: string; description?: string } | null>(null);
 
@@ -915,22 +1111,63 @@ export function Sidebar() {
   const isPdv = safePathname.startsWith("/pdv");
   const baseItems: SidebarItemWithGroup[] = isPdv ? PDV_SIDEBAR_ITEMS : SIDEBAR_ITEMS;
 
-  // LEGACY_RBAC - Desativado em 26/05/2026: sempre mostra todos os itens sem verificação de permissão
-  // Função auxiliar para verificar permissão de um item
-  // Backend usa formato module.action (resource é null), não module.resource.action
+  useEffect(() => {
+    const activeParent = baseItems.find(item => 
+      item.type === "submenu" && item.children?.some(child => {
+        if (child.href && isActivePath(safePathname, child.href)) return true;
+        if (child.children?.some(nested => nested.href && isActivePath(safePathname, nested.href))) return true;
+        return false;
+      })
+    );
+    if (activeParent) {
+      setOpenSubmenu(activeParent.id);
+    }
+  }, [safePathname, baseItems]);
+
+  // Sidebar Permission-Aware: Verificação canônica com suporte a permissão única ou múltipla
   const hasPermissionForItem = (itemId: string): boolean => {
-    // LEGACY_RBAC - Sempre retorna true (sem verificação de permissão)
-    return true;
+    if (!isLoaded) return false;
+    const permConfig = SIDEBAR_PERMISSIONS[itemId];
+    if (!permConfig) return true; // Itens livres sem restrição explícita (ex: Ajuda)
+    if (Array.isArray(permConfig)) {
+      return permConfig.some((code) => can(code));
+    }
+    return can(permConfig);
   };
 
-  // LEGACY_RBAC - Desativado em 26/05/2026: não filtra itens por permissão
-  // Função recursiva para filtrar itens e seus filhos
+  const filterChild = (child: SidebarChild): SidebarChild | null => {
+    if (child.children && child.children.length > 0) {
+      const visibleNested = child.children.map(filterChild).filter((c): c is SidebarChild => c !== null);
+      if (visibleNested.length > 0) {
+        if (hasPermissionForItem(child.id)) {
+          return { ...child, children: visibleNested };
+        }
+        return null;
+      }
+      // Se tinha filhos mas nenhum está autorizado, oculta o nó
+      return null;
+    }
+    return hasPermissionForItem(child.id) ? child : null;
+  };
+
   const filterItem = (item: SidebarItemWithGroup): SidebarItemWithGroup | null => {
-    // LEGACY_RBAC - Sempre retorna o item (sem filtro)
-    return item;
+    if (item.children && item.children.length > 0) {
+      const visibleChildren = item.children.map(filterChild).filter((c): c is SidebarChild => c !== null);
+      if (visibleChildren.length > 0) {
+        if (hasPermissionForItem(item.id)) {
+          return { ...item, children: visibleChildren };
+        }
+        return null;
+      }
+      // Se tinha filhos mas nenhum está autorizado, oculta o nó pai inteiro
+      return null;
+    }
+    return hasPermissionForItem(item.id) ? item : null;
   };
 
-  const itemsToRender: SidebarItemWithGroup[] = baseItems; // LEGACY_RBAC - Sem filtro
+  const itemsToRender: SidebarItemWithGroup[] = isLoaded
+    ? baseItems.map(filterItem).filter((i): i is SidebarItemWithGroup => i !== null)
+    : [];
 
   const sidebarStyle: React.CSSProperties = {};
 
@@ -986,25 +1223,39 @@ export function Sidebar() {
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto sidebar-scroll py-5 px-3">
-        {(() => {
-          const grouped = itemsToRender.reduce<Record<string, SidebarItemWithGroup[]>>((acc, item: SidebarItemWithGroup) => {
-            const g = item.group ?? "sistema";
-            if (!acc[g]) acc[g] = [];
-            acc[g].push(item);
-            return acc;
-          }, {});
-          const order = ["principal", "operacao", "optica", "financeiro", "relacionamento", "sistema"];
-          return order.map((gKey) => {
-            const items = grouped[gKey];
-            if (!items?.length) return null;
-            const label = SIDEBAR_GROUPS[gKey];
-            return (
-              <div key={gKey} className="mb-6 first:mt-0">
-                {!isSidebarCollapsed && label && (
-                  <p className="mb-2 mt-1 px-3.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500/90">
-                    {label}
-                  </p>
-                )}
+        {!isLoaded ? (
+          <div className="space-y-4 px-2 py-1 animate-pulse">
+            <div className="h-3 w-16 bg-white/10 rounded mb-4" />
+            <div className="h-10 w-full bg-white/5 rounded-lg mb-2" />
+            <div className="h-10 w-full bg-white/5 rounded-lg mb-2" />
+            <div className="h-3 w-20 bg-white/10 rounded my-4" />
+            <div className="h-10 w-full bg-white/5 rounded-lg mb-2" />
+            <div className="h-10 w-full bg-white/5 rounded-lg mb-2" />
+            <div className="h-10 w-full bg-white/5 rounded-lg mb-2" />
+            <div className="h-3 w-24 bg-white/10 rounded my-4" />
+            <div className="h-10 w-full bg-white/5 rounded-lg mb-2" />
+            <div className="h-10 w-full bg-white/5 rounded-lg mb-2" />
+          </div>
+        ) : (
+          (() => {
+            const grouped = itemsToRender.reduce<Record<string, SidebarItemWithGroup[]>>((acc, item: SidebarItemWithGroup) => {
+              const g = item.group ?? "sistema";
+              if (!acc[g]) acc[g] = [];
+              acc[g].push(item);
+              return acc;
+            }, {});
+            const order = ["principal", "operacao", "optica", "financeiro", "relacionamento", "sistema"];
+            return order.map((gKey) => {
+              const items = grouped[gKey];
+              if (!items?.length) return null;
+              const label = SIDEBAR_GROUPS[gKey];
+              return (
+                <div key={gKey} className="mb-6 first:mt-0">
+                  {!isSidebarCollapsed && label && (
+                    <p className="mb-2 mt-1 px-3.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500/90">
+                      {label}
+                    </p>
+                  )}
                 <ul className="m-0 list-none p-0 space-y-0.5">
                   {items.map((item: SidebarItemWithGroup) => (
                     <li key={item.id}>
@@ -1060,7 +1311,7 @@ export function Sidebar() {
               </div>
             );
           });
-        })()}
+        })())}
       </div>
 
       {/* Footer premium */}
@@ -1083,7 +1334,17 @@ export function Sidebar() {
               <Sparkles className="h-4 w-4" />
               Upgrade plano
             </Link>
-            <p className="text-[10px] text-zinc-500 text-center">© {new Date().getFullYear()}</p>
+            <div className="flex flex-col items-center justify-center gap-1 pt-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-400">
+                <span>Ótica SaaS</span>
+                <span className="text-zinc-600">•</span>
+                <span className="font-mono text-zinc-300">v{process.env.NEXT_PUBLIC_APP_VERSION || "0.0.1"}</span>
+                <span className="rounded bg-amber-500/10 px-1.5 py-0.2 text-[9px] font-semibold tracking-wider text-amber-400 border border-amber-500/20">
+                  {process.env.NEXT_PUBLIC_APP_ENV || "HOMOLOGAÇÃO"}
+                </span>
+              </div>
+              <p className="text-[10px] text-zinc-600">© {new Date().getFullYear()}</p>
+            </div>
           </>
         )}
         <button

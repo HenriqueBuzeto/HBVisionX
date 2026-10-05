@@ -49,7 +49,17 @@ type EffectiveSettings = {
 
 const storageKey = "settings:selectedBranchId";
 
+import { RouteGuard } from "@/components/security/RouteGuard";
+
 export default function SettingsOverviewPage() {
+  return (
+    <RouteGuard permission="admin.access">
+      <SettingsOverviewContent />
+    </RouteGuard>
+  );
+}
+
+function SettingsOverviewContent() {
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -151,7 +161,7 @@ export default function SettingsOverviewPage() {
   const selectedBranch = useMemo(() => branches.find((b) => b.id === branchId) ?? null, [branches, branchId]);
 
   const pendingItems = useMemo(() => {
-    const missing = effective?.fiscal.missing ?? [];
+    const missing = effective?.fiscal?.missing ?? [];
     const label: Record<string, string> = {
       emitente: "Emitente não configurado",
       cnpj: "CNPJ do emitente",
@@ -165,7 +175,7 @@ export default function SettingsOverviewPage() {
     };
 
     return missing.map((k) => ({ key: k, label: label[k] ?? k }));
-  }, [effective?.fiscal.missing]);
+  }, [effective?.fiscal?.missing]);
 
   return (
     <div className="space-y-6">

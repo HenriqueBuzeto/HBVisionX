@@ -13,6 +13,7 @@ export async function GET(request: NextRequest) {
   });
 
   if (!res.ok) {
+    console.error("BACKEND ERROR PAYLOAD:", JSON.stringify(payload, null, 2));
     return NextResponse.json(payload ?? { message: "Erro" }, { status: res.status });
   }
 

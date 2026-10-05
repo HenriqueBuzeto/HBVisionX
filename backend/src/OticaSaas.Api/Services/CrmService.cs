@@ -3,7 +3,7 @@ using OticaSaas.Api.Enums;
 using OticaSaas.Domain;
 using OticaSaas.Domain.Entities;
 using OticaSaas.Infrastructure.Persistence;
-
+using OticaSaas.Application.Services;
 namespace OticaSaas.Api.Services;
 
 public sealed class CrmService

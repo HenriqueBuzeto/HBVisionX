@@ -49,16 +49,19 @@ export default function ServiceOrdersPage() {
         description="Acompanhe o ciclo completo das ordens, do pedido ao laboratório."
       />
 
-      <section className="mb-4 rounded-lg border bg-background px-4 py-3">
-        <p className="text-sm font-medium">Filtros</p>
-        <div className="mt-3 grid gap-3 md:grid-cols-4">
+      <section className="filter-card-premium space-y-4">
+        <div className="flex items-center gap-2 font-semibold text-foreground text-sm">
+          <span className="text-orange-500 font-bold">OS</span>
+          Filtros de Pesquisa
+        </div>
+        <div className="grid gap-3 md:grid-cols-4">
           <input
             placeholder="Nº OS"
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="input-premium"
           />
           <input
             placeholder="Cliente"
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="input-premium"
           />
         </div>
       </section>

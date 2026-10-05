@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -11,6 +11,17 @@ namespace OticaSaas.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+DROP TABLE IF EXISTS fiscal_jobs CASCADE;
+DROP TABLE IF EXISTS fiscal_files CASCADE;
+DROP TABLE IF EXISTS fiscal_events CASCADE;
+DROP TABLE IF EXISTS fiscal_document_items CASCADE;
+DROP TABLE IF EXISTS fiscal_series CASCADE;
+DROP TABLE IF EXISTS fiscal_documents CASCADE;
+DROP TABLE IF EXISTS fiscal_company_settings CASCADE;
+DROP TABLE IF EXISTS digital_certificates CASCADE;
+");
+
             migrationBuilder.CreateTable(
                 name: "digital_certificates",
                 columns: table => new

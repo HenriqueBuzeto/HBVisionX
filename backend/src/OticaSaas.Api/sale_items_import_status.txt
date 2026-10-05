@@ -1,0 +1,12 @@
+saleItemTable: vendas2 (Schema: public)
+saleItemColumns count: 109
+saleItemSaleCol: numero
+saleItemProdCol: codigo_produto
+saleItemQtyCol: qtd
+saleItemPriceCol: valor_un
+saleItemTotalCol: valor_total
+saleItemDescCol: nome_produto
+saleMappings count: 17000
+saleIdByNumber count: 17000
+Starting loop...
+Finished loop. Imported 31442 items.

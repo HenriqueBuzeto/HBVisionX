@@ -10,6 +10,7 @@ export type DataMigrationJob = {
   title?: string | null;
   notes?: string | null;
   rollbackAvailable?: boolean;
+  planHash?: string | null;
 };
 
 export type DataMigrationSource = {
@@ -271,17 +272,30 @@ export async function validateBatch(jobId: string, batchId: string) {
   );
 }
 
-export async function importBatch(jobId: string, batchId: string) {
-  return apiFetchAction<{ imported: number; message?: string }>(`/api/admin/data-migrations/jobs/${encodeURIComponent(jobId)}/import`, {
+export async function importBatch(jobId: string, batchId: string, selectedTables?: string[], replaceExisting?: boolean) {
+  return apiFetchAction<{ success: boolean; imported: number; importedCustomers?: number; importedProducts?: number; importedSales?: number; importedSellers?: number; importedSuppliers?: number; importedPayables?: number; importedReceivables?: number; message?: string }>(`/api/admin/data-migrations/jobs/${encodeURIComponent(jobId)}/import`, {
     method: "POST",
     query: { batchId } as any,
-    body: {}
+    body: { selectedTables, replaceExisting }
   });
+}
+
+export async function getReconciliation(jobId: string) {
+  return apiFetch<{ tenantId: string; destinationCounts: Record<string, number> }>(
+    `/api/admin/data-migrations/jobs/${encodeURIComponent(jobId)}/reconciliation`
+  );
 }
 
 export async function rollbackJob(jobId: string) {
   return apiFetchAction<{ deleted: number }>(`/api/admin/data-migrations/jobs/${encodeURIComponent(jobId)}/rollback`, {
     method: "POST",
+    body: {}
+  });
+}
+
+export async function deleteJob(jobId: string) {
+  return apiFetchAction<{ success: boolean }>(`/api/admin/data-migrations/jobs/${encodeURIComponent(jobId)}`, {
+    method: "DELETE",
     body: {}
   });
 }

@@ -12,8 +12,12 @@ export { RegistryAuditPanel } from "./RegistryAuditPanel";
 export { RegistryAttachmentsPanel } from "./RegistryAttachmentsPanel";
 export { RegistryNotesPanel } from "./RegistryNotesPanel";
 export { RegistryRelatedDataPanel } from "./RegistryRelatedDataPanel";
+export { AuditDiffViewer } from "./AuditDiffViewer";
+export { ProductAuditTimeline } from "./ProductAuditTimeline";
+export { ProductMediaPanel } from "./ProductMediaPanel";
 
 export { RegistryListTable } from "./RegistryListTable";
 export { RegistryFiltersBar } from "./RegistryFiltersBar";
 export { RegistryPagination } from "./RegistryPagination";
+
 

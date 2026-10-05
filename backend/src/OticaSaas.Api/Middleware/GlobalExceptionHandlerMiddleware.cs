@@ -49,6 +49,19 @@ public sealed class GlobalExceptionHandlerMiddleware
 
         switch (exception)
         {
+            case OticaSaas.Application.Services.FinancialPeriod.FinancialPeriodLockedException lockedEx:
+                problemDetails.Title = "Competência Financeira Encerrada (Trava de Período)";
+                problemDetails.Status = 423; // HTTP 423 Locked
+                problemDetails.Detail = lockedEx.Message;
+                problemDetails.Extensions = new Dictionary<string, object?>
+                {
+                    ["tenantId"] = lockedEx.TenantId,
+                    ["branchId"] = lockedEx.BranchId,
+                    ["competency"] = $"{lockedEx.Month:D2}/{lockedEx.Year}",
+                    ["operation"] = lockedEx.Operation
+                };
+                break;
+
             case ValidationException validationEx:
                 problemDetails.Title = "Erro de validação";
                 problemDetails.Status = (int)HttpStatusCode.BadRequest;

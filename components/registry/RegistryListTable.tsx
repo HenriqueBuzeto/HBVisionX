@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useMemo } from "react";
 import type { RegistryListColumn, RegistryListAction } from "./registryTypes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 
 export function RegistryListTable<T extends Record<string, unknown>>({
   columns,
@@ -21,7 +22,15 @@ export function RegistryListTable<T extends Record<string, unknown>>({
   rowActionsAsMenu,
   onRowClick,
   isLoading,
-  emptyMessage = "Nenhum registro encontrado."
+  emptyMessage = "Nenhum registro encontrado.",
+  pageIndex,
+  pageSize,
+  pageCount,
+  totalCount,
+  onPaginationChange,
+  serverSortKey,
+  serverSortOrder,
+  onSortChange
 }: {
   columns: RegistryListColumn<T>[];
   data: T[];
@@ -31,7 +40,79 @@ export function RegistryListTable<T extends Record<string, unknown>>({
   onRowClick?: (row: T) => void;
   isLoading?: boolean;
   emptyMessage?: string;
+  // Server-side pagination and sorting support
+  pageIndex?: number;
+  pageSize?: number;
+  pageCount?: number;
+  totalCount?: number;
+  onPaginationChange?: (page: number) => void;
+  serverSortKey?: string;
+  serverSortOrder?: "asc" | "desc" | null;
+  onSortChange?: (key: string, order: "asc" | "desc" | null) => void;
 }) {
+  const [sortKey, setSortKey] = useState<string | null>(null);
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc" | null>(null);
+
+  const effectiveSortKey = onSortChange ? serverSortKey : sortKey;
+  const effectiveSortOrder = onSortChange ? serverSortOrder : sortOrder;
+
+  const handleHeaderClick = (column: RegistryListColumn<T>) => {
+    if (column.sortable === false) return;
+    const key = String(column.key);
+    
+    let newOrder: "asc" | "desc" | null = "asc";
+    if (effectiveSortKey === key) {
+      if (effectiveSortOrder === "asc") newOrder = "desc";
+      else if (effectiveSortOrder === "desc") newOrder = null;
+    }
+
+    if (onSortChange) {
+      onSortChange(key, newOrder);
+    } else {
+      setSortKey(newOrder === null ? null : key);
+      setSortOrder(newOrder);
+    }
+  };
+
+  const sortedData = useMemo(() => {
+    if (onSortChange) return data; // Server-side sorting skips local sorting
+    if (!effectiveSortKey || !effectiveSortOrder) return data;
+    const sorted = [...data];
+    sorted.sort((a, b) => {
+      let valA: any = a[effectiveSortKey];
+      let valB: any = b[effectiveSortKey];
+
+      // If RegistryRecord
+      if (a && typeof a === "object" && "data" in a && a.data && typeof a.data === "object" && effectiveSortKey in (a.data as object)) {
+        valA = (a.data as any)[effectiveSortKey];
+        valB = ((b as any).data as any)[effectiveSortKey];
+      }
+
+      // Special product fields
+      if (effectiveSortKey === "estoque" && a && (a as any).data && ((a as any).data as any).estoque) {
+        valA = (a.data as any).estoque.disponivel;
+        valB = (b.data as any).estoque.disponivel;
+      }
+      if (effectiveSortKey === "preco" && a && (a as any).data && ((a as any).data as any).precoCustos) {
+        valA = (a.data as any).precoCustos.precoVenda;
+        valB = (b.data as any).precoCustos.precoVenda;
+      }
+
+      if (valA === undefined || valA === null) return 1;
+      if (valB === undefined || valB === null) return -1;
+
+      if (typeof valA === "number" && typeof valB === "number") {
+        return sortOrder === "asc" ? valA - valB : valB - valA;
+      }
+      const strA = String(valA).toLowerCase();
+      const strB = String(valB).toLowerCase();
+      return effectiveSortOrder === "asc"
+        ? strA.localeCompare(strB, "pt-BR")
+        : strB.localeCompare(strA, "pt-BR");
+    });
+    return sorted;
+  }, [data, effectiveSortKey, effectiveSortOrder, onSortChange]);
+
   if (isLoading) {
     return (
       <div className="rounded-xl border border-border/80 bg-card/60 p-5 text-sm text-muted-foreground">
@@ -49,20 +130,37 @@ export function RegistryListTable<T extends Record<string, unknown>>({
   }
 
   return (
-    <div className="overflow-hidden rounded-[20px] border border-black/[0.06] dark:border-white/[0.07] bg-white/90 dark:bg-white/[0.02] shadow-[0_1px_2px_rgba(15,23,42,0.03),0_14px_40px_rgba(15,23,42,0.045)] dark:shadow-[0_18px_46px_-18px_rgba(0,0,0,0.62)]">
+    <div className="table-premium-container">
       <Table>
         <TableHeader>
-          <TableRow className="border-border/70 hover:bg-transparent dark:border-white/[0.06] bg-gradient-to-b from-[#fcfcfd] to-[#f8fafc] dark:from-white/[0.04] dark:to-white/[0.02]">
+          <TableRow className="table-premium-header hover:bg-transparent">
             {columns.map((c) => (
               <TableHead
                 key={String(c.key)}
-                className="h-12 px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/80"
+                className={cn(
+                  "h-12 px-5 select-none transition-colors",
+                  c.sortable !== false ? "cursor-pointer hover:bg-muted/30" : ""
+                )}
+                onClick={() => handleHeaderClick(c)}
               >
-                {c.header}
+                <div className="flex items-center gap-2">
+                  <span>{c.header || c.label}</span>
+                  {c.sortable !== false && (
+                    effectiveSortKey === String(c.key) ? (
+                      effectiveSortOrder === "asc" ? (
+                        <ArrowUp className="h-3.5 w-3.5 text-primary" />
+                      ) : (
+                        <ArrowDown className="h-3.5 w-3.5 text-primary" />
+                      )
+                    ) : (
+                      <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground/40" />
+                    )
+                  )}
+                </div>
               </TableHead>
             ))}
             {rowActions ? (
-              <TableHead className="h-12 px-5 text-right text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/80">
+              <TableHead className="h-12 px-5 text-right">
                 Ações
               </TableHead>
             ) : null}
@@ -70,15 +168,15 @@ export function RegistryListTable<T extends Record<string, unknown>>({
         </TableHeader>
 
         <TableBody>
-          {data.map((row) => (
+          {sortedData.map((row, index) => (
             <TableRow
               key={rowKey(row)}
               onClick={() => onRowClick?.(row)}
-              className={
-                onRowClick
-                  ? "group/row cursor-pointer border-border/70 dark:border-white/[0.05] transition-[background-color,transform] duration-200 ease-out even:bg-[rgba(15,23,42,0.012)] dark:even:bg-white/[0.02] hover:bg-white/40 dark:hover:bg-white/5 active:translate-y-[0.5px]"
-                  : "group/row cursor-default border-border/70 dark:border-white/[0.05] transition-[background-color,transform] duration-200 ease-out even:bg-[rgba(15,23,42,0.012)] dark:even:bg-white/[0.02] hover:bg-white/40 dark:hover:bg-white/5"
-              }
+              className={cn(
+                "table-premium-row group/row",
+                index % 2 === 1 ? "bg-amber-500/[0.03] dark:bg-amber-500/[0.015]" : "bg-white dark:bg-transparent",
+                onRowClick ? "cursor-pointer active:translate-y-[0.5px]" : "cursor-default"
+              )}
             >
               {columns.map((c, idx) => {
                 const content = c.render ? c.render(row) : (row as any)[c.key as string];
@@ -158,6 +256,33 @@ export function RegistryListTable<T extends Record<string, unknown>>({
           ))}
         </TableBody>
       </Table>
+      
+      {/* Pagination Footer */}
+      {onPaginationChange && pageCount !== undefined && pageIndex !== undefined && (
+        <div className="flex items-center justify-between px-5 py-4 border-t border-border/50">
+          <div className="text-sm text-muted-foreground">
+            {totalCount !== undefined ? `Total: ${totalCount} registros` : `Página ${pageIndex + 1} de ${pageCount || 1}`}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onPaginationChange(Math.max(0, pageIndex - 1))}
+              disabled={pageIndex === 0 || isLoading}
+            >
+              Anterior
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onPaginationChange(pageIndex + 1)}
+              disabled={pageIndex >= pageCount - 1 || isLoading}
+            >
+              Próxima
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

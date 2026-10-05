@@ -5,22 +5,30 @@ using OticaSaas.Api.Attributes;
 using OticaSaas.Api.Security;
 using OticaSaas.Domain.Entities;
 using OticaSaas.Infrastructure.Persistence;
+using MediatR;
+using OticaSaas.Application.Common;
+using OticaSaas.Application.Modules.Sales.Commands;
+using OticaSaas.Api.Services;
 
 namespace OticaSaas.Api.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("sales")]
+[Route("api/sales")]
 public sealed class SalesController : ControllerBase
 {
     private readonly AppDbContext _dbContext;
+    private readonly ISender _mediator;
 
-    public SalesController(AppDbContext dbContext)
+    public SalesController(AppDbContext dbContext, ISender mediator)
     {
         _dbContext = dbContext;
+        _mediator = mediator;
     }
 
     [HttpGet]
+    [RequirePermission(Permissions.Sales.View)]
     public async Task<ActionResult<object>> List(
         [FromQuery] string? status,
         [FromQuery] Guid? branchId,
@@ -28,23 +36,22 @@ public sealed class SalesController : ControllerBase
         [FromQuery] DateTimeOffset? startDate,
         [FromQuery] DateTimeOffset? endDate,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
+        [FromQuery] int pageSize = 50,
         CancellationToken cancellationToken = default)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
 
         page = page < 1 ? 1 : page;
-        pageSize = pageSize is < 1 ? 20 : pageSize;
-        pageSize = pageSize > 100 ? 100 : pageSize;
+        pageSize = pageSize < 1 ? 50 : (pageSize > 200 ? 200 : pageSize);
 
         var query = _dbContext.Sales
             .AsNoTracking()
-            .Include(s => s.Branch)
             .Include(s => s.Customer)
-            .Include(s => s.Items)
-            .Where(s => s.Branch.TenantId == tenantId);
+            .Include(s => s.SellerUser)
+            .Include(s => s.SellerProfile).ThenInclude(sp => sp!.User)
+            .Where(s => s.TenantId == tenantId && s.DeletedAt == null);
 
-        if (!string.IsNullOrWhiteSpace(status))
+        if (!string.IsNullOrWhiteSpace(status) && !status.Equals("all", StringComparison.OrdinalIgnoreCase))
         {
             query = query.Where(s => s.Status == status);
         }
@@ -61,32 +68,68 @@ public sealed class SalesController : ControllerBase
 
         if (startDate.HasValue)
         {
-            query = query.Where(s => s.CreatedAt >= startDate.Value);
+            query = query.Where(s => (s.SoldAt ?? s.CreatedAt) >= startDate.Value);
         }
 
         if (endDate.HasValue)
         {
-            query = query.Where(s => s.CreatedAt <= endDate.Value);
+            query = query.Where(s => (s.SoldAt ?? s.CreatedAt) <= endDate.Value);
         }
 
         var total = await query.CountAsync(cancellationToken);
 
-        var items = await query
-            .OrderByDescending(s => s.CreatedAt)
+        var rawItems = await query
+            .OrderByDescending(s => s.SoldAt ?? s.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
+            .Select(s => new
+            {
+                id = s.Id,
+                saleNumber = s.SaleNumber ?? "N/A",
+                status = s.Status,
+                fiscalStatus = s.FiscalStatus ?? "PENDING",
+                totalAmount = s.TotalAmount,
+                soldAt = s.SoldAt ?? s.CreatedAt,
+                customerName = s.Customer != null ? s.Customer.Name : "Consumidor Final",
+                sellerName = s.SellerUser != null ? s.SellerUser.Name : (s.SellerProfile != null && s.SellerProfile.User != null ? s.SellerProfile.User.Name : "Vendedor Geral")
+            })
             .ToListAsync(cancellationToken);
+
+        return Ok(rawItems);
+    }
+
+    [HttpGet("last-number")]
+    [RequirePermission(Permissions.Sales.View)]
+    public async Task<ActionResult<object>> GetLastSaleNumber(CancellationToken cancellationToken)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+
+        var lastSaleNumber = await _dbContext.Sales
+            .AsNoTracking()
+            .Where(s => s.TenantId == tenantId && s.SaleNumber != null)
+            .OrderByDescending(s => s.CreatedAt)
+            .Select(s => s.SaleNumber)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var numericPart = 0;
+        if (!string.IsNullOrEmpty(lastSaleNumber))
+        {
+            var digits = new string(lastSaleNumber.Where(char.IsDigit).ToArray());
+            if (int.TryParse(digits, out var val))
+            {
+                numericPart = val;
+            }
+        }
 
         return Ok(new
         {
-            items,
-            page,
-            pageSize,
-            total
+            lastSaleNumber = lastSaleNumber ?? "0",
+            nextSaleNumber = numericPart + 1
         });
     }
 
     [HttpGet("{id:guid}")]
+    [RequirePermission(Permissions.Sales.View)]
     public async Task<ActionResult<Sale>> Get(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -109,7 +152,25 @@ public sealed class SalesController : ControllerBase
         return Ok(sale);
     }
 
+    [HttpGet("{id:guid}/maintenance-details")]
+    [RequirePermission(Permissions.Sales.View)]
+    public async Task<ActionResult<OticaSaas.Api.Services.SaleDetailDto>> GetMaintenanceDetails(
+        Guid id,
+        [FromServices] OticaSaas.Api.Services.SalesMaintenanceService maintenanceService,
+        CancellationToken cancellationToken)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var details = await maintenanceService.GetSaleDetailsAsync(tenantId, id, cancellationToken);
+        if (details == null)
+        {
+            return NotFound(new { message = "Detalhes da venda não encontrados." });
+        }
+
+        return Ok(details);
+    }
+
     [HttpPost("draft")]
+    [RequirePermission(Permissions.Sales.Create)]
     public async Task<ActionResult<Sale>> CreateDraft([FromBody] CreateDraftRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -149,6 +210,7 @@ public sealed class SalesController : ControllerBase
     }
 
     [HttpGet("{id:guid}/items")]
+    [RequirePermission(Permissions.Sales.View)]
     public async Task<ActionResult<IEnumerable<SaleItem>>> GetItems(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -172,6 +234,7 @@ public sealed class SalesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/items")]
+    [RequirePermission(Permissions.Sales.Create)]
     public async Task<ActionResult<SaleItem>> AddItem(Guid id, [FromBody] AddSaleItemRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -239,6 +302,7 @@ public sealed class SalesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/payments")]
+    [RequirePermission(Permissions.Sales.Create)]
     public async Task<ActionResult<SalePayment>> AddPayment(Guid id, [FromBody] AddSalePaymentRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -285,6 +349,7 @@ public sealed class SalesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/complete")]
+    [RequirePermission(Permissions.Sales.Complete)]
     public async Task<ActionResult<Sale>> Complete(Guid id, [FromBody] CompleteSaleRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -294,122 +359,46 @@ public sealed class SalesController : ControllerBase
         {
             return Unauthorized();
         }
+        
+        var idempotencyKey = Request.Headers.TryGetValue("Idempotency-Key", out var keys) ? keys.ToString() : Guid.NewGuid().ToString();
+
+        var dto = new OticaSaas.Application.Modules.Sales.DTOs.CompleteSaleDto
+        {
+            IdempotencyKey = idempotencyKey,
+            SaleNumber = request.SaleNumber
+        };
+
+        var command = new CompleteSaleCommand(id, dto);
+        var result = await _mediator.Send(command, cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return BadRequest(new { message = result.Error });
+        }
 
         var sale = await _dbContext.Sales
             .Include(s => s.Items)
-            .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == tenantId, cancellationToken);
-
-        if (sale == null)
-        {
-            return NotFound(new { message = "Venda não encontrada." });
-        }
-
-        if (sale.Status != "draft")
-        {
-            return BadRequest(new { message = "Apenas vendas em rascunho podem ser finalizadas." });
-        }
-
-        // Validar se há caixa aberto
-        if (sale.CashSessionId.HasValue)
-        {
-            var cashSession = await _dbContext.CashSessions
-                .FirstOrDefaultAsync(cs => cs.Id == sale.CashSessionId.Value && cs.TenantId == tenantId && cs.Status == "open", cancellationToken);
-
-            if (cashSession == null)
-            {
-                return BadRequest(new { message = "Sessão de caixa não encontrada ou não está aberta." });
-            }
-        }
-
-        // Validar se há itens
-        if (!sale.Items.Any())
-        {
-            return BadRequest(new { message = "A venda deve ter pelo menos um item." });
-        }
-
-        // Validar se há pagamentos
-        var payments = await _dbContext.SalePayments
-            .Where(sp => sp.SaleId == id)
-            .ToListAsync(cancellationToken);
-
-        if (!payments.Any())
-        {
-            return BadRequest(new { message = "A venda deve ter pelo menos um pagamento." });
-        }
-
-        var totalPaid = payments.Sum(sp => sp.Amount);
-        if (totalPaid < sale.TotalAmount)
-        {
-            return BadRequest(new { message = "Valor pago insuficiente para finalizar a venda." });
-        }
-
-        // Atualizar status e gerar número da venda
-        sale.Status = "completed";
-        sale.SoldAt = DateTimeOffset.UtcNow;
-        sale.UpdatedAt = DateTimeOffset.UtcNow;
-        sale.SaleNumber = request.SaleNumber ?? DateTime.UtcNow.ToString("yyyyMMddHHmmss");
-
-        // Baixar estoque
-        foreach (var item in sale.Items)
-        {
-            if (item.ProductId.HasValue)
-            {
-                var stockBalance = await _dbContext.StockBalances
-                    .FirstOrDefaultAsync(sb => sb.BranchId == sale.BranchId && sb.ProductId == item.ProductId.Value && sb.TenantId == tenantId, cancellationToken);
-
-                if (stockBalance == null)
-                {
-                    // Criar balance se não existir
-                    stockBalance = new StockBalance
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        BranchId = sale.BranchId,
-                        ProductId = item.ProductId.Value,
-                        PhysicalQty = 0,
-                        ReservedQty = 0,
-                        InTransferQty = 0,
-                        InConditionalQty = 0,
-                        BlockedQty = 0,
-                        ConsignedQty = 0,
-                        Status = "active",
-                        CreatedAt = DateTimeOffset.UtcNow,
-                        UpdatedAt = DateTimeOffset.UtcNow
-                    };
-                    _dbContext.StockBalances.Add(stockBalance);
-                }
-
-                var quantityBefore = stockBalance.PhysicalQty;
-                stockBalance.PhysicalQty -= item.Quantity;
-                stockBalance.UpdatedAt = DateTimeOffset.UtcNow;
-
-                // Criar movimento de estoque
-                var movement = new StockMovement
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId,
-                    BranchId = sale.BranchId,
-                    ProductId = item.ProductId.Value,
-                    QuantityDelta = -item.Quantity,
-                    QuantityBefore = quantityBefore,
-                    QuantityAfter = stockBalance.PhysicalQty,
-                    MovementType = "sale",
-                    ReferenceType = "sale",
-                    ReferenceId = sale.Id,
-                    Reason = "Baixa por venda",
-                    Notes = $"Venda {sale.SaleNumber}",
-                    UserId = Guid.Parse(userId),
-                    Status = "posted",
-                    CreatedAt = DateTimeOffset.UtcNow,
-                    UpdatedAt = DateTimeOffset.UtcNow
-                };
-                _dbContext.StockMovements.Add(movement);
-            }
-        }
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
+            .Include(s => s.Payments)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == result.Value && s.TenantId == tenantId, cancellationToken);
 
         return Ok(sale);
+    }
+
+    [HttpPost("{id:guid}/cancel")]
+    [RequirePermission(Permissions.Sales.Cancel)]
+    public async Task<ActionResult> Cancel(Guid id, [FromBody] OticaSaas.Application.Modules.Sales.DTOs.CancelSaleDto request, CancellationToken cancellationToken)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var command = new OticaSaas.Application.Modules.Sales.Commands.CancelSaleCommand(id, request);
+        var result = await _mediator.Send(command, cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return BadRequest(new { message = result.Error });
+        }
+
+        return Ok(new { success = true, saleId = result.Value });
     }
 }
 

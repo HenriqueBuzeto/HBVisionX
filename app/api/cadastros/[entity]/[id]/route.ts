@@ -116,6 +116,8 @@ export async function PATCH(
   }
 }
 
+export const PUT = PATCH;
+
 export async function DELETE(
   request: NextRequest,
   { params }: { params: { entity: string; id: string } }

@@ -44,17 +44,8 @@ public static class TenantUserResolver
                 return claimTenantId;
             }
 
-            var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "";
-            if (string.Equals(environment, "Development", StringComparison.OrdinalIgnoreCase))
-            {
-                if (headers.TryGetValue(tenantIdHeader, out var devHeaderValue) &&
-                    Guid.TryParse(devHeaderValue.FirstOrDefault(), out var tenantIdFromHeader))
-                {
-                    return tenantIdFromHeader;
-                }
-            }
-
-            throw new InvalidOperationException("Sessão inválida: tenant_id ausente.");
+            // SEGURANÇA ESTRITA MULTI-TENANT: Se autenticado, NUNCA confiar em headers ou fallbacks.
+            throw new InvalidOperationException("ACESSO NEGADO: O token JWT validado não contém uma claim 'tenant_id' válida.");
         }
 
         // For unauthenticated requests (public endpoints / dev tooling), we still allow explicit tenant header.

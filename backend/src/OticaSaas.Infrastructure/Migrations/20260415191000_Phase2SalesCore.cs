@@ -22,7 +22,7 @@ DECLARE
     n bigint;
 BEGIN
     n := nextval('public.sale_number_seq');
-    RETURN to_char(now(), 'YYYYMMDD') || '-' || lpad(n::text, 6, '0');
+    RETURN n::text;
 END;
 $$;
 

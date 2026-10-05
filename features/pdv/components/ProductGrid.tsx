@@ -3,40 +3,17 @@
 import { Button } from "@/components/ui/button";
 
 type Product = {
-  id: number;
+  id: string;
   name: string;
   category: string;
   price: string;
 };
 
-const MOCK_PRODUCTS: Product[] = [
-  {
-    id: 1,
-    name: "Armação acetato premium",
-    category: "Armações",
-    price: "R$ 420,00"
-  },
-  {
-    id: 2,
-    name: "Lente multifocal digital",
-    category: "Lentes",
-    price: "R$ 890,00"
-  },
-  {
-    id: 3,
-    name: "Tratamento antirreflexo HD",
-    category: "Tratamentos",
-    price: "R$ 180,00"
-  },
-  {
-    id: 4,
-    name: "Estojo luxo em couro",
-    category: "Acessórios",
-    price: "R$ 95,00"
-  }
-];
+type ProductGridProps = {
+  products: Product[];
+};
 
-export function ProductGrid() {
+export function ProductGrid({ products }: ProductGridProps) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -47,12 +24,12 @@ export function ProductGrid() {
           <TagButton label="Acessórios" />
         </div>
         <span className="text-[11px] text-muted-foreground">
-          Exemplo estático para composição do layout.
+          {products.length} produtos
         </span>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        {MOCK_PRODUCTS.map((product) => (
+        {products.map((product) => (
           <article
             key={product.id}
             className="group flex flex-col justify-between rounded-2xl border border-border/70 bg-card/95 p-3 text-xs shadow-sm transition hover:-translate-y-[1px] hover:border-primary/60 hover:shadow-md"

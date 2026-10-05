@@ -2,6 +2,18 @@ import { NextResponse } from "next/server";
 import { getAccessTokenFromCookies } from "@/app/api/_proxy/backendAuth";
 import { cookies } from "next/headers";
 import { getAuthCookieNames, setAuthCookies } from "@/lib/auth/sessionCookies";
+// Increase undici client timeouts for large migrations
+try {
+  const { Agent, setGlobalDispatcher } = require("undici");
+  setGlobalDispatcher(new Agent({
+    headersTimeout: 15 * 60 * 1000, // 15 minutes
+    bodyTimeout: 15 * 60 * 1000,    // 15 minutes
+    connectTimeout: 60 * 1000       // 1 minute
+  }));
+} catch (e) {
+  console.warn("Could not set custom undici Agent dispatcher", e);
+}
+
 
 type FetchBackendJsonInput = {
   path: string;
@@ -28,22 +40,95 @@ function getBackendBaseUrl() {
   );
 }
 
+function parseJwt(token: string) {
+  try {
+    const base64Url = token.split('.')[1];
+    if (!base64Url) return null;
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+    return JSON.parse(jsonPayload);
+  } catch {
+    return null;
+  }
+}
+
 function getTenantId(requestHeaders?: Headers) {
-  return requestHeaders?.get("x-tenant-id") || process.env.DEV_TENANT_ID || "";
+  // 1. A fonte primária de verdade soberana é o token JWT da identidade autenticada
+  const token = getAccessTokenFromCookies(requestHeaders);
+  if (token) {
+    const payload = parseJwt(token);
+    if (payload?.tenant_id) {
+      return String(payload.tenant_id);
+    }
+  }
+
+  // 2. Se não autenticado, aceita identificador explícito do cliente (ex: subdomínio/cabeçalho de roteamento)
+  const headerTenant = requestHeaders?.get("x-tenant-id") || requestHeaders?.get("X-Tenant-Id");
+  if (headerTenant) {
+    return headerTenant;
+  }
+
+  // 3. Antes do login, não existe tenant assumido
+  return "";
 }
 
 function getBranchId(requestHeaders?: Headers) {
-  return (
+  const token = getAccessTokenFromCookies(requestHeaders);
+  if (token) {
+    const payload = parseJwt(token);
+    if (payload?.branch_id) {
+      return String(payload.branch_id);
+    }
+  }
+
+  const headerBranch = (
     requestHeaders?.get("x-branch-id") ||
-    requestHeaders?.get("x-auth-branch-id") ||
-    process.env.DEV_BRANCH_ID ||
-    ""
+    requestHeaders?.get("X-Branch-Id") ||
+    requestHeaders?.get("x-auth-branch-id")
   );
+  if (headerBranch) {
+    return headerBranch;
+  }
+
+  return "";
 }
 
 function buildUrl(path: string, query?: URLSearchParams) {
   const baseUrl = getBackendBaseUrl();
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  let normalizedPath = path.startsWith("/") ? path : `/${path}`;
+
+  const apiPrefixedPaths = [
+    "/admin",
+    "/customers",
+    "/catalog",
+    "/financial",
+    "/reports",
+    "/work-orders",
+    "/purchase-orders",
+    "/professions",
+    "/origins",
+    "/lgpd",
+    "/public",
+    "/internal",
+    "/ecosystem",
+    "/customer-tags",
+    "/customer-groups",
+    "/customer",
+    "/customer-auth",
+    "/communications",
+    "/quotes",
+    "/sales-orders",
+    "/seller-profiles"
+  ];
+
+  const needsApiPrefix = apiPrefixedPaths.some(p => 
+    normalizedPath === p || normalizedPath.startsWith(p + "/")
+  );
+
+  if (needsApiPrefix && !normalizedPath.startsWith("/api/")) {
+    normalizedPath = `/api${normalizedPath}`;
+  }
+
   const url = new URL(`${baseUrl}${normalizedPath}`);
 
   if (query) {
@@ -55,60 +140,99 @@ function buildUrl(path: string, query?: URLSearchParams) {
   return url;
 }
 
-async function tryRefreshTokens(tenantId: string) {
-  const jar = cookies();
-  const names = getAuthCookieNames();
-  const refreshToken = jar.get(names.refreshToken)?.value;
+let activeRefreshPromise: Promise<string | null> | null = null;
 
-  if (!refreshToken) return null;
+async function tryRefreshTokens(requestHeaders?: Headers): Promise<string | null> {
+  if (activeRefreshPromise) {
+    return activeRefreshPromise;
+  }
 
-  const url = buildUrl("/auth/refresh");
+  activeRefreshPromise = (async () => {
+    try {
+      let refreshToken: string | null = null;
+      try {
+        const jar = cookies();
+        const names = getAuthCookieNames();
+        refreshToken = jar.get(names.refreshToken)?.value ?? jar.get("refresh_token")?.value ?? jar.get("__Host-refresh_token")?.value ?? null;
+      } catch {}
 
-  const res = await fetch(url.toString(), {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      "X-Tenant-Id": tenantId,
-    },
-    body: JSON.stringify({ refreshToken }),
-    cache: "no-store",
-  });
+      if (!refreshToken && requestHeaders) {
+        const rawCookie = requestHeaders.get("cookie") ?? "";
+        const match = rawCookie.match(/(?:refresh_token|refreshToken|__Host-refresh_token)=([^;]+)/);
+        if (match) refreshToken = decodeURIComponent(match[1]);
+      }
 
-  if (!res.ok) return null;
+      // Se não existe refresh token, não há sessão recuperável
+      if (!refreshToken) return null;
 
-  const contentType = res.headers.get("content-type") ?? "";
-  const payload = contentType.includes("application/json")
-    ? await res.json().catch(() => null)
-    : await res.text().catch(() => null);
+      const url = buildUrl("/auth/refresh");
 
-  const data = (payload as any)?.data ?? payload;
-  const accessToken = String((data as any)?.accessToken ?? "");
-  const nextRefreshToken = String((data as any)?.refreshToken ?? "");
-  const accessExp = Number((data as any)?.accessTokenExpiresInSeconds ?? 900);
-  const refreshExp = Number((data as any)?.refreshTokenExpiresInSeconds ?? 1209600);
+      const res = await fetch(url.toString(), {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ refreshToken }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(30000),
+      });
 
-  if (!accessToken || !nextRefreshToken) return null;
+      if (!res.ok) return null;
 
-  setAuthCookies({
-    accessToken,
-    refreshToken: nextRefreshToken,
-    accessMaxAgeSeconds: accessExp,
-    refreshMaxAgeSeconds: refreshExp,
-  });
+      const contentType = res.headers.get("content-type") ?? "";
+      const payload = contentType.includes("application/json")
+        ? await res.json().catch(() => null)
+        : await res.text().catch(() => null);
 
-  return accessToken;
+      const data = (payload as any)?.data ?? payload;
+      const accessToken = String((data as any)?.accessToken ?? "");
+      const nextRefreshToken = String((data as any)?.refreshToken ?? "");
+      const accessExp = Number((data as any)?.accessTokenExpiresInSeconds ?? 900);
+      const refreshExp = Number((data as any)?.refreshTokenExpiresInSeconds ?? 1209600);
+
+      if (!accessToken || !nextRefreshToken) return null;
+
+      try {
+        setAuthCookies({
+          accessToken,
+          refreshToken: nextRefreshToken,
+          accessMaxAgeSeconds: accessExp,
+          refreshMaxAgeSeconds: refreshExp,
+        });
+      } catch {}
+
+      return accessToken;
+    } finally {
+      activeRefreshPromise = null;
+    }
+  })();
+
+  return activeRefreshPromise;
 }
 
+
 export async function fetchBackendJson(input: FetchBackendJsonInput) {
-  const token = getAccessTokenFromCookies();
+  let token = getAccessTokenFromCookies(input.requestHeaders);
+  
+  // Se não temos accessToken mas temos refreshToken, tenta renovar antes da primeira requisição
+  const isAuthRoute = input.path.includes("/auth/login") || input.path.includes("/auth/refresh") || input.path.includes("/auth/logout");
+  if (!token && !isAuthRoute) {
+    token = await tryRefreshTokens(input.requestHeaders);
+  }
+
   const tenantId = getTenantId(input.requestHeaders);
   const branchId = getBranchId(input.requestHeaders);
   const url = buildUrl(input.path, input.query);
 
+  const correlationId = input.requestHeaders?.get("x-correlation-id") || 
+    input.requestHeaders?.get("X-Correlation-Id") || 
+    (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString());
+
   const headers = new Headers();
   headers.set("Accept", "application/json");
   headers.set("Content-Type", "application/json");
+  headers.set("X-Correlation-Id", correlationId);
 
   if (tenantId) {
     headers.set("X-Tenant-Id", tenantId);
@@ -118,7 +242,11 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
     headers.set("X-Branch-Id", branchId);
   }
 
-  if (token) {
+  // Use Authorization header from client request if available, otherwise use cookie token
+  const clientAuth = input.requestHeaders?.get("authorization");
+  if (clientAuth) {
+    headers.set("Authorization", clientAuth);
+  } else if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
 
@@ -131,11 +259,12 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
       headers: headers,
       body: input.body !== undefined ? JSON.stringify(input.body) : undefined,
       cache: "no-store",
+      signal: AbortSignal.timeout(15 * 60 * 1000),
     });
 
-    if (res.status === 401 && token) {
+    if (res.status === 401 && !isAuthRoute) {
       attemptedRefresh = true;
-      const nextAccessToken = await tryRefreshTokens(tenantId);
+      const nextAccessToken = await tryRefreshTokens(input.requestHeaders);
       if (nextAccessToken) {
         const retryHeaders = new Headers(headers);
         retryHeaders.set("Authorization", `Bearer ${nextAccessToken}`);
@@ -144,9 +273,11 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
           headers: retryHeaders,
           body: input.body !== undefined ? JSON.stringify(input.body) : undefined,
           cache: "no-store",
+          signal: AbortSignal.timeout(15 * 60 * 1000),
         });
       }
     }
+
   } catch (error) {
     console.error("[fetchBackendJson] network error", {
       url: url.toString(),
@@ -180,7 +311,12 @@ export async function fetchBackendRaw(input: FetchBackendRawInput) {
   const tenantId = getTenantId(input.requestHeaders);
   const url = buildUrl(input.path, input.query);
 
+  const correlationId = input.requestHeaders?.get("x-correlation-id") || 
+    input.requestHeaders?.get("X-Correlation-Id") || 
+    (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString());
+
   const headers: Record<string, string> = {
+    "X-Correlation-Id": correlationId,
     ...(input.headers ?? {}),
   };
 
@@ -196,12 +332,15 @@ export async function fetchBackendRaw(input: FetchBackendRawInput) {
   let res: Response;
 
   try {
+    const isStream = input.body && (typeof (input.body as any).getReader === "function" || (typeof ReadableStream !== "undefined" && input.body instanceof ReadableStream));
     res = await fetch(url.toString(), {
       method: input.method,
       headers,
       body: input.body ?? undefined,
       cache: "no-store",
-    });
+      signal: AbortSignal.timeout(15 * 60 * 1000),
+      ...(isStream ? { duplex: "half" } : {})
+    } as any);
   } catch (error) {
     console.error("[fetchBackendRaw] network error", {
       url: url.toString(),

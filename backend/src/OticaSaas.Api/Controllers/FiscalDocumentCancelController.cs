@@ -21,6 +21,7 @@ public sealed class FiscalDocumentCancelController : ControllerBase
     }
 
     [HttpPost]
+    [RequirePermission(Permissions.Fiscal.DocumentCancel)]
     public async Task<ActionResult> Cancel(Guid documentId, [FromBody] CancelFiscalDocumentRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);

@@ -62,15 +62,69 @@ export async function GET(
       }
 
       const data = payload?.data ?? payload;
-      if (data && Array.isArray(data.items) && typeof data.total === "number") {
-        return NextResponse.json(data);
-      }
-
-      const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
-      const total = typeof data?.total === "number" ? data.total : items.length;
+      let rawItems = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+      const total = typeof data?.total === "number" ? data.total : rawItems.length;
       const page = Math.max(1, Number(query.get("page") ?? "1"));
       const pageSize = Math.max(1, Number(query.get("pageSize") ?? "20"));
-      return NextResponse.json({ items, total, page, pageSize });
+
+      if (entity === "clientes") {
+        rawItems = rawItems.map((c: any) => {
+          if (c.data && c.id) return c; // já envelopado
+          return {
+            id: c.id || c.Id,
+            version: 1,
+            status: c.status || "active",
+            createdAt: c.createdAt || c.CreatedAt || new Date().toISOString(),
+            updatedAt: c.updatedAt || c.UpdatedAt || new Date().toISOString(),
+            branchName: c.branchName || "Matriz",
+            notes: c.notes || c.Notes || "",
+            audit: [],
+            attachments: [],
+            data: {
+              code: c.id ? String(c.id).substring(0, 8).toUpperCase() : "CLI",
+              name: c.name || c.Name || "Cliente Sem Nome",
+              document: c.cpf || c.Cpf || c.document || "",
+              contact: {
+                phone: c.phone || c.Phone || c.whatsapp || c.Whatsapp || "",
+                email: c.email || c.Email || ""
+              },
+              address: {
+                street: c.address || c.Address || "",
+                city: c.city || c.City || "",
+                state: c.state || c.State || ""
+              },
+              tipo: c.customerType || c.CustomerType || "PF",
+              convenio: c.insuranceId || c.InsuranceId || null,
+              tags: c.tags || c.Tags || []
+            }
+          };
+        });
+      }
+
+      if (entity === "fornecedores") {
+        rawItems = rawItems.map((s: any) => {
+          if (s.data && s.id) return s;
+          return {
+            id: s.id || s.Id,
+            version: s.version ?? 1,
+            status: s.status || (s.isActive === false ? "inactive" : "active"),
+            createdAt: s.createdAt || new Date().toISOString(),
+            updatedAt: s.updatedAt || new Date().toISOString(),
+            branchName: "Matriz",
+            audit: [],
+            attachments: [],
+            data: {
+              razaoSocial: s.name || s.razaoSocial || "Fornecedor",
+              nomeFantasia: s.tradeName || s.nomeFantasia || s.name || "Fornecedor",
+              cnpj: s.document || s.cnpj || "",
+              email: s.email || "",
+              telefone: s.phone || ""
+            }
+          };
+        });
+      }
+
+      return NextResponse.json({ items: rawItems, total, page, pageSize });
     }
 
     const url = new URL(request.url);

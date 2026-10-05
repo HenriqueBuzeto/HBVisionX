@@ -51,6 +51,12 @@ function asError(err: unknown): Error {
   return new Error("Erro inesperado");
 }
 
+async function throwErrorResponse(res: Response, defaultMessage: string): Promise<never> {
+  const body = await res.json().catch(() => ({}));
+  const msg = typeof body === "string" ? body : (body?.message || body?.error || `${defaultMessage}: ${res.status}`);
+  throw new Error(msg);
+}
+
 export function createRegistryAdapter<TData = any>(
   entity: string,
   baseUrl = "",
@@ -73,14 +79,14 @@ export function createRegistryAdapter<TData = any>(
       if (params?.status) url.searchParams.set("status", params.status);
 
       const res = await fetch(url.toString(), { headers: defaultHeaders });
-      if (!res.ok) throw new Error(`Falha ao listar: ${res.status}`);
+      if (!res.ok) await throwErrorResponse(res, "Falha ao listar");
       return (await res.json()) as RegistryListResponse<TData>;
     },
 
     async getById(id: string): Promise<RegistryRecord<TData>> {
       const res = await fetch(`${base}/${id}`, { headers: defaultHeaders });
       if (res.status === 404) throw new Error("Não encontrado");
-      if (!res.ok) throw new Error(`Falha ao buscar: ${res.status}`);
+      if (!res.ok) await throwErrorResponse(res, "Falha ao buscar");
       return (await res.json()) as RegistryRecord<TData>;
     },
 
@@ -96,7 +102,7 @@ export function createRegistryAdapter<TData = any>(
         headers: { "Content-Type": "application/json", ...defaultHeaders },
         body: JSON.stringify(payload)
       });
-      if (!res.ok) throw new Error(`Falha ao criar: ${res.status}`);
+      if (!res.ok) await throwErrorResponse(res, "Falha ao criar");
       return (await res.json()) as RegistryRecord<TData>;
     },
 
@@ -136,14 +142,14 @@ export function createRegistryAdapter<TData = any>(
         throw conflict;
       }
 
-      if (!res.ok) throw new Error(`Falha ao atualizar: ${res.status}`);
+      if (!res.ok) await throwErrorResponse(res, "Falha ao atualizar");
       return (await res.json()) as RegistryRecord<TData>;
     },
 
     async remove(id: string): Promise<void> {
       const res = await fetch(`${base}/${id}`, { method: "DELETE", headers: defaultHeaders });
       if (res.status === 404) return;
-      if (!res.ok) throw new Error(`Falha ao excluir: ${res.status}`);
+      if (!res.ok) await throwErrorResponse(res, "Falha ao excluir");
     },
 
     async uploadAttachment(payload: {
@@ -159,7 +165,7 @@ export function createRegistryAdapter<TData = any>(
         headers: defaultHeaders,
         body: form
       });
-      if (!res.ok) throw new Error(`Falha ao enviar anexo: ${res.status}`);
+      if (!res.ok) await throwErrorResponse(res, "Falha ao enviar anexo");
       return (await res.json()) as RegistryRecord<TData>;
     },
 

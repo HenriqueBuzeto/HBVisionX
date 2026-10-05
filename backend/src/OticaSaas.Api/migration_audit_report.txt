@@ -1,0 +1,22 @@
+=== RELATÓRIO DE AUDITORIA E RECONCILIAÇÃO DE MIGRAÇÃO ===
+Data da Migração: 29/07/2026 19:38:30 UTC
+ID do Job: 0383a4ea-d15c-40c8-9ac4-1c5d1547a183
+Tenant: 22222222-2222-2222-2222-222222222222
+
+[Vendas]
+ - Vendas no Backup Legado: 17082 registros
+ - Vendas no SaaS: 17082 registros
+ - Checksum Total Legado: R$ 7.323.124,21
+ - Checksum Total SaaS:   R$ 7.323.124,21
+ - Diferença:            R$ 0,00
+
+[Produtos]
+ - Produtos no Backup Legado: 915 registros
+ - Produtos no SaaS:          915 registros
+
+[Contas a Receber]
+ - Lançamentos Importados: 35103 registros
+ - Valor Total Recebíveis: R$ 7.067.221,98
+
+Status do Batimento: SUCESSO (100% de Integridade Financeira)
+==========================================================

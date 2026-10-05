@@ -9,13 +9,19 @@ export async function GET(request: Request, { params }: { params: { id: string }
   try {
     try {
       const { res, payload } = await fetchBackendJson({
-        path: `/admin/groups/${encodeURIComponent(params.id)}`,
+        path: `/api/v1/admin/enterprise-groups/${encodeURIComponent(params.id)}`,
         method: "GET",
         requestHeaders: request.headers
       });
       if (res.ok) {
-        const data = payload?.data ?? payload;
-        return jsonData(data);
+        const raw = (payload as any)?.data ?? payload;
+        const permissionCodes = Array.isArray(raw?.permissions)
+          ? raw.permissions.filter((p: any) => p.accessMode === "allow").map((p: any) => p.code || p.permissionKey)
+          : (raw?.permissionCodes ?? raw?.permissionKeys ?? []);
+        return jsonData({
+          ...raw,
+          permissionCodes
+        });
       }
       if (res.status !== 404) {
         return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar grupo" });
@@ -59,10 +65,18 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   try {
     const body = (await request.json().catch(() => null)) as any;
     try {
+      const permissionCodes: string[] = Array.isArray(body?.permissionCodes) ? body.permissionCodes : [];
+      const backendBody = {
+        permissions: permissionCodes.map((code) => ({
+          permissionCode: code,
+          accessMode: "allow"
+        }))
+      };
+
       const { res, payload } = await fetchBackendJson({
-        path: `/admin/groups/${encodeURIComponent(params.id)}/permissions`,
+        path: `/api/v1/admin/enterprise-groups/${encodeURIComponent(params.id)}`,
         method: "PUT",
-        body,
+        body: backendBody,
         requestHeaders: request.headers
       });
       if (res.ok) {

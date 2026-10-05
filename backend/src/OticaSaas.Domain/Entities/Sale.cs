@@ -32,4 +32,33 @@ public class Sale : AuditableEntity
     public CashSession? CashSession { get; set; }
 
     public List<SaleItem> Items { get; set; } = new();
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public List<SalePayment> Payments { get; set; } = new();
+    
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public Guid? SellerId { get => SellerUserId; set => SellerUserId = value; }
+    
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public long Version { get; set; }
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public DateTimeOffset? CancelledAt { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public Guid? CancelledBy { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string? CancelReason { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string? FiscalStatus { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public DateTimeOffset? CompletedAt { get; set; }
+
+    public bool OpticalServiceRequired { get; set; }
+    
+    public string? OpticalDataStatus { get; set; } // e.g. "pending", "complete"
+    
+    public Guid? CustomerOpticalPrescriptionId { get; set; }
+    public CustomerOpticalPrescription? CustomerOpticalPrescription { get; set; }
 }
+
+

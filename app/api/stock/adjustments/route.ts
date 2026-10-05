@@ -5,8 +5,10 @@ export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const query = new URLSearchParams(url.searchParams);
 
+  query.set("movementType", "ADJUSTMENT");
+
   const { res, payload } = await fetchBackendJson({
-    path: "/stock/adjustments",
+    path: "/stock/movements",
     method: "GET",
     query,
     requestHeaders: request.headers

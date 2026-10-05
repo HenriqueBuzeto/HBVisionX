@@ -10,6 +10,7 @@ export type RegistryBreadcrumbItem = {
 export type RegistryHeaderProps = {
   title: string;
   subtitle?: string;
+  description?: string;
   breadcrumbs?: RegistryBreadcrumbItem[];
   actions?: ReactNode;
 };
@@ -65,7 +66,9 @@ export type RegistryAttachment = {
 
 export type RegistryListColumn<T> = {
   key: keyof T | string;
-  header: string;
+  header?: string;
+  label?: string;
+  sortable?: boolean;
   render?: (row: T) => ReactNode;
   className?: string;
 };

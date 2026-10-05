@@ -18,7 +18,17 @@ type Job = {
   createdAt: string;
 };
 
+import { RouteGuard } from "@/components/security/RouteGuard";
+
 export default function FiscalJobsPage() {
+  return (
+    <RouteGuard permission="fiscal.documents.view">
+      <FiscalJobsContent />
+    </RouteGuard>
+  );
+}
+
+function FiscalJobsContent() {
   const [items, setItems] = useState<Job[]>([]);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState("");

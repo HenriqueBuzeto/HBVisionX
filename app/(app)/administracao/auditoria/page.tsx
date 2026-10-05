@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useMockAuthContext } from "@/features/registry/security/mockAuth";
 import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
 import { RegistryHeader } from "@/components/registry/RegistryHeader";
-import { can } from "@/features/registry/security/policyEngine";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -49,9 +47,17 @@ function safeJsonPretty(value: string | null | undefined) {
   }
 }
 
-export default function AdminAuditoriaPage() {
-  const auth = useMockAuthContext();
+import { RouteGuard } from "@/components/security/RouteGuard";
 
+export default function AdminAuditoriaPage() {
+  return (
+    <RouteGuard permission="admin.audit.view">
+      <AdminAuditoriaContent />
+    </RouteGuard>
+  );
+}
+
+function AdminAuditoriaContent() {
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState("events");
   const [query, setQuery] = useState("");
@@ -63,13 +69,7 @@ export default function AdminAuditoriaPage() {
   const [detailsTitle, setDetailsTitle] = useState("");
   const [detailsBody, setDetailsBody] = useState("");
 
-  const access = useMemo(() => {
-    return can(auth, "admin.audit.view");
-  }, [auth]);
-
   useEffect(() => {
-    if (!access.allowed) return;
-
     let cancelled = false;
     async function load() {
       setLoading(true);
@@ -104,7 +104,7 @@ export default function AdminAuditoriaPage() {
     return () => {
       cancelled = true;
     };
-  }, [access.allowed, tab, query, action, actorUserId]);
+  }, [tab, query, action, actorUserId]);
 
   function openJson(title: string, json: string) {
     setDetailsTitle(title);
@@ -122,12 +122,7 @@ export default function AdminAuditoriaPage() {
         />
       }
     >
-      {!access.allowed ? (
-        <div className="card-premium rounded-[18px] p-6 text-sm text-muted-foreground">
-          Acesso restrito: {access.reason ?? "sem permissão"}.
-        </div>
-      ) : (
-        <div className="space-y-4">
+      <div className="space-y-4">
           <div className="card-premium rounded-[18px] p-5">
             <div className="flex flex-wrap items-end gap-3">
               <div className="w-full sm:w-[300px]">
@@ -313,7 +308,6 @@ export default function AdminAuditoriaPage() {
             </DialogContent>
           </Dialog>
         </div>
-      )}
     </RegistryPageLayout>
   );
 }

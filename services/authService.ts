@@ -1,10 +1,17 @@
 export type LoginPayload = {
   email: string;
   password: string;
+  companyCode?: string;
   rememberMe?: boolean;
 };
 
-export async function login(payload: LoginPayload): Promise<void> {
+
+export type LoginResponse = {
+  requiresMfa?: boolean;
+  mfaToken?: string;
+};
+
+export async function login(payload: LoginPayload): Promise<LoginResponse> {
   const res = await fetch("/api/auth/login", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -14,6 +21,27 @@ export async function login(payload: LoginPayload): Promise<void> {
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     const msg = body?.error?.message ?? body?.message ?? "Não foi possível autenticar.";
+    throw new Error(msg);
+  }
+
+  return await res.json().catch(() => ({}));
+}
+
+export type MfaVerifyPayload = {
+  mfaToken: string;
+  totpCode: string;
+};
+
+export async function verifyMfa(payload: MfaVerifyPayload): Promise<void> {
+  const res = await fetch("/api/auth/mfa-verify", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    const msg = body?.error?.message ?? body?.message ?? "Código MFA inválido.";
     throw new Error(msg);
   }
 }

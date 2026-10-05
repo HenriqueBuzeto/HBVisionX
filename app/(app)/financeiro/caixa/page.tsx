@@ -2,11 +2,20 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
-import { RegistryHeader } from "@/components/registry/RegistryHeader";
-import { RegistryActionsBar } from "@/components/registry/RegistryActionsBar";
-import { RegistrySectionCard } from "@/components/registry/RegistrySectionCard";
-import { RegistryTabs } from "@/components/registry/RegistryTabs";
+import { toast } from "sonner";
+
+// Core UI & Layout Components
+import { FinancialPageLayout } from "@/components/financial/FinancialPageLayout";
+import { FinancialHeader } from "@/components/financial/FinancialHeader";
+import { FinancialKpiGrid } from "@/components/financial/FinancialKpiGrid";
+import { FinancialInsightPanel } from "@/components/financial/FinancialInsightPanel";
+import { FinancialChartCard } from "@/components/financial/FinancialChartCard";
+import { FinancialFilters } from "@/components/financial/FinancialFilters";
+import { FinancialActionCards } from "@/components/financial/FinancialActionCards";
+import { FinancialDataTable, ColumnDef } from "@/components/financial/FinancialDataTable";
+import { FinancialDrawer } from "@/components/financial/FinancialDrawer";
+
+// Primitives
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,26 +28,29 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@/components/ui/dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { toast } from "sonner";
+
+// Icons & Utils
+import {
+  Wallet,
+  ArrowUpRight,
+  ArrowDownRight,
+  ClipboardCheck,
+  RefreshCcw,
+  UserRound,
+  Clock,
+  Landmark,
+  Plus,
+  Minus,
+  HelpCircle,
+  Receipt,
+  FileText
+} from "lucide-react";
+
+import { cn } from "@/lib/utils";
 import { formatBRL, toCentsFromPtBr } from "@/lib/finance/money";
 import type { CashMovement, CashSession, PaymentMethod } from "@/lib/finance/types";
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  Banknote,
-  ClipboardCheck,
-  Clock,
-  Filter,
-  Landmark,
-  Minus,
-  Plus,
-  Receipt,
-  RefreshCcw,
-  ShieldCheck,
-  UserRound,
-  Wallet
-} from "lucide-react";
+import { FinancialKpi, FinancialInsight, FinancialActionCard, FinancialFilterState } from "@/components/financial/types";
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip } from "recharts";
 
 type SessionsResponse = { items: CashSession[] };
 
@@ -73,15 +85,6 @@ const movementTypes = [
   { value: "adjustment", label: "Ajuste" }
 ] as const;
 
-function minutesAgo(iso?: string) {
-  if (!iso) return null;
-  const t = new Date(iso).getTime();
-  if (Number.isNaN(t)) return null;
-  const diffMs = Date.now() - t;
-  const mins = Math.max(0, Math.round(diffMs / 60000));
-  return mins;
-}
-
 function fmtDate(iso?: string) {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -93,186 +96,6 @@ function movementTypeLabel(type: CashMovement["type"]) {
   return (
     movementTypes.find((t) => t.value === type)?.label ??
     (type === "withdrawal" ? "Sangria" : type)
-  );
-}
-
-function QuickMovementButton({
-  disabled,
-  sessionId,
-  type,
-  label,
-  icon,
-  variant,
-  onCreated
-}: {
-  disabled: boolean;
-  sessionId: string;
-  type: "supply" | "withdrawal" | "manual_receipt" | "cash_expense";
-  label: string;
-  icon: React.ReactNode;
-  variant?: "outline" | "default";
-  onCreated: () => void;
-}) {
-  return (
-    <MovementDialog
-      disabled={disabled}
-      sessionId={sessionId}
-      initialType={type}
-      onCreated={() => {
-        onCreated();
-        toast.success("Movimentação registrada");
-      }}
-      trigger={
-        <Button
-          disabled={disabled}
-          variant={variant ?? "outline"}
-          className="h-10 rounded-xl gap-2 hover:brightness-105 hover:-translate-y-[1px] active:scale-[0.97]"
-        >
-          {icon}
-          {label}
-        </Button>
-      }
-    />
-  );
-}
-
-function movementTypeBadgeClass(type: CashMovement["type"]) {
-  switch (type) {
-    case "sale_receipt":
-      return "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
-    case "manual_receipt":
-      return "border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-300";
-    case "supply":
-      return "border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300";
-    case "withdrawal":
-      return "border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-300";
-    case "adjustment":
-      return "border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300";
-    case "cash_expense":
-      return "border-orange-500/20 bg-orange-500/10 text-orange-700 dark:text-orange-300";
-    default:
-      return "border-black/[0.08] bg-muted/40 text-foreground";
-  }
-}
-
-function sessionStatusMeta(session: CashSession | null) {
-  if (!session) {
-    return {
-      label: "Sem seleção",
-      className: "border-black/[0.08] bg-muted/40 text-muted-foreground",
-      icon: <Minus className="h-3.5 w-3.5" />
-    };
-  }
-
-  const hasDiff = Object.values(session.differenceByMethodCents ?? {}).some((v) => Number(v ?? 0) !== 0);
-  if (session.status === "open") {
-    return {
-      label: "Aberto",
-      className: "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-      icon: <ArrowUpRight className="h-3.5 w-3.5" />
-    };
-  }
-
-  if (hasDiff) {
-    return {
-      label: "Divergência",
-      className: "border-orange-500/25 bg-orange-500/10 text-orange-700 dark:text-orange-300",
-      icon: <ShieldCheck className="h-3.5 w-3.5" />
-    };
-  }
-
-  return {
-    label: "Fechado",
-    className: "border-black/[0.10] bg-muted/50 text-muted-foreground",
-    icon: <ClipboardCheck className="h-3.5 w-3.5" />
-  };
-}
-
-function PillBadge({
-  children,
-  className
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <span
-      className={
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium tracking-wide " +
-        (className ?? "")
-      }
-    >
-      {children}
-    </span>
-  );
-}
-
-function MetricCard({
-  label,
-  value,
-  subtitle,
-  tone = "neutral",
-  meta
-}: {
-  label: string;
-  value: string;
-  subtitle: string;
-  tone?: "neutral" | "success" | "warning" | "danger";
-  meta?: string;
-}) {
-  const toneRing =
-    tone === "success"
-      ? "ring-emerald-500/10"
-      : tone === "warning"
-        ? "ring-orange-500/12"
-        : tone === "danger"
-          ? "ring-rose-500/12"
-          : "ring-black/[0.08] dark:ring-white/[0.10]";
-
-  const glow =
-    tone === "success"
-      ? "shadow-[0_14px_40px_rgba(16,185,129,0.10)]"
-      : tone === "warning"
-        ? "shadow-[0_14px_40px_rgba(249,115,22,0.12)]"
-        : tone === "danger"
-          ? "shadow-[0_14px_40px_rgba(244,63,94,0.10)]"
-          : "shadow-[0_14px_40px_rgba(0,0,0,0.06)]";
-
-  return (
-    <div
-      className={
-        "group relative overflow-hidden rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-background/70 " +
-        "p-4 ring-1 " +
-        toneRing +
-        " " +
-        glow +
-        " transition-all duration-200 ease-out hover:-translate-y-[1px] hover:shadow-[0_18px_55px_rgba(0,0,0,0.10)]"
-      }
-    >
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/60 to-transparent dark:from-white/[0.06]" />
-      <div className="relative">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {label}
-            </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
-              {value}
-            </div>
-          </div>
-          {meta ? (
-            <PillBadge className="border-black/[0.08] bg-muted/40 text-muted-foreground">
-              <Clock className="h-3.5 w-3.5" />
-              {meta}
-            </PillBadge>
-          ) : null}
-        </div>
-        <div className="mt-3 h-px w-full bg-gradient-to-r from-black/[0.08] via-black/[0.04] to-transparent dark:from-white/[0.10] dark:via-white/[0.05]" />
-        <div className="mt-3 text-xs text-muted-foreground">
-          {subtitle}
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -289,33 +112,15 @@ export default function CaixaPage() {
   const [movements, setMovements] = useState<CashMovement[]>([]);
   const [totals, setTotals] = useState<MovementsResponse["totals"] | null>(null);
 
-  const [activeTab, setActiveTab] = useState("operacao");
+  const [filterState, setFilterState] = useState<FinancialFilterState>({ period: "30days" });
+  const [selectedMovement, setSelectedMovement] = useState<CashMovement | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  const [filterType, setFilterType] = useState<string>("all");
-  const [filterPaymentMethod, setFilterPaymentMethod] = useState<string>("all");
-  const [filterStatus, setFilterStatus] = useState<string>("all");
-  const [filterOperator, setFilterOperator] = useState<string>("all");
-  const [filterPeriod, setFilterPeriod] = useState<string>("today");
-  const [filterQuery, setFilterQuery] = useState<string>("");
+  // Dialog triggers
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [dialogType, setDialogType] = useState<"open" | "close" | "supply" | "withdrawal" | null>(null);
 
   const activeSession = useMemo(() => sessions.find((s) => s.id === activeSessionId) ?? null, [sessions, activeSessionId]);
-
-  const kpis = useMemo(() => {
-    const openedNow = sessions.filter((s) => s.status === "open").length;
-    const closedToday = sessions.filter((s) => (s.closedAt ?? "").slice(0, 10) === new Date().toISOString().slice(0, 10)).length;
-    const net = totals?.netCents ?? 0;
-    const updatedMins = lastUpdatedAt ? minutesAgo(lastUpdatedAt) : null;
-    const meta = updatedMins === null ? "—" : updatedMins === 0 ? "Agora" : `Há ${updatedMins} min`;
-
-    return {
-      openedNow,
-      closedToday,
-      net,
-      inCents: totals?.grossInCents ?? 0,
-      outCents: totals?.grossOutCents ?? 0,
-      meta
-    };
-  }, [sessions, totals, lastUpdatedAt]);
 
   const loadSessions = async () => {
     setLoading(true);
@@ -367,523 +172,393 @@ export default function CaixaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSessionId]);
 
-  const lastMovementAt = useMemo(() => movements?.[0]?.date ?? null, [movements]);
-  const statusMeta = useMemo(() => sessionStatusMeta(activeSession), [activeSession]);
+  // KPIs Mapping
+  const kpis: FinancialKpi[] = useMemo(() => {
+    const balance = totals?.netCents ? totals.netCents / 100 : 0;
+    const inputs = totals?.grossInCents ? totals.grossInCents / 100 : 0;
+    const outputs = totals?.grossOutCents ? totals.grossOutCents / 100 : 0;
+    const difference = activeSession?.differenceByMethodCents?.dinheiro 
+      ? activeSession.differenceByMethodCents.dinheiro / 100 
+      : 0;
 
-  const operatorOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const m of movements) {
-      if (m.createdBy) set.add(m.createdBy);
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [movements]);
-
-  const filteredMovements = useMemo(() => {
-    const q = filterQuery.trim().toLowerCase();
-    const now = new Date();
-    const startOfToday = new Date(now);
-    startOfToday.setHours(0, 0, 0, 0);
-    const startOfWeek = new Date(now);
-    const day = startOfWeek.getDay();
-    const diff = (day === 0 ? -6 : 1) - day;
-    startOfWeek.setDate(startOfWeek.getDate() + diff);
-    startOfWeek.setHours(0, 0, 0, 0);
-
-    return movements.filter((m) => {
-      if (filterType !== "all" && m.type !== filterType) return false;
-      if (filterPaymentMethod !== "all" && m.paymentMethod !== filterPaymentMethod) return false;
-      if (filterStatus !== "all" && m.status !== filterStatus) return false;
-      if (filterOperator !== "all" && m.createdBy !== filterOperator) return false;
-
-      if (filterPeriod !== "all") {
-        const t = new Date(m.date).getTime();
-        if (Number.isNaN(t)) return false;
-        if (filterPeriod === "today" && t < startOfToday.getTime()) return false;
-        if (filterPeriod === "week" && t < startOfWeek.getTime()) return false;
+    return [
+      {
+        id: "saldo_atual",
+        title: "Saldo em Caixa",
+        value: balance,
+        format: "currency",
+        iconName: "piggy",
+        changePercent: inputs > 0 ? Number(((inputs - outputs) / inputs * 100).toFixed(1)) : 0,
+        changeLabel: "Margem de Entrada",
+        sparklineData: [0, inputs * 0.3, inputs * 0.5, inputs * 0.7, balance]
+      },
+      {
+        id: "entradas_hoje",
+        title: "Entradas",
+        value: inputs,
+        format: "currency",
+        iconName: "up",
+        sparklineData: [0, inputs * 0.2, inputs * 0.6, inputs]
+      },
+      {
+        id: "saidas_hoje",
+        title: "Saídas",
+        value: outputs,
+        format: "currency",
+        iconName: "down",
+        sparklineData: [0, outputs * 0.4, outputs * 0.8, outputs]
+      },
+      {
+        id: "diferenca_caixa",
+        title: "Divergência",
+        value: difference,
+        format: "currency",
+        iconName: "warning",
+        changeLabel: difference !== 0 ? "Requer Ajuste" : "Sem Diferenças"
       }
+    ];
+  }, [totals, activeSession]);
 
+  // Insights Mapping
+  const insights: FinancialInsight[] = useMemo(() => {
+    const list: FinancialInsight[] = [];
+    if (activeSession && activeSession.status === "open") {
+      list.push({
+        id: "session_open",
+        type: "info",
+        message: `Sessão de caixa aberta por ${activeSession.operatorName} desde ${fmtDate(activeSession.openedAt)}.`,
+        actionLabel: "Fechar Caixa",
+        onAction: () => {
+          setDialogType("close");
+          setIsDialogOpen(true);
+        }
+      });
+    }
+    const difference = activeSession?.differenceByMethodCents?.dinheiro ?? 0;
+    if (difference !== 0) {
+      list.push({
+        id: "session_diff",
+        type: "warning",
+        message: `Este caixa possui uma divergência de fechamento de ${formatBRL(difference)}. Avalie o histórico contábil.`
+      });
+    }
+    return list;
+  }, [activeSession]);
+
+  // Action Cards Mapping
+  const actions: FinancialActionCard[] = useMemo(() => {
+    const list: FinancialActionCard[] = [];
+    
+    if (!activeSession || activeSession.status !== "open") {
+      list.push({
+        id: "abrir_caixa",
+        label: "Abrir Caixa",
+        description: "Iniciar novo turno",
+        iconName: "plus",
+        onClick: () => {
+          setDialogType("open");
+          setIsDialogOpen(true);
+        },
+        variant: "cyan"
+      });
+    } else {
+      list.push({
+        id: "fechar_caixa",
+        label: "Fechar Caixa",
+        description: "Concluir turno",
+        iconName: "lock",
+        onClick: () => {
+          setDialogType("close");
+          setIsDialogOpen(true);
+        },
+        variant: "secondary"
+      });
+      list.push({
+        id: "suprimento",
+        label: "Suprimento",
+        description: "Inserir troco",
+        iconName: "plus",
+        onClick: () => {
+          setDialogType("supply");
+          setIsDialogOpen(true);
+        },
+        variant: "outline"
+      });
+      list.push({
+        id: "sangria",
+        label: "Sangria",
+        description: "Retirar dinheiro",
+        iconName: "minus",
+        onClick: () => {
+          setDialogType("withdrawal");
+          setIsDialogOpen(true);
+        },
+        variant: "outline"
+      });
+    }
+    return list;
+  }, [activeSession]);
+
+  // Filtered movements for data table
+  const filteredMovements = useMemo(() => {
+    const q = (filterState.searchQuery || "").trim().toLowerCase();
+    return movements.filter((m) => {
+      if (filterState.paymentMethod && filterState.paymentMethod !== "all" && m.paymentMethod !== filterState.paymentMethod) return false;
       if (q) {
-        const hay = `${movementTypeLabel(m.type)} ${m.paymentMethod} ${m.createdBy} ${m.origin} ${m.note ?? ""}`.toLowerCase();
+        const hay = `${movementTypeLabel(m.type)} ${m.paymentMethod} ${m.createdBy} ${m.note ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
-
       return true;
     });
-  }, [
-    movements,
-    filterType,
-    filterPaymentMethod,
-    filterStatus,
-    filterOperator,
-    filterPeriod,
-    filterQuery
-  ]);
+  }, [movements, filterState]);
 
-  const panels = {
-    operacao: (
-      <div className="space-y-4">
-        <div className="relative overflow-hidden rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-background/70 shadow-[0_18px_60px_rgba(0,0,0,0.08)]">
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/60 to-transparent dark:from-white/[0.06]" />
-          <div className="relative p-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Operação do caixa
-                  </div>
-                  <PillBadge className={statusMeta.className}>
-                    {statusMeta.icon}
-                    {statusMeta.label}
-                  </PillBadge>
-                  {lastUpdatedAt ? (
-                    <PillBadge className="border-black/[0.08] bg-muted/40 text-muted-foreground">
-                      <RefreshCcw className={"h-3.5 w-3.5 " + (movLoading ? "animate-spin" : "")} />
-                      Última atualização: {kpis.meta}
-                    </PillBadge>
-                  ) : null}
-                </div>
+  // Columns definition for table
+  const columns: ColumnDef<CashMovement>[] = [
+    {
+      id: "tipo",
+      header: "Tipo",
+      cell: (row) => (
+        <span className={cn(
+          "px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase",
+          row.type === "supply" || row.type === "sale_receipt" || row.type === "manual_receipt"
+            ? "bg-emerald-500/10 text-emerald-500"
+            : "bg-rose-500/10 text-rose-500"
+        )}>
+          {movementTypeLabel(row.type)}
+        </span>
+      )
+    },
+    {
+      id: "forma_pagto",
+      header: "Forma de Pagamento",
+      cell: (row) => <span className="capitalize">{row.paymentMethod}</span>,
+      enableSorting: true,
+      sortingKey: "paymentMethod"
+    },
+    {
+      id: "valor",
+      header: "Valor",
+      cell: (row) => <span className="font-bold">{formatBRL(row.grossCents)}</span>,
+      enableSorting: true,
+      sortingKey: "grossCents"
+    },
+    {
+      id: "operador",
+      header: "Operador",
+      cell: (row) => <span>{row.createdBy}</span>,
+      enableSorting: true,
+      sortingKey: "createdBy"
+    },
+    {
+      id: "data",
+      header: "Data",
+      cell: (row) => <span>{fmtDate(row.date)}</span>,
+      enableSorting: true,
+      sortingKey: "date"
+    }
+  ];
 
-                <div className="mt-2 text-lg font-semibold text-foreground">
-                  {activeSession ? activeSession.cashLabel ?? activeSession.cashId : "Selecione um caixa para iniciar"}
-                </div>
-
-                <div className="mt-1 text-sm text-muted-foreground">
-                  {activeSession ? (
-                    <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <span className="inline-flex items-center gap-1.5">
-                        <UserRound className="h-4 w-4" />
-                        Operador: <span className="font-medium text-foreground">{activeSession.operatorName}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <Clock className="h-4 w-4" />
-                        Abertura: <span className="font-medium text-foreground">{fmtDate(activeSession.openedAt)}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <Landmark className="h-4 w-4" />
-                        Turno: <span className="font-medium text-foreground">{activeSession.shift ?? "—"}</span>
-                      </span>
-                    </span>
-                  ) : (
-                    "Escolha uma sessão existente ou abra um novo caixa para começar a operar."
-                  )}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <OpenCashDialog
-                  onCreated={(s) => {
-                    setSessions((prev) => [s, ...prev]);
-                    setActiveSessionId(s.id);
-                    toast.success("Caixa aberto");
-                  }}
-                />
-
-                <CloseCashDialog
-                  disabled={!activeSession || activeSession.status !== "open"}
-                  session={activeSession}
-                  totals={totals}
-                  onClosed={(next) => {
-                    setSessions((prev) => prev.map((p) => (p.id === next.id ? next : p)));
-                    toast.success("Caixa fechado");
-                  }}
-                />
-              </div>
-            </div>
-
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.04] p-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Saldo inicial</div>
-                <div className="mt-2 text-lg font-semibold tabular-nums text-foreground">
-                  {formatBRL(Number(activeSession?.initialByMethodCents?.dinheiro ?? 0))}
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">Dinheiro (abertura)</div>
-              </div>
-              <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.04] p-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Saldo atual</div>
-                <div className="mt-2 text-lg font-semibold tabular-nums text-foreground">
-                  {formatBRL(Number(totals?.netCents ?? 0))}
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">Saldo líquido do turno</div>
-              </div>
-              <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.04] p-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Última movimentação</div>
-                <div className="mt-2 text-sm font-semibold text-foreground">
-                  {lastMovementAt ? fmtDate(lastMovementAt) : "—"}
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">Atualiza ao lançar/fechar</div>
-              </div>
-              <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.04] p-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Por forma de pagamento</div>
-                <div className="mt-2 text-sm text-muted-foreground">
-                  {totals ? (
-                    <div className="space-y-1">
-                      {paymentMethods.slice(0, 3).map((p) => (
-                        <div key={p.value} className="flex items-center justify-between gap-2">
-                          <span className="truncate">{p.label}</span>
-                          <span className="font-semibold tabular-nums text-foreground">
-                            {formatBRL(Number(totals.byMethodCents?.[p.value] ?? 0))}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    "—"
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <QuickMovementButton
-                  disabled={!activeSession || activeSession.status !== "open"}
-                  sessionId={activeSession?.id ?? ""}
-                  variant="outline"
-                  label="Suprimento"
-                  icon={<ArrowUpRight className="h-4 w-4" />}
-                  type="supply"
-                  onCreated={() => activeSession?.id && loadMovements(activeSession.id)}
-                />
-                <QuickMovementButton
-                  disabled={!activeSession || activeSession.status !== "open"}
-                  sessionId={activeSession?.id ?? ""}
-                  variant="outline"
-                  label="Sangria"
-                  icon={<ArrowDownRight className="h-4 w-4" />}
-                  type="withdrawal"
-                  onCreated={() => activeSession?.id && loadMovements(activeSession.id)}
-                />
-                <QuickMovementButton
-                  disabled={!activeSession || activeSession.status !== "open"}
-                  sessionId={activeSession?.id ?? ""}
-                  variant="outline"
-                  label="Avulso"
-                  icon={<Receipt className="h-4 w-4" />}
-                  type="manual_receipt"
-                  onCreated={() => activeSession?.id && loadMovements(activeSession.id)}
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Select value={activeSessionId} onValueChange={setActiveSessionId}>
-                  <SelectTrigger className="h-10 min-w-[280px] rounded-xl">
-                    <SelectValue placeholder="Selecione um caixa" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {sessions.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.cashLabel ?? s.cashId} · {s.operatorName} ({s.status === "open" ? "Aberto" : "Fechado"})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <Button
-                  variant="outline"
-                  className="h-10 rounded-xl gap-2"
-                  onClick={() => activeSessionId && loadMovements(activeSessionId)}
-                  disabled={!activeSessionId || movLoading}
-                >
-                  <RefreshCcw className={"h-4 w-4 " + (movLoading ? "animate-spin" : "")} />
-                  {movLoading ? "Atualizando" : "Atualizar"}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <RegistrySectionCard title="Movimentações" description="Extrato completo do turno, com auditoria e totais por forma de pagamento.">
-          <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white/50 dark:bg-white/[0.03] p-4 shadow-[0_10px_40px_rgba(0,0,0,0.06)]">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <PillBadge className="border-black/[0.08] bg-muted/40 text-muted-foreground">
-                  <Filter className="h-3.5 w-3.5" />
-                  Filtros
-                </PillBadge>
-                <div className="text-xs text-muted-foreground">
-                  {totals
-                    ? `Entradas ${formatBRL(totals.grossInCents)} · Saídas ${formatBRL(totals.grossOutCents)} · Líquido ${formatBRL(totals.netCents)}`
-                    : "—"}
-                </div>
-              </div>
-              <div className="text-xs text-muted-foreground inline-flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4" />
-                Financeiro: valores em centavos, sem aproximação
-              </div>
-            </div>
-
-            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-              <Select value={filterPeriod} onValueChange={setFilterPeriod}>
-                <SelectTrigger className="h-10 rounded-xl">
-                  <SelectValue placeholder="Período" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="today">Hoje</SelectItem>
-                  <SelectItem value="week">Esta semana</SelectItem>
-                  <SelectItem value="all">Tudo</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <Select value={filterType} onValueChange={setFilterType}>
-                <SelectTrigger className="h-10 rounded-xl">
-                  <SelectValue placeholder="Tipo" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos os tipos</SelectItem>
-                  {movementTypes.map((t) => (
-                    <SelectItem key={t.value} value={t.value}>
-                      {t.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={filterPaymentMethod} onValueChange={setFilterPaymentMethod}>
-                <SelectTrigger className="h-10 rounded-xl">
-                  <SelectValue placeholder="Forma" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todas as formas</SelectItem>
-                  {paymentMethods.map((p) => (
-                    <SelectItem key={p.value} value={p.value}>
-                      {p.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={filterOperator} onValueChange={setFilterOperator}>
-                <SelectTrigger className="h-10 rounded-xl">
-                  <SelectValue placeholder="Operador" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos os operadores</SelectItem>
-                  {operatorOptions.map((o) => (
-                    <SelectItem key={o} value={o}>
-                      {o}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={filterStatus} onValueChange={setFilterStatus}>
-                <SelectTrigger className="h-10 rounded-xl">
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos</SelectItem>
-                  <SelectItem value="active">Ativo</SelectItem>
-                  <SelectItem value="void">Estornado/Anulado</SelectItem>
-                  <SelectItem value="inactive">Inativo</SelectItem>
-                  <SelectItem value="blocked">Bloqueado</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <Input
-                className="h-10 rounded-xl"
-                value={filterQuery}
-                onChange={(e) => setFilterQuery(e.target.value)}
-                placeholder="Buscar (tipo, obs., origem...)"
-              />
-            </div>
-          </div>
-
-          <div className="mt-4 rounded-[16px] border border-black/[0.06] dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.04] shadow-[0_10px_40px_rgba(0,0,0,0.06)] overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-gradient-to-b from-muted/60 to-muted/30">
-                  <TableHead>Data/Hora</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Forma</TableHead>
-                  <TableHead>Usuário</TableHead>
-                  <TableHead>Origem</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
-                  <TableHead>Observação</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredMovements.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={8} className="py-10">
-                      <div className="flex flex-col items-center justify-center gap-2 text-center">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-muted/40">
-                          <Wallet className="h-6 w-6 text-muted-foreground" />
-                        </div>
-                        <div className="text-sm font-semibold text-foreground">
-                          {activeSessionId ? "Sem movimentações para os filtros atuais" : "Selecione um caixa para iniciar operação"}
-                        </div>
-                        <div className="max-w-[520px] text-sm text-muted-foreground">
-                          {activeSessionId
-                            ? "Ajuste período/tipo/forma para visualizar itens."
-                            : "Você pode abrir um novo caixa ou selecionar uma sessão existente acima."}
-                        </div>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredMovements.map((m, idx) => (
-                    <TableRow
-                      key={m.id}
-                      className={
-                        "hover:bg-muted/40 " +
-                        (idx % 2 === 1 ? "bg-black/[0.01] dark:bg-white/[0.02]" : "")
-                      }
-                    >
-                      <TableCell className="text-xs text-muted-foreground">{fmtDate(m.date)}</TableCell>
-                      <TableCell>
-                        <PillBadge className={movementTypeBadgeClass(m.type)}>
-                          {movementTypeLabel(m.type)}
-                        </PillBadge>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {paymentMethods.find((p) => p.value === m.paymentMethod)?.label ?? m.paymentMethod}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{m.createdBy ?? "—"}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{m.origin ?? "—"}</TableCell>
-                      <TableCell>
-                        <PillBadge
-                          className={
-                            m.status === "active"
-                              ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                              : m.status === "void"
-                                ? "border-black/[0.10] bg-muted/50 text-muted-foreground"
-                                : "border-black/[0.08] bg-muted/40 text-muted-foreground"
-                          }
-                        >
-                          {m.status === "active" ? "Ativo" : m.status === "void" ? "Anulado" : m.status}
-                        </PillBadge>
-                      </TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums text-foreground">
-                        {formatBRL(m.netCents)}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground max-w-[340px] truncate">{m.note ?? "—"}</TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </RegistrySectionCard>
-      </div>
-    ),
-    auditoria: (
-      <RegistrySectionCard title="Auditoria" description="Ações críticas registradas por sessão (abertura/fechamento).">
-        <div className="space-y-3">
-          {!activeSession ? (
-            <div className="text-sm text-muted-foreground">Selecione uma sessão de caixa para visualizar auditoria.</div>
-          ) : activeSession.audit.length === 0 ? (
-            <div className="text-sm text-muted-foreground">Sem eventos de auditoria.</div>
-          ) : (
-            activeSession.audit
-              .slice()
-              .reverse()
-              .map((a) => (
-                <div key={a.id} className="rounded-[16px] border border-black/[0.06] dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.04] p-4 shadow-[0_10px_40px_rgba(0,0,0,0.06)]">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-semibold text-foreground">{a.action}</div>
-                      <div className="mt-1 text-xs text-muted-foreground">{a.note ?? "—"}</div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-xs font-medium text-muted-foreground">{a.userName}</div>
-                      <div className="mt-1 text-xs text-muted-foreground">{fmtDate(a.date)}</div>
-                    </div>
-                  </div>
-                </div>
-              ))
-          )}
-        </div>
-      </RegistrySectionCard>
-    )
-  } as const;
+  const handleRowClick = (row: CashMovement) => {
+    setSelectedMovement(row);
+    setIsDrawerOpen(true);
+  };
 
   return (
-    <RegistryPageLayout
-      header={
-        <RegistryHeader
-          title="Caixa"
-          subtitle="Abertura, fechamento e movimentações com rastreabilidade e regras de integridade."
-          breadcrumbs={[
-            { label: "Dashboard", href: "/dashboard" },
-            { label: "Financeiro", href: "/financeiro" },
-            { label: "Caixa" }
-          ]}
-          actions={
-            <RegistryActionsBar
-              onBack={() => router.push("/financeiro")}
-              onNew={undefined}
-              onSave={undefined}
-              onDelete={undefined}
-            />
-          }
-        />
-      }
-    >
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <MetricCard
-          label="Caixas abertos"
-          value={String(kpis.openedNow)}
-          subtitle={kpis.openedNow > 0 ? "Operação em andamento" : "Nenhum caixa aberto"}
-          tone={kpis.openedNow > 0 ? "success" : "neutral"}
-          meta={"Hoje"}
-        />
-        <MetricCard
-          label="Saldo no caixa"
-          value={formatBRL(kpis.net)}
-          subtitle={kpis.net >= 0 ? "Saldo líquido atual" : "Atenção: saldo negativo"}
-          tone={kpis.net < 0 ? "danger" : "neutral"}
-          meta={kpis.meta}
-        />
-        <MetricCard
-          label="Entradas"
-          value={formatBRL(kpis.inCents)}
-          subtitle="Recebimentos no período"
-          tone="success"
-          meta={"Hoje"}
-        />
-        <MetricCard
-          label="Saídas"
-          value={formatBRL(kpis.outCents)}
-          subtitle="Sangrias e despesas"
-          tone="warning"
-          meta={"Hoje"}
-        />
-        <MetricCard
-          label="Fechados hoje"
-          value={String(kpis.closedToday)}
-          subtitle="Turnos encerrados"
-          tone="neutral"
-          meta={"Hoje"}
-        />
-      </section>
-
-      <RegistryTabs
-        items={[
-          { id: "operacao", label: "Operação" },
-          { id: "auditoria", label: "Auditoria" }
+    <FinancialPageLayout isLoading={loading}>
+      <FinancialHeader
+        title="Controle de Caixa"
+        description="Acompanhamento operacional em tempo real de suprimentos, sangrias e faturamento físico."
+        breadcrumbs={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Financeiro", href: "/financeiro" },
+          { label: "Caixa" }
         ]}
-        value={activeTab}
-        onValueChange={setActiveTab}
-        panels={panels as any}
+        pageKey="caixa"
+        actions={
+          <div className="flex items-center gap-2">
+            <Select value={activeSessionId} onValueChange={setActiveSessionId}>
+              <SelectTrigger className="h-9 rounded-full w-48 text-xs font-semibold">
+                <SelectValue placeholder="Selecione o caixa" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border border-border bg-popover text-xs">
+                {sessions.map((s) => (
+                  <SelectItem key={s.id} value={s.id} className="rounded-lg cursor-pointer">
+                    {s.cashLabel || s.cashId} ({s.status === "open" ? "Aberto" : "Fechado"})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => activeSessionId && loadMovements(activeSessionId)}
+              className="h-9 w-9 rounded-full border-border bg-card/65 p-0 flex items-center justify-center"
+            >
+              <RefreshCcw className={cn("h-4 w-4", movLoading && "animate-spin")} />
+            </Button>
+          </div>
+        }
       />
 
-      {loading ? (
-        <div className="text-sm text-muted-foreground">Carregando...</div>
-      ) : null}
-    </RegistryPageLayout>
+      <FinancialKpiGrid kpis={kpis} />
+
+      <FinancialInsightPanel insights={insights} />
+
+      <FinancialActionCards actions={actions} />
+
+      {/* Entradas x Saídas Chart */}
+      <FinancialChartCard title="Evolução de Fluxo do Turno" description="Demonstrativo gráfico de receitas e retiradas executadas no caixa ativo.">
+        <ResponsiveContainer width="100%" height={250}>
+          <AreaChart data={movements.slice().reverse()} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+            <defs>
+              <linearGradient id="colorVal" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#10b981" stopOpacity={0.2} />
+                <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.15} />
+            <XAxis dataKey="date" tickFormatter={(v) => new Date(v).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} strokeOpacity={0.3} style={{ fontSize: "10px" }} />
+            <YAxis tickFormatter={(v) => `R$ ${v / 100}`} strokeOpacity={0.3} style={{ fontSize: "10px" }} />
+            <RechartsTooltip formatter={(v: any) => [formatBRL(v), "Valor"]} labelFormatter={(l) => fmtDate(l)} />
+            <Area type="monotone" dataKey="grossCents" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorVal)" />
+          </AreaChart>
+        </ResponsiveContainer>
+      </FinancialChartCard>
+
+      <FinancialFilters
+        onChange={setFilterState}
+        options={{
+          paymentMethods: paymentMethods.map(p => ({ id: p.value, name: p.label }))
+        }}
+      />
+
+      <FinancialDataTable
+        columns={columns}
+        data={filteredMovements}
+        onRowClick={handleRowClick}
+      />
+
+      {/* Detail Drawer */}
+      {selectedMovement && (
+        <FinancialDrawer
+          open={isDrawerOpen}
+          onOpenChange={setIsDrawerOpen}
+          title={`Detalhamento de Lançamento #${selectedMovement.id.slice(0, 8)}`}
+          description="Detecção e auditoria de ações contábeis por terminal."
+          tabs={[
+            {
+              value: "resumo",
+              label: "Resumo",
+              content: (
+                <div className="space-y-4 text-xs">
+                  <div className="grid grid-cols-2 gap-3 bg-muted/20 dark:bg-white/[0.01] p-4 rounded-xl border border-border/40">
+                    <div>
+                      <span className="text-muted-foreground block mb-0.5">Tipo</span>
+                      <span className="font-bold">{movementTypeLabel(selectedMovement.type)}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block mb-0.5">Forma de Pagto</span>
+                      <span className="font-bold capitalize">{selectedMovement.paymentMethod}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block mb-0.5">Valor Líquido</span>
+                      <span className="font-bold text-foreground text-sm">{formatBRL(selectedMovement.grossCents)}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block mb-0.5">Registrado por</span>
+                      <span className="font-bold">{selectedMovement.createdBy}</span>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block mb-1">Notas</span>
+                    <p className="p-3 bg-muted/10 dark:bg-white/[0.01] rounded-xl border border-border/40 leading-relaxed italic">
+                      {selectedMovement.note || "— Nenhuma nota associada —"}
+                    </p>
+                  </div>
+                </div>
+              )
+            },
+            {
+              value: "auditoria",
+              label: "Auditoria",
+              content: (
+                <div className="space-y-3 text-xs leading-relaxed">
+                  <div className="p-4 bg-muted/10 dark:bg-white/[0.01] rounded-xl border border-border/40 space-y-2">
+                    <div>
+                      <span className="text-muted-foreground block">ID Único de Lançamento</span>
+                      <span className="font-mono text-[10px] break-all">{selectedMovement.id}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block">Origem do Evento</span>
+                      <span className="capitalize">{selectedMovement.origin}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block">Status de Conciliação</span>
+                      <span className="capitalize">{selectedMovement.status}</span>
+                    </div>
+                  </div>
+                </div>
+              )
+            }
+          ]}
+        />
+      )}
+
+      {/* Actions Dialog Wrapper */}
+      {isDialogOpen && (
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogContent className="sm:max-w-lg rounded-2xl">
+            {dialogType === "open" && (
+              <OpenCashForm
+                onCreated={(s) => {
+                  setSessions((prev) => [s, ...prev]);
+                  setActiveSessionId(s.id);
+                  setIsDialogOpen(false);
+                  toast.success("Caixa aberto");
+                }}
+                onClose={() => setIsDialogOpen(false)}
+              />
+            )}
+            {dialogType === "close" && activeSession && (
+              <CloseCashForm
+                session={activeSession}
+                totals={totals}
+                onClosed={(next) => {
+                  setSessions((prev) => prev.map((p) => (p.id === next.id ? next : p)));
+                  setIsDialogOpen(false);
+                  toast.success("Caixa fechado");
+                }}
+                onClose={() => setIsDialogOpen(false)}
+              />
+            )}
+            {(dialogType === "supply" || dialogType === "withdrawal") && activeSession && (
+              <MovementForm
+                sessionId={activeSession.id}
+                type={dialogType}
+                onCreated={() => {
+                  loadMovements(activeSession.id);
+                  setIsDialogOpen(false);
+                  toast.success("Movimentação registrada");
+                }}
+                onClose={() => setIsDialogOpen(false)}
+              />
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
+    </FinancialPageLayout>
   );
 }
 
-function OpenCashDialog({ onCreated }: { onCreated: (s: CashSession) => void }) {
-  const [open, setOpen] = useState(false);
+// Dialog Child Forms
+function OpenCashForm({ onCreated, onClose }: { onCreated: (s: CashSession) => void; onClose: () => void }) {
   const [submitting, setSubmitting] = useState(false);
-
-  const [cashId, setCashId] = useState("CX-01");
-  const [cashLabel, setCashLabel] = useState("Caixa principal");
+  const [cashLabel, setCashLabel] = useState("Caixa Principal");
+  const [cashId, setCashId] = useState("CX-MATRIZ");
   const [shift, setShift] = useState("Manhã");
-  const [openingNote, setOpeningNote] = useState("");
   const [initialCash, setInitialCash] = useState("0,00");
+  const [openingNote, setOpeningNote] = useState("");
 
   const submit = async () => {
     setSubmitting(true);
@@ -892,18 +567,17 @@ function OpenCashDialog({ onCreated }: { onCreated: (s: CashSession) => void }) 
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          cashId,
           cashLabel,
+          cashId,
           shift,
-          openingNote,
-          initialByMethodCents: { dinheiro: toCentsFromPtBr(initialCash) }
+          initialByMethodCents: { dinheiro: toCentsFromPtBr(initialCash) },
+          openingNote
         })
       });
 
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body?.message ?? `Falha ao abrir: ${res.status}`);
       onCreated(body as CashSession);
-      setOpen(false);
     } catch (e: any) {
       toast.error("Não foi possível abrir o caixa", { description: e?.message ?? "Erro inesperado" });
     } finally {
@@ -912,81 +586,155 @@ function OpenCashDialog({ onCreated }: { onCreated: (s: CashSession) => void }) 
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button className="h-10 rounded-xl gap-2 bg-gradient-to-b from-orange-500 to-orange-600 text-white shadow-[0_14px_34px_rgba(249,115,22,0.20)] hover:brightness-105 hover:-translate-y-[1px] active:scale-[0.97]">
-          <Wallet className="h-4 w-4" />
-          Abrir caixa
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Abertura de caixa</DialogTitle>
-          <DialogDescription>Registre o saldo inicial e o operador responsável pelo turno.</DialogDescription>
-        </DialogHeader>
+    <>
+      <DialogHeader>
+        <DialogTitle className="text-base font-bold">Abertura de caixa</DialogTitle>
+        <DialogDescription className="text-xs">Registre o saldo inicial e o operador responsável pelo turno.</DialogDescription>
+      </DialogHeader>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <div className="text-xs text-muted-foreground">Caixa</div>
-            <Input className="mt-1 h-10 rounded-xl" value={cashLabel} onChange={(e) => setCashLabel(e.target.value)} />
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground">Código</div>
-            <Input className="mt-1 h-10 rounded-xl" value={cashId} onChange={(e) => setCashId(e.target.value)} />
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground">Turno</div>
-            <Input className="mt-1 h-10 rounded-xl" value={shift} onChange={(e) => setShift(e.target.value)} />
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground">Saldo inicial (Dinheiro)</div>
-            <Input className="mt-1 h-10 rounded-xl" value={initialCash} onChange={(e) => setInitialCash(e.target.value)} placeholder="0,00" />
-          </div>
-          <div className="sm:col-span-2">
-            <div className="text-xs text-muted-foreground">Observação</div>
-            <Input className="mt-1 h-10 rounded-xl" value={openingNote} onChange={(e) => setOpeningNote(e.target.value)} placeholder="Ex.: Troco conferido, alteração de turno..." />
-          </div>
+      <div className="grid gap-3 sm:grid-cols-2 text-xs">
+        <div>
+          <label className="text-muted-foreground block mb-1">Caixa</label>
+          <Input className="h-9 rounded-xl text-xs" value={cashLabel} onChange={(e) => setCashLabel(e.target.value)} />
         </div>
+        <div>
+          <label className="text-muted-foreground block mb-1">Código</label>
+          <Input className="h-9 rounded-xl text-xs" value={cashId} onChange={(e) => setCashId(e.target.value)} />
+        </div>
+        <div>
+          <label className="text-muted-foreground block mb-1">Turno</label>
+          <Input className="h-9 rounded-xl text-xs" value={shift} onChange={(e) => setShift(e.target.value)} />
+        </div>
+        <div>
+          <label className="text-muted-foreground block mb-1">Saldo inicial (Dinheiro)</label>
+          <Input className="h-9 rounded-xl text-xs" value={initialCash} onChange={(e) => setInitialCash(e.target.value)} placeholder="0,00" />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="text-muted-foreground block mb-1">Observação</label>
+          <Input className="h-9 rounded-xl text-xs" value={openingNote} onChange={(e) => setOpeningNote(e.target.value)} placeholder="Ex.: Troco conferido..." />
+        </div>
+      </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancelar</Button>
-          <Button onClick={submit} disabled={submitting} className="rounded-xl gap-2">
-            <ClipboardCheck className="h-4 w-4" />
-            {submitting ? "Abrindo..." : "Confirmar abertura"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <DialogFooter className="mt-4 gap-2">
+        <Button variant="outline" onClick={onClose} className="rounded-full text-xs font-semibold h-9 px-4">Cancelar</Button>
+        <Button onClick={submit} disabled={submitting} className="rounded-full text-xs font-semibold h-9 px-4 gap-1.5">
+          <ClipboardCheck className="h-4 w-4" />
+          {submitting ? "Abrindo..." : "Confirmar abertura"}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 
-function MovementDialog({
-  disabled,
-  sessionId,
-  onCreated,
-  initialType,
-  trigger
+function CloseCashForm({
+  session,
+  totals,
+  onClosed,
+  onClose
 }: {
-  disabled: boolean;
-  sessionId: string;
-  onCreated: () => void;
-  initialType?: "supply" | "withdrawal" | "manual_receipt" | "cash_expense";
-  trigger?: React.ReactNode;
+  session: CashSession;
+  totals: MovementsResponse["totals"] | null;
+  onClosed: (s: CashSession) => void;
+  onClose: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [type, setType] = useState<"supply" | "withdrawal" | "manual_receipt" | "cash_expense">(
-    initialType ?? "manual_receipt"
+  const [countedCash, setCountedCash] = useState("0,00");
+  const [justification, setJustification] = useState("");
+
+  useEffect(() => {
+    const expected = Number(totals?.byMethodCents?.dinheiro ?? 0);
+    setCountedCash(String((expected / 100).toFixed(2)).replace(".", ","));
+  }, [totals]);
+
+  const submit = async () => {
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/finance/cash/sessions/${session.id}/close`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          countedByMethodCents: { dinheiro: toCentsFromPtBr(countedCash) },
+          justification,
+          differenceApprovalThresholdCents: 0
+        })
+      });
+
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.message ?? `Falha ao fechar: ${res.status}`);
+
+      onClosed(body.session as CashSession);
+    } catch (e: any) {
+      toast.error("Não foi possível fechar o caixa", { description: e?.message ?? "Erro inesperado" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const expected = Number(totals?.byMethodCents?.dinheiro ?? 0);
+  const counted = (() => {
+    try {
+      return toCentsFromPtBr(countedCash);
+    } catch {
+      return 0;
+    }
+  })();
+  const diff = counted - expected;
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle className="text-base font-bold">Fechamento de caixa</DialogTitle>
+        <DialogDescription className="text-xs">Conferência final e registro de diferença (se houver).</DialogDescription>
+      </DialogHeader>
+
+      <div className="grid gap-3 sm:grid-cols-2 text-xs">
+        <div className="rounded-xl border border-border/40 bg-muted/20 dark:bg-white/[0.01] p-3">
+          <div className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider">Esperado (Dinheiro)</div>
+          <div className="mt-1 text-base font-bold tabular-nums">{formatBRL(expected)}</div>
+        </div>
+        <div className="rounded-xl border border-border/40 bg-muted/20 dark:bg-white/[0.01] p-3">
+          <div className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider">Diferença</div>
+          <div className={cn("mt-1 text-base font-bold tabular-nums", diff === 0 ? "text-foreground" : diff > 0 ? "text-emerald-500" : "text-rose-500")}>
+            {formatBRL(diff)}
+          </div>
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="text-muted-foreground block mb-1">Conferido (Dinheiro)</label>
+          <Input className="h-9 rounded-xl text-xs" value={countedCash} onChange={(e) => setCountedCash(e.target.value)} placeholder="0,00" />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="text-muted-foreground block mb-1">Justificativa (obrigatória se houver diferença)</label>
+          <Input className="h-9 rounded-xl text-xs" value={justification} onChange={(e) => setJustification(e.target.value)} placeholder="Ex.: Troco conferido..." />
+        </div>
+      </div>
+
+      <DialogFooter className="mt-4 gap-2">
+        <Button variant="outline" onClick={onClose} className="rounded-full text-xs font-semibold h-9 px-4">Cancelar</Button>
+        <Button onClick={submit} disabled={submitting} className="rounded-full text-xs font-semibold h-9 px-4 gap-1.5">
+          <ClipboardCheck className="h-4 w-4" />
+          {submitting ? "Fechando..." : "Confirmar fechamento"}
+        </Button>
+      </DialogFooter>
+    </>
   );
+}
+
+function MovementForm({
+  sessionId,
+  type,
+  onCreated,
+  onClose
+}: {
+  sessionId: string;
+  type: "supply" | "withdrawal";
+  onCreated: () => void;
+  onClose: () => void;
+}) {
+  const [submitting, setSubmitting] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("dinheiro");
   const [value, setValue] = useState("0,00");
   const [note, setNote] = useState("");
-
-  useEffect(() => {
-    if (!open) return;
-    setType(initialType ?? "manual_receipt");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
 
   const submit = async () => {
     setSubmitting(true);
@@ -1006,9 +754,6 @@ function MovementDialog({
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body?.message ?? `Falha ao registrar: ${res.status}`);
 
-      setOpen(false);
-      setValue("0,00");
-      setNote("");
       onCreated();
     } catch (e: any) {
       toast.error("Não foi possível registrar", { description: e?.message ?? "Erro inesperado" });
@@ -1018,188 +763,45 @@ function MovementDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {trigger ? (
-          <>{trigger}</>
-        ) : (
-          <Button
-            disabled={disabled}
-            variant="outline"
-            className="h-10 rounded-xl gap-2 hover:brightness-105 hover:-translate-y-[1px] active:scale-[0.97]"
-          >
-            <Plus className="h-4 w-4" />
-            Lançar
-          </Button>
-        )}
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Movimentação</DialogTitle>
-          <DialogDescription>Suprimento, sangria, recebimento ou despesa no caixa.</DialogDescription>
-        </DialogHeader>
+    <>
+      <DialogHeader>
+        <DialogTitle className="text-base font-bold capitalize">{type === "supply" ? "Suprimento de Caixa" : "Sangria de Caixa"}</DialogTitle>
+        <DialogDescription className="text-xs">Registre a entrada ou saída manual de saldo no caixa atual.</DialogDescription>
+      </DialogHeader>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <div className="text-xs text-muted-foreground">Tipo</div>
-            <Select value={type} onValueChange={(v) => setType(v as any)}>
-              <SelectTrigger className="mt-1 h-10 rounded-xl">
-                <SelectValue placeholder="Selecione" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="manual_receipt">Recebimento avulso</SelectItem>
-                <SelectItem value="supply">Suprimento</SelectItem>
-                <SelectItem value="withdrawal">Sangria</SelectItem>
-                <SelectItem value="cash_expense">Despesa no caixa</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground">Forma de pagamento</div>
-            <Select value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
-              <SelectTrigger className="mt-1 h-10 rounded-xl">
-                <SelectValue placeholder="Selecione" />
-              </SelectTrigger>
-              <SelectContent>
-                {paymentMethods.map((p) => (
-                  <SelectItem key={p.value} value={p.value}>
-                    {p.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground">Valor</div>
-            <Input className="mt-1 h-10 rounded-xl" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0,00" />
-          </div>
-          <div className="sm:col-span-2">
-            <div className="text-xs text-muted-foreground">Motivo / observação</div>
-            <Input className="mt-1 h-10 rounded-xl" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: Troco, retirada para banco, pagamento de despesa..." />
-          </div>
+      <div className="grid gap-3 sm:grid-cols-2 text-xs">
+        <div>
+          <label className="text-muted-foreground block mb-1">Forma de pagamento</label>
+          <Select value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
+            <SelectTrigger className="mt-1 h-9 rounded-xl text-xs">
+              <SelectValue placeholder="Selecione" />
+            </SelectTrigger>
+            <SelectContent className="rounded-xl border border-border bg-popover text-xs">
+              {paymentMethods.map((p) => (
+                <SelectItem key={p.value} value={p.value} className="rounded-lg cursor-pointer">
+                  {p.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
+        <div>
+          <label className="text-muted-foreground block mb-1">Valor</label>
+          <Input className="mt-1 h-9 rounded-xl text-xs" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0,00" />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="text-muted-foreground block mb-1">Motivo / observação</label>
+          <Input className="mt-1 h-9 rounded-xl text-xs" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: Troco, retirada para depósito..." />
+        </div>
+      </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancelar</Button>
-          <Button onClick={submit} disabled={submitting} className="rounded-xl gap-2">
-            <Receipt className="h-4 w-4" />
-            {submitting ? "Salvando..." : "Registrar"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CloseCashDialog({
-  disabled,
-  session,
-  totals,
-  onClosed
-}: {
-  disabled: boolean;
-  session: CashSession | null;
-  totals: MovementsResponse["totals"] | null;
-  onClosed: (s: CashSession) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-
-  const [countedCash, setCountedCash] = useState("0,00");
-  const [justification, setJustification] = useState("");
-
-  useEffect(() => {
-    if (!open) return;
-    const expected = Number(totals?.byMethodCents?.dinheiro ?? 0);
-    setCountedCash(String((expected / 100).toFixed(2)).replace(".", ","));
-  }, [open, totals]);
-
-  const submit = async () => {
-    if (!session) return;
-    setSubmitting(true);
-    try {
-      const res = await fetch(`/api/finance/cash/sessions/${session.id}/close`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          countedByMethodCents: { dinheiro: toCentsFromPtBr(countedCash) },
-          justification,
-          differenceApprovalThresholdCents: 0
-        })
-      });
-
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body?.message ?? `Falha ao fechar: ${res.status}`);
-
-      onClosed(body.session as CashSession);
-      setOpen(false);
-      setJustification("");
-    } catch (e: any) {
-      toast.error("Não foi possível fechar o caixa", { description: e?.message ?? "Erro inesperado" });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const expected = Number(totals?.byMethodCents?.dinheiro ?? 0);
-  const counted = (() => {
-    try {
-      return toCentsFromPtBr(countedCash);
-    } catch {
-      return 0;
-    }
-  })();
-  const diff = counted - expected;
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          disabled={disabled}
-          variant="outline"
-          className="h-10 rounded-xl gap-2 hover:brightness-105 hover:-translate-y-[1px] active:scale-[0.97]"
-        >
-          <Banknote className="h-4 w-4" />
-          Fechar
+      <DialogFooter className="mt-4 gap-2">
+        <Button variant="outline" onClick={onClose} className="rounded-full text-xs font-semibold h-9 px-4">Cancelar</Button>
+        <Button onClick={submit} disabled={submitting} className="rounded-full text-xs font-semibold h-9 px-4 gap-1.5">
+          <Receipt className="h-4 w-4" />
+          {submitting ? "Registrando..." : "Registrar"}
         </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Fechamento de caixa</DialogTitle>
-          <DialogDescription>Conferência final e registro de diferença (se houver).</DialogDescription>
-        </DialogHeader>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-[16px] border border-black/[0.06] dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.04] p-4 shadow-[0_10px_40px_rgba(0,0,0,0.06)]">
-            <div className="text-xs text-muted-foreground">Esperado (Dinheiro)</div>
-            <div className="mt-2 text-lg font-semibold tabular-nums">{formatBRL(expected)}</div>
-          </div>
-          <div className="rounded-[16px] border border-black/[0.06] dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.04] p-4 shadow-[0_10px_40px_rgba(0,0,0,0.06)]">
-            <div className="text-xs text-muted-foreground">Diferença</div>
-            <div className={"mt-2 text-lg font-semibold tabular-nums " + (diff === 0 ? "text-foreground" : diff > 0 ? "text-emerald-600 dark:text-emerald-300" : "text-rose-600 dark:text-rose-300")}
-            >
-              {formatBRL(diff)}
-            </div>
-          </div>
-
-          <div className="sm:col-span-2">
-            <div className="text-xs text-muted-foreground">Conferido (Dinheiro)</div>
-            <Input className="mt-1 h-10 rounded-xl" value={countedCash} onChange={(e) => setCountedCash(e.target.value)} placeholder="0,00" />
-          </div>
-          <div className="sm:col-span-2">
-            <div className="text-xs text-muted-foreground">Justificativa (obrigatória se houver diferença)</div>
-            <Input className="mt-1 h-10 rounded-xl" value={justification} onChange={(e) => setJustification(e.target.value)} placeholder="Ex.: Troco, falha de registro, conferência..." />
-          </div>
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancelar</Button>
-          <Button onClick={submit} disabled={submitting} className="rounded-xl gap-2">
-            <ClipboardCheck className="h-4 w-4" />
-            {submitting ? "Fechando..." : "Confirmar fechamento"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </DialogFooter>
+    </>
   );
 }

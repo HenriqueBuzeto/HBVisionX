@@ -149,6 +149,8 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
   }
 }
 
+export const PUT = PATCH;
+
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   const { res, payload } = await fetchBackendRaw({
     path: `/doctors/${params.id}`,

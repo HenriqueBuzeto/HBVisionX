@@ -24,4 +24,9 @@ public class CurrentUser(IHttpContextAccessor httpContextAccessor) : ICurrentUse
     }
 
     public bool IsAuthenticated => UserId.HasValue;
+
+    public bool HasPermission(string permission)
+    {
+        return httpContextAccessor.HttpContext?.User?.HasClaim("Permission", permission) ?? false;
+    }
 }

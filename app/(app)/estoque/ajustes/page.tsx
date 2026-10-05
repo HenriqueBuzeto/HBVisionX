@@ -27,8 +27,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { isApiError } from "@/lib/apiFetch";
-import { useMockAuthContext } from "@/features/registry/security/mockAuth";
-import { can } from "@/features/registry/security/policyEngine";
+import { usePermissions } from "@/hooks/usePermissions";
 import { RefreshCcw, ShieldAlert } from "lucide-react";
 
 type BranchListItem = {
@@ -117,11 +116,11 @@ function statusBadge(status: string) {
 }
 
 export default function EstoqueAjustesPage() {
-  const auth = useMockAuthContext();
+  const { can } = usePermissions();
 
-  const accessCreate = useMemo(() => can(auth, "stock.adjustments.create"), [auth]);
-  const accessApprove = useMemo(() => can(auth, "stock.adjustments.approve"), [auth]);
-  const accessReject = useMemo(() => can(auth, "stock.adjustments.reject"), [auth]);
+  const accessCreate = can("stock.adjustment.create");
+  const accessApprove = can("stock.adjustment.approve");
+  const accessReject = can("stock.adjustment.approve");
 
   const [branchesLoading, setBranchesLoading] = useState(false);
   const [branches, setBranches] = useState<BranchListItem[]>([]);
@@ -265,12 +264,12 @@ export default function EstoqueAjustesPage() {
   }, []);
 
   useEffect(() => {
-    if (!accessCreate.allowed) return;
+    if (!accessCreate) return;
     const ac = new AbortController();
     loadAdjustments(ac.signal);
     return () => ac.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessCreate.allowed, branchId, status, page]);
+  }, [accessCreate, branchId, status, page]);
 
   const handleRefresh = useCallback(async () => {
     const ac = new AbortController();
@@ -481,7 +480,7 @@ export default function EstoqueAjustesPage() {
         disabled?: (r: StockAdjustmentRow) => boolean;
       }> = [];
 
-      if (accessApprove.allowed) {
+      if (accessApprove) {
         actions.push({
           id: "approve",
           label: "Aprovar",
@@ -490,7 +489,7 @@ export default function EstoqueAjustesPage() {
         });
       }
 
-      if (accessReject.allowed) {
+      if (accessReject) {
         actions.push({
           id: "reject",
           label: "Rejeitar",
@@ -502,9 +501,9 @@ export default function EstoqueAjustesPage() {
 
       return actions.length ? actions : undefined;
     };
-  }, [accessApprove.allowed, accessReject.allowed, actioningId, approveAction]);
+  }, [accessApprove, accessReject, actioningId, approveAction]);
 
-  const accessAllowed = accessCreate.allowed;
+  const accessAllowed = accessCreate;
 
   return (
     <RegistryPageLayout
@@ -532,7 +531,7 @@ export default function EstoqueAjustesPage() {
             <ShieldAlert className="h-5 w-5 text-muted-foreground mt-0.5" />
             <div>
               <div className="font-medium">Acesso negado</div>
-              <div className="text-sm text-muted-foreground">{accessCreate.reason ?? "Sem permissão para visualizar ajustes."}</div>
+              <div className="text-sm text-muted-foreground">Sem permissão para visualizar ajustes.</div>
             </div>
           </div>
         </div>

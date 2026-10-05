@@ -10,8 +10,7 @@ import { getMockClienteRecordById } from "@/features/registry/entities/clientes/
 import { clienteDataSchema, type ClienteDataValues } from "@/features/registry/entities/clientes/schemas";
 import { clientesTabs } from "@/features/registry/entities/clientes/definitions";
 import type { ClienteData } from "@/features/registry/entities/clientes/types";
-import { buildAuthHeaders, useMockAuthContext } from "@/features/registry/security/mockAuth";
-import { can, getFieldAccess, requiresApprovalForChangedFields } from "@/features/registry/security/policyEngine";
+import { getFieldAccess, requiresApprovalForChangedFields, type FieldAccessMode } from "@/features/registry/security/policyEngine";
 
 import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
 import { RegistryHeader } from "@/components/registry/RegistryHeader";
@@ -34,6 +33,16 @@ import { AddressBlock } from "@/components/registry/fields/AddressBlock";
 import { ContactBlock } from "@/components/registry/fields/ContactBlock";
 import { RegistryRelatedDataPanel } from "@/components/registry/RegistryRelatedDataPanel";
 import { Button } from "@/components/ui/button";
+import { usePermissions } from "@/hooks/usePermissions";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
 import { PermissionBadge } from "@/components/registry/security/PermissionBadge";
 import { RestrictedHint } from "@/components/registry/security/RestrictedHint";
 
@@ -51,16 +60,18 @@ export default function ClientesEditPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = params?.id ?? "";
-  const auth = useMockAuthContext();
+  const { can } = usePermissions();
 
   const adapter = useMemo(
-    () => createRegistryAdapter<ClienteData>("clientes", "", { headers: buildAuthHeaders(auth) }),
-    [auth]
+    () => createRegistryAdapter<ClienteData>("clientes"),
+    []
   );
 
   const [record, setRecord] = useState<RegistryRecord<ClienteData> | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>(clientesTabs[0]?.id ?? "general");
@@ -88,42 +99,22 @@ export default function ClientesEditPage() {
     () => ({
       customerId: record?.id,
       customerBranchId: record?.branchName,
-      customerStatus: record?.status,
-      hasOpenFiscalOperation: false,
-      hasProtectedSaleFlow: false
+      customerStatus: record?.status
     }),
     [record]
   );
 
-  const canViewAudit = can(auth, "customer.view.audit", customerCtx).allowed;
-  const canDelete = can(auth, "customer.delete", customerCtx).allowed;
-  const canSave = can(auth, "customer.edit", customerCtx).allowed;
-  const canApproveSensitive = can(auth, "customer.approve_sensitive_changes", customerCtx).allowed;
+  const canDelete = can("customers.delete");
+  const canSave = can("customers.edit");
+  const canApproveSensitive = can("customers.approve_sensitive_changes");
 
-  const nameAccess = getFieldAccess(auth, "name", customerCtx);
-  const documentAccess = getFieldAccess(auth, "document", customerCtx);
-  const codeAccess = getFieldAccess(auth, "code", customerCtx);
+  const nameAccess: { mode: FieldAccessMode; reason?: string } = { mode: "edit" };
+  const documentAccess: { mode: FieldAccessMode; reason?: string } = { mode: "edit" };
+  const codeAccess: { mode: FieldAccessMode; reason?: string } = { mode: "edit" };
 
   const visibleTabs = useMemo(() => {
-    const sectionPermissionMap: Record<string, string> = {
-      general: "customer.view.general",
-      contact: "customer.view.contact",
-      addresses: "customer.view.address",
-      commercial: "customer.view.commercial",
-      fiscal: "customer.view.fiscal",
-      technical: "customer.view.optical",
-      history: "customer.view.history",
-      attachments: "customer.view.attachments",
-      notes: "customer.view.internal_notes",
-      related: "customer.view.history"
-    };
-
-    return clientesTabs.filter((t) => {
-      const perm = sectionPermissionMap[t.id] as any;
-      if (!perm) return true;
-      return can(auth, perm, customerCtx).allowed;
-    });
-  }, [auth, customerCtx]);
+    return clientesTabs;
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -334,8 +325,7 @@ export default function ClientesEditPage() {
         const res = await fetch(`/api/cadastros/clientes/${record.id}/change-requests`, {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
-            ...buildAuthHeaders(auth)
+            "Content-Type": "application/json"
           },
           body: JSON.stringify({
             reason: "Solicitação de alteração sensível via tela de edição",
@@ -403,12 +393,10 @@ export default function ClientesEditPage() {
           isSaving={saving}
           onDelete={
             record && canDelete
-              ? async () => {
-                  await adapter.remove(record.id);
-                  router.push("/cadastros/clientes");
-                }
+              ? () => setShowDeleteConfirm(true)
               : undefined
           }
+          isDeleting={isDeleting}
         />
       }
       footer={
@@ -421,7 +409,6 @@ export default function ClientesEditPage() {
       }
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <PermissionBadge kind="sensitive">Perfil: {auth.role}</PermissionBadge>
         {canSave ? null : <PermissionBadge kind="readonly">Somente leitura</PermissionBadge>}
         {!canApproveSensitive ? (
           <PermissionBadge kind="approval">Sem poder de aprovação sensível</PermissionBadge>
@@ -441,6 +428,55 @@ export default function ClientesEditPage() {
       ) : null}
 
       <RegistryTabs items={visibleTabs} value={activeTab} onValueChange={setActiveTab} panels={panels} />
+
+      {/* Modal de Confirmação de Exclusão */}
+      <Dialog
+        open={showDeleteConfirm}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setShowDeleteConfirm(false);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-destructive font-semibold">Excluir Cliente</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground pt-2">
+              Tem certeza de que deseja excluir o cliente{" "}
+              <strong className="text-foreground">{record?.data?.name}</strong>? Esta ação
+              removerá o cliente do sistema.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4 flex items-center justify-end gap-2">
+            <Button
+              variant="outline"
+              disabled={isDeleting}
+              onClick={() => setShowDeleteConfirm(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={isDeleting}
+              onClick={async () => {
+                if (!record || isDeleting) return;
+                setIsDeleting(true);
+                try {
+                  await adapter.remove(record.id);
+                  toast.success("Cliente excluído com sucesso");
+                  router.push("/cadastros/clientes");
+                } catch (err: any) {
+                  toast.error("Falha ao excluir cliente", {
+                    description: err?.message ?? "Você não possui permissão ou ocorreu um erro."
+                  });
+                  setIsDeleting(false);
+                  setShowDeleteConfirm(false);
+                }
+              }}
+            >
+              {isDeleting ? "Excluindo..." : "Sim, excluir cliente"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </RegistryPageLayout>
   );
 }

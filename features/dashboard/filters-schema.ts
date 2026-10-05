@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const dashboardFiltersSchema = z.object({
   period: z.enum(["today", "week", "month", "quarter"]),
-  branch: z.enum(["all", "Matriz", "Centro", "Sul"]),
+  branch: z.string(),
   seller: z.enum(["all", "Ana", "Carlos", "Julia"]),
   saleType: z.enum(["all", "pdv", "nfe", "nfce", "condicional"]),
   status: z.enum(["all", "open", "closed", "pending"]),

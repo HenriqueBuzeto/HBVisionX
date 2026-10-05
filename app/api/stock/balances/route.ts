@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   const query = new URLSearchParams(url.searchParams);
 
   const { res, payload } = await fetchBackendJson({
-    path: "/stock/balances",
+    path: "/api/inventory/balances",
     method: "GET",
     query,
     requestHeaders: request.headers

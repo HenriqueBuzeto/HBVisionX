@@ -5,7 +5,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+import { RouteGuard } from "@/components/security/RouteGuard";
+
 export default function SettingsAuditPage() {
+  return (
+    <RouteGuard permission="admin.audit.view">
+      <SettingsAuditContent />
+    </RouteGuard>
+  );
+}
+
+function SettingsAuditContent() {
   return (
     <div className="space-y-4">
       <div>

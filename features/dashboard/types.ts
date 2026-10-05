@@ -1,11 +1,13 @@
 export type DashboardRole = "gerente" | "vendedor";
 
+export type KpiTrend = "up" | "down" | "neutral" | "positive" | "negative";
+
 export type KpiItem = {
   id: string;
   label: string;
   value: string;
   delta?: string;
-  trend?: "up" | "down" | "neutral";
+  trend?: KpiTrend;
   tone?: "default" | "success" | "warning" | "danger";
   comparisonLabel?: string;
   comparisonValue?: string;

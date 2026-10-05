@@ -28,4 +28,11 @@ public sealed class SubscriptionInvoice : AuditableEntity
     public string? ProviderPayload { get; set; }
 
     public Subscription? Subscription { get; set; }
+    public Tenant? Tenant { get; set; }
+
+    public string? InvoiceNumber { get; set; }
+    public string? BillingCycle { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
+    public DateTimeOffset? LastNotificationSentAt { get; set; }
+    public string? PixQrCode { get; set; }
 }

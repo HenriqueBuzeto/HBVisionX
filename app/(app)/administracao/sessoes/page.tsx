@@ -7,10 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { can } from "@/features/registry/security/policyEngine";
-import { useMockAuthContext } from "@/features/registry/security/mockAuth";
 import { toast } from "sonner";
 import { apiFetchAction, apiFetchList } from "@/lib/apiFetch";
+import { RouteGuard } from "@/components/security/RouteGuard";
 
 type SessionItem = {
   id: string;
@@ -27,12 +26,14 @@ type SessionItem = {
 };
 
 export default function AdminSessoesPage() {
-  const auth = useMockAuthContext();
+  return (
+    <RouteGuard permission="admin.access">
+      <AdminSessoesContent />
+    </RouteGuard>
+  );
+}
 
-  const access = useMemo(() => {
-    return can(auth, "admin.sessions.manage");
-  }, [auth]);
-
+function AdminSessoesContent() {
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<SessionItem[]>([]);
 
@@ -65,19 +66,16 @@ export default function AdminSessoesPage() {
   }
 
   useEffect(() => {
-    if (!access.allowed) return;
     let cancelled = false;
     (async () => {
-      if (cancelled) return;
       await load();
     })();
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [access.allowed]);
+  }, [userId, includeRevoked]);
 
-  function openRevokeDialog(id: string) {
+  function startRevoke(id: string) {
     setRevokeId(id);
     setRevokeReason("");
     setOpenRevoke(true);
@@ -112,40 +110,35 @@ export default function AdminSessoesPage() {
         />
       }
     >
-      {!access.allowed ? (
-        <div className="card-premium rounded-[18px] p-6 text-sm text-muted-foreground">
-          Acesso restrito: {access.reason ?? "sem permissão"}.
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <div className="card-premium rounded-[18px] p-5">
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="w-full sm:w-[340px]">
-                <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">UserId</div>
-                <Input
-                  value={userId}
-                  onChange={(e) => setUserId(e.target.value)}
-                  placeholder="Filtrar por GUID do usuário"
-                  className="mt-2 h-9 rounded-xl"
-                />
+      <div className="space-y-6">
+        <div className="card-premium rounded-[18px] p-6">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end">
+            <div className="flex-1">
+              <label className="text-xs font-semibold text-muted-foreground">Filtrar por Usuário</label>
+              <Input
+                value={userId}
+                onChange={(e) => setUserId(e.target.value)}
+                placeholder="Filtrar por GUID do usuário"
+                className="mt-2 h-9 rounded-xl"
+              />
+            </div>
+            <label className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-4 py-2.5">
+              <input type="checkbox" checked={includeRevoked} onChange={(e) => setIncludeRevoked(e.target.checked)} />
+              <div>
+                <div className="text-sm font-medium">Incluir revogadas</div>
+                <div className="text-[12px] text-muted-foreground">Mostra sessões encerradas.</div>
               </div>
-              <label className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-4 py-2.5">
-                <input type="checkbox" checked={includeRevoked} onChange={(e) => setIncludeRevoked(e.target.checked)} />
-                <div>
-                  <div className="text-sm font-medium">Incluir revogadas</div>
-                  <div className="text-[12px] text-muted-foreground">Mostra sessões encerradas.</div>
-                </div>
-              </label>
-              <div className="ml-auto flex items-center gap-2">
-                <Button variant="outline" className="rounded-full" onClick={() => { setUserId(""); setIncludeRevoked(false); }}>
-                  Limpar
-                </Button>
-                <Button className="rounded-full" onClick={load}>
-                  Atualizar
-                </Button>
-              </div>
+            </label>
+            <div className="ml-auto flex items-center gap-2">
+              <Button variant="outline" className="rounded-full" onClick={() => { setUserId(""); setIncludeRevoked(false); }}>
+                Limpar
+              </Button>
+              <Button className="rounded-full" onClick={load}>
+                Atualizar
+              </Button>
             </div>
           </div>
+        </div>
 
           <div className="card-premium rounded-[18px] overflow-hidden">
             <div className="border-b border-border/60 px-6 py-4">
@@ -200,7 +193,7 @@ export default function AdminSessoesPage() {
                               variant="outline"
                               size="sm"
                               className="rounded-full"
-                              onClick={() => openRevokeDialog(s.id)}
+                              onClick={() => startRevoke(s.id)}
                               disabled={revoked}
                             >
                               Encerrar
@@ -238,7 +231,6 @@ export default function AdminSessoesPage() {
             </DialogContent>
           </Dialog>
         </div>
-      )}
     </RegistryPageLayout>
   );
 }

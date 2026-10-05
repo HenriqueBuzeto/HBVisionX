@@ -9,7 +9,6 @@ import type { ProdutoData } from "@/features/registry/entities/produtos/types";
 import { produtoDataSchema, type ProdutoDataValues } from "@/features/registry/entities/produtos/schemas";
 import { produtoDefaultValues } from "@/features/registry/entities/produtos/form";
 import { produtosTabs } from "@/features/registry/entities/produtos/definitions";
-import { mockProdutos } from "@/features/registry/entities/produtos/mocks";
 import { SecondScreenCard, SecondScreenLayout, SecondScreenTabs } from "@/components/second-screen";
 import { RegistryFormGrid } from "@/components/registry/RegistryFormGrid";
 import { RegistryAuditPanel } from "@/components/registry/RegistryAuditPanel";
@@ -75,10 +74,8 @@ export default function ProdutoEditPage() {
         reset(r.data as ProdutoDataValues);
       })
       .catch(() => {
-        const mock = mockProdutos.find((m) => m.id === id) ?? null;
         if (!alive) return;
-        setRecord(mock);
-        if (mock) reset(mock.data as ProdutoDataValues);
+        setRecord(null);
       });
     return () => {
       alive = false;
@@ -92,7 +89,7 @@ export default function ProdutoEditPage() {
       const updated = await adapter.update({
         id: record.id,
         version: record.version,
-        data: values,
+        data: values as unknown as ProdutoData,
         status: values.status,
         notes: values.historicoResumo ?? ""
       });

@@ -17,6 +17,7 @@
     "paths": {
       "@/*": ["./*"]
     },
+    "types": ["@testing-library/jest-dom", "vitest/globals"],
     "plugins": [
       {
         "name": "next"

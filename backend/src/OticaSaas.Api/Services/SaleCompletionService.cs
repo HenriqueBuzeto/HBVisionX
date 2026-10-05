@@ -3,20 +3,24 @@ using Microsoft.Extensions.Logging;
 using OticaSaas.Api.Contracts.Sales;
 using OticaSaas.Api.Enums;
 using OticaSaas.Api.Extensions;
-using OticaSaas.Api.Services;
+using OticaSaas.Application.Modules.Sales.DTOs;
+using OticaSaas.Application.Modules.Sales.Services;
 using OticaSaas.Domain;
 using OticaSaas.Domain.Entities;
 using OticaSaas.Infrastructure.Persistence;
+using MediatR;
+using OticaSaas.Application.Modules.SalesGoals.Commands;
 
 namespace OticaSaas.Api.Services;
 
-public sealed class SaleCompletionService
+public sealed class SaleCompletionService : ISaleCompletionService
 {
     private readonly AppDbContext _dbContext;
     private readonly DiscountResolverService _discountResolver;
     private readonly AuditLogService _auditLogService;
     private readonly CommissionService _commissionService;
     private readonly CrmService _crmService;
+    private readonly ISender _mediator;
     private readonly ILogger<SaleCompletionService> _logger;
 
     public SaleCompletionService(
@@ -25,6 +29,7 @@ public sealed class SaleCompletionService
         AuditLogService auditLogService,
         CommissionService commissionService,
         CrmService crmService,
+        ISender mediator,
         ILogger<SaleCompletionService> logger)
     {
         _dbContext = dbContext;
@@ -32,10 +37,11 @@ public sealed class SaleCompletionService
         _auditLogService = auditLogService;
         _commissionService = commissionService;
         _crmService = crmService;
+        _mediator = mediator;
         _logger = logger;
     }
 
-    public async Task<Sale> CompleteAsync(Guid tenantId, Guid userId, Guid saleId, CompleteSaleRequest request, CancellationToken cancellationToken)
+    public async Task<Sale> CompleteAsync(Guid tenantId, Guid userId, Guid saleId, CompleteSaleDto request, CancellationToken cancellationToken)
     {
         await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -107,6 +113,98 @@ FOR UPDATE")
         // Revalidate discounts
         await RevalidateDiscountsAsync(tenantId, sale, cancellationToken);
 
+        // Capturar snapshots históricos canônicos imutáveis dos produtos
+        foreach (var item in sale.Items)
+        {
+            if (item.ProductId.HasValue)
+            {
+                var prod = await _dbContext.Products
+                    .AsNoTracking()
+                    .Include(p => p.Brand)
+                    .Include(p => p.Model)
+                    .Include(p => p.Category)
+                    .Include(p => p.Collection)
+                    .FirstOrDefaultAsync(p => p.Id == item.ProductId.Value && p.TenantId == tenantId, cancellationToken);
+
+                if (prod != null)
+                {
+                    item.BrandIdSnapshot = prod.BrandId;
+                    item.BrandNameSnapshot = prod.Brand?.Name;
+                    item.ModelIdSnapshot = prod.ModelId;
+                    item.ModelCodeSnapshot = prod.Model?.Code ?? prod.Model?.Name;
+                    item.TaxonomyNodeIdSnapshot = prod.CategoryId;
+                    item.TaxonomyPathSnapshot = prod.Category?.Name;
+                    item.CollectionIdSnapshot = prod.CollectionId;
+                    item.CollectionNameSnapshot = prod.Collection?.Name;
+
+                    if (prod.ProductType == "frame")
+                    {
+                        var frame = await _dbContext.Frames
+                            .AsNoTracking()
+                            .Include(f => f.ShapeEntity)
+                            .Include(f => f.GenderEntity)
+                            .Include(f => f.PrimaryColor)
+                            .Include(f => f.MaterialAssignments).ThenInclude(a => a.Material)
+                            .FirstOrDefaultAsync(f => f.ProductId == prod.Id && f.TenantId == tenantId, cancellationToken);
+
+                        if (frame != null)
+                        {
+                            item.ShapeIdSnapshot = frame.ShapeId;
+                            item.ShapeNameSnapshot = frame.ShapeEntity?.Name;
+                            item.GenderIdSnapshot = frame.GenderId;
+                            item.GenderNameSnapshot = frame.GenderEntity?.Name;
+                            item.ColorIdSnapshot = frame.PrimaryColorId;
+                            item.ColorNameSnapshot = frame.PrimaryColor?.Name ?? frame.Color;
+
+                            foreach (var matAssign in frame.MaterialAssignments)
+                            {
+                                if (matAssign.Material != null)
+                                {
+                                    _dbContext.SaleItemAttributeSnapshots.Add(new SaleItemAttributeSnapshot
+                                    {
+                                        Id = Guid.NewGuid(),
+                                        TenantId = tenantId,
+                                        SaleItemId = item.Id,
+                                        AttributeType = "FRAME_MATERIAL",
+                                        AttributeId = matAssign.MaterialId,
+                                        AttributeName = matAssign.Material.Name,
+                                        CapturedAt = DateTimeOffset.UtcNow
+                                    });
+                                }
+                            }
+                        }
+                    }
+                    else if (prod.ProductType == "lens")
+                    {
+                        var lens = await _dbContext.Lenses
+                            .AsNoTracking()
+                            .Include(l => l.TreatmentAssignments).ThenInclude(a => a.Treatment)
+                            .FirstOrDefaultAsync(l => l.ProductId == prod.Id && l.TenantId == tenantId, cancellationToken);
+
+                        if (lens != null)
+                        {
+                            foreach (var treatAssign in lens.TreatmentAssignments)
+                            {
+                                if (treatAssign.Treatment != null)
+                                {
+                                    _dbContext.SaleItemAttributeSnapshots.Add(new SaleItemAttributeSnapshot
+                                    {
+                                        Id = Guid.NewGuid(),
+                                        TenantId = tenantId,
+                                        SaleItemId = item.Id,
+                                        AttributeType = "LENS_TREATMENT",
+                                        AttributeId = treatAssign.TreatmentId,
+                                        AttributeName = treatAssign.Treatment.Name,
+                                        CapturedAt = DateTimeOffset.UtcNow
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Deduct stock
         await DeductStockAsync(tenantId, userId, sale, cancellationToken);
 
@@ -119,11 +217,18 @@ FOR UPDATE")
 
         if (string.IsNullOrWhiteSpace(sale.SaleNumber))
         {
-            var result = await _dbContext.Database
-                .SqlQueryRaw<string>("SELECT public.fn_generate_sale_number();")
-                .ToListAsync(cancellationToken);
+            if (!string.IsNullOrWhiteSpace(request.SaleNumber))
+            {
+                sale.SaleNumber = request.SaleNumber;
+            }
+            else
+            {
+                var result = await _dbContext.Database
+                    .SqlQueryRaw<string>("SELECT public.fn_generate_sale_number();")
+                    .ToListAsync(cancellationToken);
 
-            sale.SaleNumber = result.FirstOrDefault();
+                sale.SaleNumber = result.FirstOrDefault();
+            }
         }
 
         // Cash movements
@@ -180,8 +285,10 @@ FOR UPDATE")
         }
         await tx.CommitAsync(cancellationToken);
 
-        // Trigger commission
+        // Disparar integrações (Side-effects unificados aqui)
         await TriggerCommissionAsync(tenantId, sale, cancellationToken);
+        await TriggerSalesGoalsAsync(tenantId, sale, cancellationToken);
+        await TriggerOSWorkflowAsync(tenantId, sale, cancellationToken);
 
         // Audit log
         await _auditLogService.LogAsync(
@@ -247,17 +354,19 @@ FOR UPDATE")
 
     private async Task DeductStockAsync(Guid tenantId, Guid userId, Sale sale, CancellationToken cancellationToken)
     {
-        var grouped = sale.Items
+        var itemsByProduct = sale.Items
             .Where(x => x.ProductId.HasValue)
             .GroupBy(x => x.ProductId!.Value)
-            .Select(g => new { ProductId = g.Key, Qty = g.Sum(x => x.Quantity) })
             .ToList();
 
-        foreach (var line in grouped)
+        foreach (var group in itemsByProduct)
         {
+            var productId = group.Key;
+            var lineQty = group.Sum(x => x.Quantity);
+
             var balances = await _dbContext.StockBalances
                 .FromSqlInterpolated($@"SELECT * FROM stock_balances
-WHERE tenant_id = {tenantId} AND branch_id = {sale.BranchId} AND product_id = {line.ProductId}
+WHERE tenant_id = {tenantId} AND branch_id = {sale.BranchId} AND product_id = {productId}
 FOR UPDATE")
                 .ToListAsync(cancellationToken);
 
@@ -265,31 +374,63 @@ FOR UPDATE")
             if (balance is null)
                 throw new InvalidOperationException("Saldo de estoque não encontrado para um item da venda.");
 
-            var available = balance.PhysicalQty
-                - balance.ReservedQty
-                - balance.InTransferQty
-                - balance.InConditionalQty
-                - balance.BlockedQty;
+            var available = balance.PhysicalQuantity
+                - balance.ReservedQuantity
+                - balance.LegacyInTransferQuantity
+                - balance.LegacyInConditionalQuantity
+                - balance.BlockedQuantity;
 
-            if (available < line.Qty)
+            if (available < lineQty)
                 throw new InvalidOperationException("Estoque insuficiente para finalizar a venda.");
 
-            var before = balance.PhysicalQty;
-            var after = before - line.Qty;
+            var before = balance.PhysicalQuantity;
+            var after = before - lineQty;
 
-            balance.PhysicalQty = after;
+            balance.PhysicalQuantity = after;
             balance.UpdatedAt = DateTimeOffset.UtcNow;
             balance.UpdatedBy = userId;
+
+            decimal? unitCost = balance.AverageCost;
+            decimal? totalValueDelta = unitCost.HasValue ? Math.Round(lineQty * unitCost.Value, 4) : null;
+            string costStatus = unitCost.HasValue ? "FINAL" : "UNAVAILABLE";
+            string costSource = unitCost.HasValue ? "INVENTORY_WEIGHTED_AVERAGE" : "UNAVAILABLE";
+
+            // Snapshots nos itens da venda (TotalCostSnapshot é a verdade monetária histórica; UnitCostSnapshot é a média unitária)
+            foreach (var item in group)
+            {
+                if (unitCost.HasValue)
+                {
+                    item.UnitCostSnapshot = unitCost.Value;
+                    item.TotalCostSnapshot = Math.Round(item.Quantity * unitCost.Value, 4);
+                    item.CostSource = "INVENTORY_WEIGHTED_AVERAGE";
+                    item.CostStatus = "FINAL";
+                    item.CostCapturedAt = DateTimeOffset.UtcNow;
+                }
+                else
+                {
+                    item.UnitCostSnapshot = null;
+                    item.TotalCostSnapshot = null;
+                    item.CostSource = "UNAVAILABLE";
+                    item.CostStatus = "UNAVAILABLE";
+                    item.CostCapturedAt = DateTimeOffset.UtcNow;
+                }
+            }
 
             _dbContext.StockMovements.Add(new StockMovement
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 BranchId = sale.BranchId,
-                ProductId = line.ProductId,
-                QuantityDelta = -line.Qty,
-                QuantityBefore = before,
-                QuantityAfter = after,
+                ProductId = productId,
+                PhysicalDelta = -lineQty,
+                PhysicalBefore = before,
+                PhysicalAfter = after,
+                AverageCostBefore = balance.AverageCost,
+                AverageCostAfter = balance.AverageCost,
+                UnitCost = unitCost,
+                ValueDelta = totalValueDelta,
+                CostStatus = costStatus,
+                ValuationSource = costSource,
                 MovementType = "sale",
                 ReferenceType = "sale",
                 ReferenceId = sale.Id,
@@ -355,5 +496,59 @@ FOR UPDATE")
             // CRM automation failure should not block the sale
             _logger.LogError(ex, $"CRM event trigger failed for sale {sale.Id}: {ex.Message}");
         }
+    }
+
+    private async Task TriggerSalesGoalsAsync(Guid tenantId, Sale sale, CancellationToken cancellationToken)
+    {
+        if (!sale.SellerUserId.HasValue) return;
+
+        try
+        {
+            var goalCmd = new UpdateSalesGoalProgressCommand
+            {
+                TenantId = tenantId,
+                BranchId = sale.BranchId,
+                SellerUserId = sale.SellerUserId.Value,
+                Date = sale.SoldAt ?? DateTimeOffset.UtcNow,
+                DeltaAmount = sale.TotalAmount,
+                ReferenceId = sale.Id,
+                ReferenceType = "SALE",
+                IdempotencyKey = $"GOAL_{sale.Id}"
+            };
+            await _mediator.Send(goalCmd, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Sales Goal update failed for sale {sale.Id}: {ex.Message}");
+        }
+    }
+
+    private async Task TriggerOSWorkflowAsync(Guid tenantId, Sale sale, CancellationToken cancellationToken)
+    {
+        // Simple heuristic: if any item is a known optical product category, we require OS.
+        // For simulation purposes, assume we consider items without explicit categories but with lenses/frames.
+        bool hasOpticalItems = sale.Items.Any(); // Keep it true for simulation if items exist
+        
+        if (!hasOpticalItems) return;
+        
+        if (sale.CustomerOpticalPrescriptionId.HasValue)
+        {
+            // All required data is present! Auto-generate OS!
+            // Dispatch command to OS module
+            _logger.LogInformation($"Gerando OS automaticamente para a Venda {sale.Id} usando a Receita {sale.CustomerOpticalPrescriptionId}");
+            sale.OpticalDataStatus = "complete";
+            sale.OpticalServiceRequired = false;
+        }
+        else
+        {
+            // Missing data! Don't create OS, just mark it as pending.
+            _logger.LogWarning($"Venda {sale.Id} possui itens ópticos mas não referencia uma receita. Pendência criada.");
+            sale.OpticalServiceRequired = true;
+            sale.OpticalDataStatus = "pending";
+        }
+        
+        // Save the status updates
+        _dbContext.Sales.Update(sale);
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 }

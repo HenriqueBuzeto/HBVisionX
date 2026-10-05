@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { clearAuthCookies, getAuthCookieNames } from "@/lib/auth/sessionCookies";
+import { clearAuthCookies, clearPermissionsCookie, getAuthCookieNames } from "@/lib/auth/sessionCookies";
 import { cookies } from "next/headers";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
@@ -21,9 +21,11 @@ export async function POST() {
     }
 
     clearAuthCookies();
+    clearPermissionsCookie();
     return NextResponse.json({ success: true, data: null }, { status: 200 });
   } catch (err: any) {
     clearAuthCookies();
+    clearPermissionsCookie();
     return NextResponse.json({ success: true, data: null }, { status: 200 });
   }
 }

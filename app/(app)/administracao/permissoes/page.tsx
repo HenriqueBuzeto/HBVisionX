@@ -1,293 +1,305 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useMockAuthContext } from "@/features/registry/security/mockAuth";
+import React, { useState, useMemo } from "react";
 import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
 import { RegistryHeader } from "@/components/registry/RegistryHeader";
-import { can } from "@/features/registry/security/policyEngine";
+import { RouteGuard } from "@/components/security/RouteGuard";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "sonner";
-import { useGroup, useGroupActions, useGroups, usePermissions } from "@/features/admin/rbac/hooks";
+import { Badge } from "@/components/ui/badge";
+import {
+  Key,
+  Search,
+  Shield,
+  Layers,
+  ArrowRight,
+  Sparkles,
+  Lock,
+  Eye,
+  Info,
+  Sliders,
+  CheckCircle2,
+  FileText
+} from "lucide-react";
+import { CANONICAL_PERMISSIONS, getModuleLabel } from "@/features/admin/rbac/canonicalPermissions";
+import Link from "next/link";
 
-type PermissionItem = {
-  id: string;
-  code: string;
-  displayName?: string | null;
-  description?: string | null;
-  module?: string | null;
-  resource?: string | null;
-  action?: string | null;
-  sortOrder?: number;
-};
+const MODULE_FILTERS = [
+  { id: "ALL", label: "Todos" },
+  { id: "Dashboard", label: "Dashboard" },
+  { id: "Customers", label: "Clientes" },
+  { id: "Sales", label: "Vendas" },
+  { id: "Cash", label: "Caixa" },
+  { id: "OS", label: "Ordens de Serviço" },
+  { id: "Quotes", label: "Orçamentos" },
+  { id: "Stock", label: "Estoque" },
+  { id: "Purchases", label: "Compras" },
+  { id: "Finance", label: "Financeiro" },
+  { id: "Fiscal", label: "Fiscal" },
+  { id: "Reports", label: "Relatórios" },
+  { id: "Products", label: "Produtos" },
+  { id: "Pricing", label: "Precificação" },
+  { id: "Admin", label: "Administração" },
+  { id: "MedicalNetwork", label: "Médicos & Labs" }
+];
 
-type GroupItem = {
-  id: string;
-  name: string;
-  status: string;
-  isSystem: boolean;
-  type: string;
-  hierarchyLevel: number;
-};
+export default function AdminPermissionsCatalogPage() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedModule, setSelectedModule] = useState("ALL");
+  const [selectedRisk, setSelectedRisk] = useState<string>("ALL");
 
-export default function AdminPermissoesPage() {
-  const auth = useMockAuthContext();
-
-  const [query, setQuery] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [activeGroupId, setActiveGroupId] = useState<string>("");
-  const [selectedCodes, setSelectedCodes] = useState<Set<string>>(new Set());
-
-  const access = useMemo(() => {
-    return can(auth, "admin.permissions.manage");
-  }, [auth]);
-
-  const accessAllowed = access.allowed;
-
-  const groups = useGroups({ pageSize: 200 }, { enabled: accessAllowed });
-  const permissions = usePermissions({ q: query.trim() ? query.trim() : undefined, pageSize: 200 }, { enabled: accessAllowed });
-  const group = useGroup(activeGroupId, { enabled: accessAllowed });
-  const actions = useGroupActions();
-
-  const loading = groups.loading || permissions.loading || group.loading;
-  const fetching = (groups as any).fetching || (permissions as any).fetching || (group as any).fetching;
-  const items = (permissions.data?.items ?? []) as unknown as PermissionItem[];
-  const activeGroups = ((groups.data?.items ?? []) as unknown as GroupItem[]).filter((g) => g.status === "active");
-
-  const activeGroup = useMemo(() => {
-    return groups.data?.items?.find((g) => g.id === activeGroupId) ?? null;
-  }, [groups.data?.items, activeGroupId]);
-
-  useEffect(() => {
-    if (!access.allowed) return;
-    if (activeGroupId) return;
-    const first = activeGroups[0];
-    if (first?.id) setActiveGroupId(first.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [access.allowed, activeGroups.length]);
-
-  const errorMessage = useMemo(() => {
-    return groups.error?.message ?? permissions.error?.message ?? group.error?.message ?? null;
-  }, [groups.error, permissions.error, group.error]);
-
-  const lastErrorMessageRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!access.allowed) return;
-    if (!errorMessage) return;
-    if (lastErrorMessageRef.current === errorMessage) return;
-    lastErrorMessageRef.current = errorMessage;
-    toast.error("Falha ao carregar", { description: errorMessage });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [access.allowed, errorMessage]);
-
-  useEffect(() => {
-    if (!activeGroupId) return;
-    setSelectedCodes(new Set<string>((group.data?.permissionCodes ?? []) as string[]));
-  }, [activeGroupId, group.data?.permissionCodes]);
-
-  function toggle(code: string) {
-    setSelectedCodes((prev) => {
-      const next = new Set(prev);
-      if (next.has(code)) next.delete(code);
-      else next.add(code);
-      return next;
+  const filteredPermissions = useMemo(() => {
+    return CANONICAL_PERMISSIONS.filter((p) => {
+      if (selectedModule !== "ALL" && p.module !== selectedModule) {
+        return false;
+      }
+      if (selectedRisk !== "ALL" && p.riskLevel !== selectedRisk) {
+        return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchName = p.displayName.toLowerCase().includes(q);
+        const matchCode = p.code.toLowerCase().includes(q);
+        const matchDesc = p.description.toLowerCase().includes(q);
+        const matchMod = p.module.toLowerCase().includes(q);
+        return matchName || matchCode || matchDesc || matchMod;
+      }
+      return true;
     });
-  }
+  }, [searchQuery, selectedModule, selectedRisk]);
 
-  async function save() {
-    if (!activeGroupId) return;
-    setSaving(true);
-    try {
-      const result = await actions.updatePermissions({
-        groupId: activeGroupId,
-        permissionCodes: Array.from(selectedCodes)
-      });
-      toast.success("Permissões atualizadas");
-      setSelectedCodes(new Set(result?.data?.permissionCodes ?? []));
-    } catch (e: any) {
-      toast.error("Falha ao salvar permissões", { description: e?.message ?? "Erro" });
-    } finally {
-      setSaving(false);
-    }
-  }
+  const stats = useMemo(() => {
+    const total = CANONICAL_PERMISSIONS.length;
+    const critical = CANONICAL_PERMISSIONS.filter((p) => p.riskLevel === "CRITICAL").length;
+    const high = CANONICAL_PERMISSIONS.filter((p) => p.riskLevel === "HIGH").length;
+    const medium = CANONICAL_PERMISSIONS.filter((p) => p.riskLevel === "MEDIUM").length;
+    const low = CANONICAL_PERMISSIONS.filter((p) => p.riskLevel === "LOW").length;
+    return { total, critical, high, medium, low };
+  }, []);
 
   return (
-    <RegistryPageLayout
-      header={
-        <RegistryHeader
-          title="Administração · Permissões"
-          subtitle="Permissões por grupo (RBAC)."
-          breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Administração" }, { label: "Permissões" }]}
-        />
-      }
-    >
-      {!access.allowed ? (
-        <div className="card-premium rounded-[18px] p-6 text-sm text-muted-foreground">
-          Acesso restrito: {access.reason ?? "sem permissão"}.
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <div className="card-premium rounded-[18px] p-5">
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="w-full sm:w-[320px]">
-                <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">
-                  Grupo alvo
-                </div>
-                <select
-                  className="mt-2 h-9 w-full rounded-xl border border-border/60 bg-background px-3 text-sm outline-none"
-                  value={activeGroupId}
-                  onChange={(e) => setActiveGroupId(e.target.value)}
-                  disabled={loading || fetching || activeGroups.length === 0}
-                >
-                  {activeGroups.length === 0 ? (
-                    <option value="">Nenhum grupo ativo</option>
-                  ) : null}
-                  {activeGroups.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name}{g.isSystem ? " (Sistema)" : ""}
-                    </option>
-                  ))}
-                </select>
+    <RouteGuard permission="admin.permissions.view">
+      <RegistryPageLayout
+        header={
+          <RegistryHeader
+            title="Administração · Catálogo Canônico de Permissões"
+            subtitle="Dicionário de capacidades, níveis de risco, escopos e dependências de segurança do ERP."
+            breadcrumbs={[
+              { label: "Dashboard", href: "/dashboard" },
+              { label: "Administração" },
+              { label: "Catálogo de Permissões" }
+            ]}
+          />
+        }
+      >
+        <div className="space-y-6">
+          {/* Banner de Orientação Arquitetural */}
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 rounded-2xl border border-border/60 bg-gradient-to-r from-card via-muted/20 to-card p-5 shadow-xs">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary shrink-0 mt-0.5">
+                <Key className="h-5 w-5" />
               </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-bold text-foreground">Catálogo de Capacidades do Sistema</h3>
+                  <Badge variant="outline" className="text-xs font-semibold">
+                    100% Somente Leitura
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
+                  Este catálogo define formalmente as <strong>153 rotinas protegidas</strong> pelo motor de autorização do ERP.
+                  Para conceder ou alterar permissões, utilize a gestão de grupos ou os acessos individuais por colaborador.
+                </p>
+              </div>
+            </div>
 
-              <div className="w-full sm:w-[420px]">
-                <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">
-                  Buscar no catálogo
-                </div>
-                <Input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Ex.: admin.users.manage, customers.view, finance.cash..."
-                  className="mt-2 h-9 rounded-xl"
-                />
-              </div>
-
-              <div className="ml-auto flex items-center gap-2">
-                <div className="hidden md:flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>Total: {items.length}</span>
-                  <span>· Selecionadas: {selectedCodes.size}</span>
-                  {activeGroup ? <span>· Nível: {activeGroup.hierarchyLevel ?? 0}</span> : null}
-                  {!loading && fetching ? <span>· Atualizando...</span> : null}
-                </div>
-                <Button variant="outline" className="rounded-full" onClick={() => group.reload()} disabled={loading || fetching || !activeGroupId}>
-                  Atualizar
+            <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+              <Link href="/administracao/perfis">
+                <Button variant="outline" className="rounded-full text-xs h-9 gap-1.5 border-border/70">
+                  <Shield className="h-3.5 w-3.5 text-primary" />
+                  Grupos de Acesso
                 </Button>
-                <Button className="rounded-full" onClick={save} disabled={saving || fetching || !activeGroupId}>
-                  {saving ? "Salvando..." : "Salvar"}
+              </Link>
+              <Link href="/administracao/usuarios-perfis">
+                <Button className="rounded-full text-xs h-9 gap-1.5 shadow-sm">
+                  <Eye className="h-3.5 w-3.5" />
+                  Usuários & Acessos
                 </Button>
-              </div>
+              </Link>
             </div>
           </div>
 
-          <div className="card-premium rounded-[18px] overflow-hidden">
-            <div className="border-b border-border/60 px-6 py-4">
-              <div className="text-[13px] text-muted-foreground">
-                Catálogo versionável. O RBAC usa estes códigos para políticas `perm:*`.
+          {/* Cards Rápidos de Classificação de Risco */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="rounded-xl border border-border/60 bg-card p-3.5 flex flex-col justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Total Canônico</span>
+              <span className="text-2xl font-black text-foreground mt-1">{stats.total}</span>
+            </div>
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3.5 flex flex-col justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-destructive">Críticas (TENANT)</span>
+              <span className="text-2xl font-black text-destructive mt-1">{stats.critical}</span>
+            </div>
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 flex flex-col justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">Alto Risco</span>
+              <span className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">{stats.high}</span>
+            </div>
+            <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-3.5 flex flex-col justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">Médio Risco</span>
+              <span className="text-2xl font-black text-blue-600 dark:text-blue-400 mt-1">{stats.medium}</span>
+            </div>
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 flex flex-col justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Operacionais (LOW)</span>
+              <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">{stats.low}</span>
+            </div>
+          </div>
+
+          {/* Barra de Filtros e Busca */}
+          <div className="rounded-2xl border border-border/60 bg-card p-4 space-y-3 shadow-xs">
+            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Buscar por código (ex: sales.cancel), nome ou descrição..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 h-10 rounded-xl text-xs bg-background border-border/60"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-xs text-muted-foreground font-medium">Nível de Risco:</span>
+                <select
+                  value={selectedRisk}
+                  onChange={(e) => setSelectedRisk(e.target.value)}
+                  className="h-10 rounded-xl border border-border/60 bg-background px-3 text-xs font-medium text-foreground outline-none cursor-pointer"
+                >
+                  <option value="ALL">Todos os Riscos</option>
+                  <option value="CRITICAL">Crítico</option>
+                  <option value="HIGH">Alto</option>
+                  <option value="MEDIUM">Médio</option>
+                  <option value="LOW">Baixo</option>
+                </select>
               </div>
             </div>
 
-            {loading ? (
-              <div className="p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <Skeleton className="h-4 w-52 rounded" />
-                  <Skeleton className="h-8 w-28 rounded-full" />
-                </div>
-                <div className="space-y-3">
-                  {Array.from({ length: 10 }).map((_, i) => (
-                    <Skeleton key={i} className="h-10 w-full rounded-xl" />
-                  ))}
-                </div>
-              </div>
-            ) : errorMessage ? (
-              <div className="p-6">
-                <div className="text-sm font-medium text-foreground">Não foi possível carregar</div>
-                <div className="mt-1 text-sm text-muted-foreground">{errorMessage}.</div>
-                <div className="mt-4 flex flex-wrap gap-2">
+            {/* Pílulas de Módulos */}
+            <div className="flex flex-wrap gap-1.5 pt-2 border-t border-border/40">
+              {MODULE_FILTERS.map((m) => {
+                const active = selectedModule === m.id;
+                return (
                   <Button
-                    variant="outline"
-                    className="rounded-full"
-                    onClick={() => Promise.all([groups.reload(), permissions.reload(), group.reload()])}
-                    disabled={fetching}
+                    key={m.id}
+                    variant={active ? "default" : "outline"}
+                    size="sm"
+                    className={`h-7 rounded-full text-xs font-medium ${
+                      active ? "shadow-xs" : "border-border/60 text-muted-foreground hover:text-foreground"
+                    }`}
+                    onClick={() => setSelectedModule(m.id)}
                   >
-                    Tentar novamente
+                    {m.label}
                   </Button>
-                  <Button
-                    variant="outline"
-                    className="rounded-full"
-                    onClick={() => setQuery("")}
-                    disabled={fetching || !query}
-                  >
-                    Limpar busca
-                  </Button>
-                </div>
-              </div>
-            ) : items.length === 0 ? (
-              <div className="p-6">
-                <div className="text-sm font-medium text-foreground">Nenhuma permissão encontrada</div>
-                <div className="mt-1 text-sm text-muted-foreground">
-                  {query.trim() ? "Tente ajustar sua busca ou limpar o filtro." : "O catálogo retornou vazio para este tenant."}
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Button variant="outline" className="rounded-full" onClick={() => setQuery("")} disabled={!query}>
-                    Limpar busca
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="rounded-full"
-                    onClick={() => Promise.all([groups.reload(), permissions.reload(), group.reload()])}
-                    disabled={fetching}
-                  >
-                    Atualizar
-                  </Button>
-                </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Tabela do Catálogo Canônico */}
+          <div className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-xs">
+            <div className="border-b border-border/60 px-5 py-3.5 bg-muted/20 flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                Exibindo <strong className="text-foreground">{filteredPermissions.length}</strong> de {stats.total} capacidades
+              </span>
+              <span className="font-mono text-[11px]">Architecture Freeze · V3.2 Canonical</span>
+            </div>
+
+            {filteredPermissions.length === 0 ? (
+              <div className="p-12 text-center text-sm text-muted-foreground">
+                Nenhuma capacidade encontrada com os filtros informados.
               </div>
             ) : (
-              <div className="overflow-auto">
-                <table className="w-full text-sm">
-                  <thead className="text-[12px] text-muted-foreground">
-                    <tr className="border-b border-border/60">
-                      <th className="px-6 py-3 text-left font-medium">Status</th>
-                      <th className="px-6 py-3 text-left font-medium">Código</th>
-                      <th className="px-6 py-3 text-left font-medium">Nome</th>
-                      <th className="px-6 py-3 text-left font-medium">Módulo</th>
-                      <th className="px-6 py-3 text-left font-medium">Recurso</th>
-                      <th className="px-6 py-3 text-left font-medium">Ação</th>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border/60">
+                    <tr>
+                      <th className="px-5 py-3">Capacidade / Código Canônico</th>
+                      <th className="px-4 py-3">Módulo</th>
+                      <th className="px-4 py-3">Risco</th>
+                      <th className="px-4 py-3">Escopo</th>
+                      <th className="px-4 py-3">Dependências</th>
+                      <th className="px-4 py-3">Alçada Associada</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {items.map((p) => {
-                      const checked = selectedCodes.has(p.code);
+                  <tbody className="divide-y divide-border/40">
+                    {filteredPermissions.map((p) => {
+                      const isCritical = p.riskLevel === "CRITICAL";
+                      const isHigh = p.riskLevel === "HIGH";
+                      const isMedium = p.riskLevel === "MEDIUM";
+
                       return (
-                      <tr
-                        key={p.id}
-                        className="border-b border-border/40 hover:bg-muted/30 cursor-pointer"
-                        onClick={() => toggle(p.code)}
-                      >
-                        <td className="px-6 py-3 whitespace-nowrap">
-                          <div
-                            className={
-                              checked
-                                ? "h-7 px-3 rounded-full bg-primary/12 text-primary text-xs font-semibold inline-grid place-items-center"
-                                : "h-7 px-3 rounded-full bg-muted text-muted-foreground text-xs font-medium inline-grid place-items-center"
-                            }
-                          >
-                            {checked ? "Ativa" : "Inativa"}
-                          </div>
-                        </td>
-                        <td className="px-6 py-3 whitespace-nowrap">
-                          <div className="font-medium text-foreground">{p.code}</div>
-                          {p.description ? (
-                            <div className="text-[12px] text-muted-foreground truncate">{p.description}</div>
-                          ) : null}
-                        </td>
-                        <td className="px-6 py-3 whitespace-nowrap">{p.displayName ?? "—"}</td>
-                        <td className="px-6 py-3 whitespace-nowrap">{p.module ?? "—"}</td>
-                        <td className="px-6 py-3 whitespace-nowrap">{p.resource ?? "—"}</td>
-                        <td className="px-6 py-3 whitespace-nowrap">{p.action ?? "—"}</td>
-                      </tr>
-                    );
+                        <tr key={p.code} className="hover:bg-muted/20 transition-colors">
+                          <td className="px-5 py-3.5">
+                            <div className="font-semibold text-foreground text-xs">{p.displayName}</div>
+                            <div className="font-mono text-[11px] text-muted-foreground mt-0.5">{p.code}</div>
+                            <p className="text-[11px] text-muted-foreground/90 mt-1 line-clamp-1">{p.description}</p>
+                          </td>
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <Badge variant="outline" className="text-[11px] font-normal border-border/60">
+                              {getModuleLabel(p.module)}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            {isCritical ? (
+                              <Badge variant="destructive" className="text-[10px] font-bold px-2 py-0.5">
+                                CRÍTICO
+                              </Badge>
+                            ) : isHigh ? (
+                              <Badge className="bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold px-2 py-0.5 border-amber-500/30">
+                                ALTO
+                              </Badge>
+                            ) : isMedium ? (
+                              <Badge className="bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] font-medium px-2 py-0.5 border-blue-500/30">
+                                MÉDIO
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary" className="text-[10px] font-normal px-2 py-0.5">
+                                BAIXO
+                              </Badge>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5 whitespace-nowrap text-xs text-muted-foreground">
+                            {p.supportsScope ? (
+                              <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                                <Layers className="h-3 w-3 text-muted-foreground" /> Filial / Loja
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
+                                <Lock className="h-3 w-3" /> Global (Tenant)
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            {p.dependencies ? (
+                              <div className="inline-flex items-center gap-1">
+                                <Badge variant="secondary" className="font-mono text-[10px] px-1.5 py-0 bg-muted/60">
+                                  {p.dependencies}
+                                </Badge>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground/60">—</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            {p.policyKey ? (
+                              <div className="inline-flex items-center gap-1">
+                                <Sliders className="h-3 w-3 text-primary" />
+                                <span className="font-mono text-[11px] text-primary">{p.policyKey}</span>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground/60">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
                     })}
                   </tbody>
                 </table>
@@ -295,7 +307,7 @@ export default function AdminPermissoesPage() {
             )}
           </div>
         </div>
-      )}
-    </RegistryPageLayout>
+      </RegistryPageLayout>
+    </RouteGuard>
   );
 }

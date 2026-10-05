@@ -38,7 +38,17 @@ type FiscalFile = {
   createdAt: string;
 };
 
+import { RouteGuard } from "@/components/security/RouteGuard";
+
 export default function FiscalDocumentosPage() {
+  return (
+    <RouteGuard permission="fiscal.documents.view">
+      <FiscalDocumentosContent />
+    </RouteGuard>
+  );
+}
+
+function FiscalDocumentosContent() {
   const [items, setItems] = useState<FiscalDocument[]>([]);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState("");

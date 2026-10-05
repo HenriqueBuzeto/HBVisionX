@@ -40,6 +40,27 @@ public sealed class MigrationImportedEntityConfiguration : IEntityTypeConfigurat
         builder.HasIndex(x => x.MigrationStagingRowId)
             .HasDatabaseName("ix_migration_imported_entities_staging_row_id");
 
+        builder.Property(x => x.ImportedHash)
+            .HasColumnType("text");
+
+        builder.Property(x => x.TenantId)
+            .IsRequired();
+
+        builder.Property(x => x.SourceTableName)
+            .HasColumnType("varchar(255)")
+            .HasMaxLength(255);
+
+        builder.Property(x => x.SourcePrimaryKey)
+            .HasColumnType("varchar(255)")
+            .HasMaxLength(255);
+
+        builder.Property(x => x.TargetTableName)
+            .HasColumnType("varchar(255)")
+            .HasMaxLength(255);
+
+        builder.HasIndex(x => x.TenantId)
+            .HasDatabaseName("ix_migration_imported_entities_tenant_id");
+
         builder.HasOne(x => x.MigrationJob)
             .WithMany()
             .HasForeignKey(x => x.MigrationJobId)

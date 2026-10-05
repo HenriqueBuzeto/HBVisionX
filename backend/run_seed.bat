@@ -5,7 +5,7 @@ echo.
 cd "C:\Program Files\PostgreSQL\18\bin"
 
 echo Executando script combinado de seed...
-psql -h localhost -p 5432 -U postgres -d otica_dev -f "c:\Users\HB Studio Dev\Documents\otica system\backend\seed_combined.sql"
+psql -h localhost -p 5432 -U postgres -d otica_dev -f "c:\Users\HB Studio Dev\Documents\otica system\backend\seed_database.sql"
 if %errorlevel% neq 0 (
     echo Erro ao executar script de seed
     pause

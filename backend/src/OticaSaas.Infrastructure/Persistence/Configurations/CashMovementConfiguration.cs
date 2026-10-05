@@ -26,6 +26,17 @@ public class CashMovementConfiguration : IEntityTypeConfiguration<CashMovement>
         builder.Property(x => x.Amount)
             .HasPrecision(12, 2);
 
+        builder.Property(x => x.Category)
+            .IsRequired()
+            .HasMaxLength(20)
+            .HasDefaultValue("cash");
+
+        builder.Property(x => x.TerminalId)
+            .IsRequired(false);
+
+        builder.Property(x => x.CorrelationId)
+            .IsRequired(false);
+
         builder.Property(x => x.CreatedAt)
             .HasDefaultValueSql("now()");
 

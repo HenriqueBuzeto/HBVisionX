@@ -26,6 +26,8 @@ public sealed class TenantFeaturesConfiguration : IEntityTypeConfiguration<Tenan
         builder.Property(x => x.AllowedEndTime).HasMaxLength(5); // HH:mm
         builder.Property(x => x.AllowSunday).IsRequired().HasDefaultValue(false);
         builder.Property(x => x.AllowHolidays).IsRequired().HasDefaultValue(false);
+        builder.Property(x => x.AllowDeliveryWithDebt).IsRequired().HasDefaultValue(false);
+        builder.Property(x => x.FiscalEnabled).IsRequired().HasDefaultValue(false);
 
         // Timestamps
         builder.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("now()");

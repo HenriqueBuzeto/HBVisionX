@@ -7,6 +7,7 @@ import { cn } from "@/utils/cn";
 import type { SaleItem } from "@/features/pdv/sale/PdvSaleContext";
 import type { NfcePayment, NfcePaymentMethod } from "@/lib/domain/pdv/nfce";
 import { CreditCard, FileText, Plus, QrCode, Receipt, Wallet } from "lucide-react";
+import type { PdvModeConfig, PdvCapabilities } from "@/features/pdv/workspace/PdvWorkspace";
 
 export type CheckoutPayment = NfcePayment & { methodLabel: string };
 
@@ -136,6 +137,8 @@ function PaymentButton({
 }
 
 export function PDVRightPanel({
+  modeConfig,
+  capabilities,
   saleNumber,
   statusLabel,
   customerName,
@@ -159,6 +162,8 @@ export function PDVRightPanel({
   onFinalize,
   finalizeDisabled = false
 }: {
+  modeConfig?: PdvModeConfig;
+  capabilities?: PdvCapabilities;
   saleNumber: string;
   statusLabel: string;
   customerName: string;
@@ -243,10 +248,18 @@ export function PDVRightPanel({
     return { byType, topLines, totalQty };
   }, [items]);
 
+  const isNfce = modeConfig?.mode === "NFCE";
+  const accentBorder = isNfce ? "ring-emerald-500/50" : "ring-amber-500/50";
+  const accentBg = isNfce ? "bg-emerald-500" : "bg-[#e07b2a]";
+  const accentText = isNfce ? "text-emerald-500" : "text-[#e07b2a]";
+  const accentBgLight = isNfce ? "bg-emerald-500/10" : "bg-[#e07b2a]/10";
+  
+  const finalFinalizeDisabled = finalizeDisabled || (capabilities && !capabilities.canFinalize);
+
   return (
     <aside
       className={cn(
-        "w-full overflow-hidden rounded-2xl bg-[#222] text-[#e0e0e0] ring-1 ring-white/10 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+        "w-full overflow-hidden rounded-2xl bg-[#222] text-[#e0e0e0] ring-1 ring-white/10 relative"
       )}
     >
       <div className="px-6 pb-6 pt-6">
@@ -254,11 +267,13 @@ export function PDVRightPanel({
         <header className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#666]">Resumo da venda</p>
-            <h2 className="mt-1 text-[16px] font-semibold tracking-tight text-[#e0e0e0]">PDV · NFC-e</h2>
+            <h2 className="mt-1 text-[16px] font-semibold tracking-tight text-[#e0e0e0]">
+              {modeConfig?.label ?? "PDV · Balcão"}
+            </h2>
 
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-white/5 px-3 py-1 text-[11px] font-semibold text-[#e0e0e0] ring-1 ring-white/10">
-                Venda: {saleNumber}
+                {modeConfig?.mode === "COUNTER" ? `Pré-Venda: ${saleNumber}` : `Venda: ${saleNumber}`}
               </span>
               <NfStatusBadge status={nfStatus} />
             </div>
@@ -388,46 +403,53 @@ export function PDVRightPanel({
           ) : null}
         </section>
 
-        {/* 5) Ações */}
-        <div className="mt-6">
+        <div className="mt-6 flex flex-col gap-3">
           <Button
             variant="outline"
             className={cn(
-              "h-11 w-full rounded-xl border-[#e07b2a] bg-transparent text-[#e07b2a] hover:bg-[#e07b2a18]",
-              "transition-all duration-150 hover:-translate-y-[1px] active:translate-y-0"
+              "h-11 w-full rounded-xl bg-transparent transition-all duration-150 hover:-translate-y-[1px] active:translate-y-0",
+              isNfce 
+                ? "border-emerald-500 text-emerald-500 hover:bg-emerald-500/10" 
+                : "border-[#e07b2a] text-[#e07b2a] hover:bg-[#e07b2a18]"
             )}
             onClick={onSaveBudget}
           >
             Salvar Orçamento
           </Button>
 
-          <Button
-            type="button"
-            size="lg"
-            className="h-14 w-full rounded-2xl bg-primary text-primary-foreground hover:bg-primary/90"
-            onClick={() => {
-              if (!canFinalize || finalizing) return;
-              setFinalizing(true);
-              window.setTimeout(() => {
-                setFinalizing(false);
-                onFinalize();
-              }, 300);
-            }}
-            disabled={!canFinalize || finalizing || finalizeDisabled}
-          >
-            <span className="flex w-full items-center justify-between">
-              <span>{finalizing ? "Finalizando..." : "Finalizar Venda"}</span>
-              <span className={cn("text-[11px] font-semibold", canFinalize ? "text-white/80" : "text-[#444]")}>
-                F10
-              </span>
-            </span>
-          </Button>
-
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          {modeConfig?.mode !== "QUOTE" && (
             <Button
-              variant="ghost"
+              type="button"
+              size="lg"
               className={cn(
-                "h-10 rounded-xl text-[#e05555] hover:bg-white/5 hover:text-[#ff7a7a]",
+                "h-14 w-full rounded-2xl text-white hover:opacity-90 transition-opacity",
+                isNfce ? "bg-emerald-600 hover:bg-emerald-700" : "bg-primary hover:bg-primary/90",
+                finalFinalizeDisabled && "opacity-50 cursor-not-allowed"
+              )}
+              onClick={() => {
+                if (!canFinalize || finalizing || finalFinalizeDisabled) return;
+                setFinalizing(true);
+                window.setTimeout(() => {
+                  setFinalizing(false);
+                  onFinalize();
+                }, 300);
+              }}
+              disabled={!canFinalize || finalizing || finalFinalizeDisabled}
+            >
+              <span className="flex w-full items-center justify-between">
+                <span>{finalizing ? "Finalizando..." : "Finalizar Venda"}</span>
+                <span className={cn("text-[11px] font-semibold", canFinalize ? "text-white/80" : "text-[#444]")}>
+                  F10
+                </span>
+              </span>
+            </Button>
+          )}
+
+          <div className="mt-1 grid grid-cols-2 gap-2">
+            <Button
+              variant="outline"
+              className={cn(
+                "h-10 rounded-xl border-red-500/30 bg-transparent text-[#e05555] hover:bg-red-500/10 hover:text-[#ff7a7a] hover:border-red-500/50",
                 "transition-all duration-150 hover:-translate-y-[1px] active:translate-y-0"
               )}
               onClick={onCancel}
@@ -435,9 +457,9 @@ export function PDVRightPanel({
               Cancelar
             </Button>
             <Button
-              variant="ghost"
+              variant="outline"
               className={cn(
-                "h-10 rounded-xl text-[#e0e0e0] hover:bg-white/5",
+                "h-10 rounded-xl border-white/10 bg-transparent text-[#e0e0e0] hover:bg-white/5 hover:border-white/20",
                 "transition-all duration-150 hover:-translate-y-[1px] active:translate-y-0"
               )}
               onClick={onSuspend}

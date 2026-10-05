@@ -21,6 +21,7 @@ public sealed class FiscalSettingsController : ControllerBase
     }
 
     [HttpGet]
+    [RequirePermission(Permissions.Fiscal.DocumentsView)]
     public async Task<ActionResult<FiscalCompanySettings>> Get(CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -39,6 +40,7 @@ public sealed class FiscalSettingsController : ControllerBase
     }
 
     [HttpPut]
+    [RequirePermission(Permissions.Fiscal.SettingsManage)]
     public async Task<ActionResult<FiscalCompanySettings>> Update([FromBody] UpdateFiscalSettingsRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);

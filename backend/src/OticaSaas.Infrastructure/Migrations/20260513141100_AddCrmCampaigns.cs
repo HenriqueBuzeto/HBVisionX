@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -11,6 +11,12 @@ namespace OticaSaas.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+DROP TABLE IF EXISTS crm_campaign_targets CASCADE;
+DROP TABLE IF EXISTS crm_campaign_executions CASCADE;
+DROP TABLE IF EXISTS crm_campaigns CASCADE;
+");
+
             migrationBuilder.CreateTable(
                 name: "crm_campaigns",
                 columns: table => new

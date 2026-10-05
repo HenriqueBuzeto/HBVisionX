@@ -7,12 +7,33 @@ function Card({
   size = "default",
   ...props
 }: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+  // Padronização de bordas, fundos 100% sólidos e cores no topo superior de cada Card
+  let colorClass = "";
+  if (className?.includes("border-orange") || className?.includes("text-orange")) {
+    colorClass = "card-premium-orange";
+  } else if (className?.includes("border-blue") || className?.includes("text-blue") || className?.includes("text-indigo")) {
+    colorClass = "card-premium-blue";
+  } else if (className?.includes("border-emerald") || className?.includes("text-emerald") || className?.includes("text-green")) {
+    colorClass = "card-premium-green";
+  } else if (className?.includes("border-red") || className?.includes("text-red") || className?.includes("text-rose")) {
+    colorClass = "card-premium-red";
+  } else if (className?.includes("border-violet") || className?.includes("text-violet") || className?.includes("text-purple")) {
+    colorClass = "card-premium-purple";
+  } else if (className?.includes("border-amber") || className?.includes("text-amber") || className?.includes("text-yellow")) {
+    colorClass = "card-premium-amber";
+  } else {
+    // Default fallback para manter o topo premium laranja/neutro
+    colorClass = "card-premium-orange";
+  }
+
   return (
     <div
       data-slot="card"
       data-size={size}
       className={cn(
-        "group/card flex flex-col gap-4 overflow-hidden rounded-xl bg-card py-4 text-sm text-card-foreground ring-1 ring-foreground/10 has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        "card-premium",
+        colorClass,
+        "group/card flex flex-col gap-4 overflow-hidden py-4 text-sm text-card-foreground has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
         className
       )}
       {...props}

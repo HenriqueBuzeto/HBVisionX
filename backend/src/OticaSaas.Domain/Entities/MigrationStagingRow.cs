@@ -15,5 +15,12 @@ public sealed class MigrationStagingRow : BaseEntity
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    public Guid MigrationJobId { get; set; }
+    public Guid TenantId { get; set; }
+    public string? ValidationStatus { get; set; }
+    public DateTimeOffset? ProcessedAt { get; set; }
+    public string? SourceTable { get; set; }
+    public string? SourcePrimaryKey { get; set; }
+
     public MigrationStagingBatch? MigrationStagingBatch { get; set; }
 }

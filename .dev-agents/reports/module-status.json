@@ -1,0 +1,690 @@
+{
+  "generatedAt": "2026-06-23T00:00:00Z",
+  "source": "file_detection",
+  "buildStatus": {
+    "frontend": {
+      "status": "success",
+      "lastChecked": "2026-06-02T00:00:00Z"
+    },
+    "backend": {
+      "status": "success",
+      "lastChecked": "2026-06-02T00:00:00Z"
+    }
+  },
+  "testStatus": {
+    "backend": {
+      "total": 42,
+      "passed": 42,
+      "failed": 0,
+      "ignored": 0,
+      "lastChecked": "2026-06-02T00:00:00Z"
+    }
+  },
+  "modules": [
+    {
+      "name": "Dashboard",
+      "frontend": 85,
+      "backend": 85,
+      "database": 90,
+      "rbac": 80,
+      "tests": 70,
+      "overall": 85,
+      "risk": "medium",
+      "nextAction": "Implementar relatórios avançados e filtros personalizados"
+    },
+    {
+      "name": "Autenticação",
+      "frontend": 90,
+      "backend": 90,
+      "database": 95,
+      "rbac": 90,
+      "tests": 80,
+      "overall": 90,
+      "risk": "low",
+      "nextAction": "Validar MFA e recuperação de senha"
+    },
+    {
+      "name": "Usuários",
+      "frontend": 80,
+      "backend": 80,
+      "database": 85,
+      "rbac": 80,
+      "tests": 75,
+      "overall": 80,
+      "risk": "low",
+      "nextAction": "Implementar importação em massa e validações avançadas"
+    },
+    {
+      "name": "Permissões/RBAC",
+      "frontend": 75,
+      "backend": 75,
+      "database": 80,
+      "rbac": 75,
+      "tests": 70,
+      "overall": 75,
+      "risk": "medium",
+      "nextAction": "Remover legado RBAC desativado"
+    },
+    {
+      "name": "Tenants",
+      "frontend": 85,
+      "backend": 85,
+      "database": 90,
+      "rbac": 85,
+      "tests": 80,
+      "overall": 85,
+      "risk": "low",
+      "nextAction": "Implementar migração automática e backup/restore"
+    },
+    {
+      "name": "Filiais",
+      "frontend": 90,
+      "backend": 90,
+      "database": 95,
+      "rbac": 90,
+      "tests": 85,
+      "overall": 90,
+      "risk": "low",
+      "nextAction": "Implementar transferência entre filiais e hierarquia"
+    },
+    {
+      "name": "Clientes",
+      "frontend": 80,
+      "backend": 80,
+      "database": 80,
+      "rbac": 80,
+      "tests": 80,
+      "overall": 80,
+      "risk": "low",
+      "nextAction": "Implementar histórico completo e validações"
+    },
+    {
+      "name": "Convênios",
+      "frontend": 60,
+      "backend": 60,
+      "database": 65,
+      "rbac": 60,
+      "tests": 55,
+      "overall": 60,
+      "risk": "medium",
+      "nextAction": "Implementar integração com vendas"
+    },
+    {
+      "name": "Empresas Conveniadas",
+      "frontend": 0,
+      "backend": 30,
+      "database": 40,
+      "rbac": 0,
+      "tests": 20,
+      "overall": 30,
+      "risk": "high",
+      "nextAction": "Criar frontend"
+    },
+    {
+      "name": "Dependentes",
+      "frontend": 0,
+      "backend": 0,
+      "database": 0,
+      "rbac": 0,
+      "tests": 0,
+      "overall": 0,
+      "risk": "n/a",
+      "nextAction": "Implementar dependentes"
+    },
+    {
+      "name": "Grupos de Clientes",
+      "frontend": 80,
+      "backend": 80,
+      "database": 85,
+      "rbac": 80,
+      "tests": 75,
+      "overall": 80,
+      "risk": "low",
+      "nextAction": "Implementar descontos por grupo"
+    },
+    {
+      "name": "Tags",
+      "frontend": 85,
+      "backend": 85,
+      "database": 90,
+      "rbac": 85,
+      "tests": 80,
+      "overall": 85,
+      "risk": "low",
+      "nextAction": "Validar filtros"
+    },
+    {
+      "name": "Origens",
+      "frontend": 80,
+      "backend": 80,
+      "database": 85,
+      "rbac": 80,
+      "tests": 75,
+      "overall": 80,
+      "risk": "low",
+      "nextAction": "Validar filtros"
+    },
+    {
+      "name": "Profissões",
+      "frontend": 80,
+      "backend": 80,
+      "database": 85,
+      "rbac": 80,
+      "tests": 75,
+      "overall": 80,
+      "risk": "low",
+      "nextAction": "Validar filtros"
+    },
+    {
+      "name": "Condições de Pagamento",
+      "frontend": 0,
+      "backend": 0,
+      "database": 0,
+      "rbac": 0,
+      "tests": 0,
+      "overall": 0,
+      "risk": "n/a",
+      "nextAction": "Implementar condições de pagamento"
+    },
+    {
+      "name": "Tabelas de Desconto",
+      "frontend": 50,
+      "backend": 50,
+      "database": 55,
+      "rbac": 50,
+      "tests": 45,
+      "overall": 50,
+      "risk": "medium",
+      "nextAction": "Implementar regras de desconto e aprovação gerente"
+    },
+    {
+      "name": "Limites de Crédito",
+      "frontend": 60,
+      "backend": 60,
+      "database": 65,
+      "rbac": 60,
+      "tests": 55,
+      "overall": 60,
+      "risk": "medium",
+      "nextAction": "Implementar validação em vendas"
+    },
+    {
+      "name": "Bloqueios",
+      "frontend": 60,
+      "backend": 60,
+      "database": 65,
+      "rbac": 60,
+      "tests": 55,
+      "overall": 60,
+      "risk": "medium",
+      "nextAction": "Implementar validação em vendas"
+    },
+    {
+      "name": "LGPD",
+      "frontend": 40,
+      "backend": 40,
+      "database": 45,
+      "rbac": 40,
+      "tests": 35,
+      "overall": 40,
+      "risk": "high",
+      "nextAction": "Implementar validação completa e exclusão de dados"
+    },
+    {
+      "name": "Aniversariantes",
+      "frontend": 0,
+      "backend": 0,
+      "database": 0,
+      "rbac": 0,
+      "tests": 0,
+      "overall": 0,
+      "risk": "n/a",
+      "nextAction": "Implementar aniversariantes"
+    },
+    {
+      "name": "Produtos",
+      "frontend": 85,
+      "backend": 85,
+      "database": 90,
+      "rbac": 85,
+      "tests": 80,
+      "overall": 85,
+      "risk": "low",
+      "nextAction": "Validar precificação e estoque"
+    },
+    {
+      "name": "Categorias",
+      "frontend": 85,
+      "backend": 85,
+      "database": 90,
+      "rbac": 85,
+      "tests": 80,
+      "overall": 85,
+      "risk": "low",
+      "nextAction": "Validar categorias"
+    },
+    {
+      "name": "Estoque Geral",
+      "frontend": 95,
+      "backend": 95,
+      "database": 95,
+      "rbac": 95,
+      "tests": 90,
+      "overall": 95,
+      "risk": "low",
+      "nextAction": "Monitorar movimentações"
+    },
+    {
+      "name": "Estoque por Filial",
+      "frontend": 95,
+      "backend": 95,
+      "database": 95,
+      "rbac": 95,
+      "tests": 90,
+      "overall": 95,
+      "risk": "low",
+      "nextAction": "Monitorar transferências"
+    },
+    {
+      "name": "Movimentações de Estoque",
+      "frontend": 95,
+      "backend": 95,
+      "database": 95,
+      "rbac": 95,
+      "tests": 90,
+      "overall": 95,
+      "risk": "low",
+      "nextAction": "Monitorar movimentações"
+    },
+    {
+      "name": "Ajustes de Estoque",
+      "frontend": 95,
+      "backend": 95,
+      "database": 95,
+      "rbac": 95,
+      "tests": 90,
+      "overall": 95,
+      "risk": "low",
+      "nextAction": "Monitorar ajustes"
+    },
+    {
+      "name": "PDV/Vendas",
+      "frontend": 95,
+      "backend": 95,
+      "database": 95,
+      "rbac": 95,
+      "tests": 95,
+      "overall": 95,
+      "risk": "low",
+      "nextAction": "Monitorar fluxo de vendas"
+    },
+    {
+      "name": "Itens de Venda",
+      "frontend": 95,
+      "backend": 95,
+      "database": 95,
+      "rbac": 95,
+      "tests": 95,
+      "overall": 95,
+      "risk": "low",
+      "nextAction": "Monitorar itens"
+    },
+    {
+      "name": "Pagamentos",
+      "frontend": 95,
+      "backend": 95,
+      "database": 95,
+      "rbac": 95,
+      "tests": 95,
+      "overall": 95,
+      "risk": "low",
+      "nextAction": "Monitorar pagamentos"
+    },
+    {
+      "name": "Caixa",
+      "frontend": 95,
+      "backend": 95,
+      "database": 95,
+      "rbac": 95,
+      "tests": 95,
+      "overall": 95,
+      "risk": "low",
+      "nextAction": "Monitorar sessões de caixa"
+    },
+    {
+      "name": "Sangria/Suprimento",
+      "frontend": 50,
+      "backend": 50,
+      "database": 55,
+      "rbac": 50,
+      "tests": 45,
+      "overall": 50,
+      "risk": "high",
+      "nextAction": "Implementar validação completa"
+    },
+    {
+      "name": "Fiscal NFC-e",
+      "frontend": 80,
+      "backend": 80,
+      "database": 80,
+      "rbac": 80,
+      "tests": 80,
+      "overall": 80,
+      "risk": "low",
+      "nextAction": "Monitorar emissões"
+    },
+    {
+      "name": "Fiscal NF-e",
+      "frontend": 80,
+      "backend": 80,
+      "database": 80,
+      "rbac": 80,
+      "tests": 80,
+      "overall": 80,
+      "risk": "low",
+      "nextAction": "Monitorar emissões"
+    },
+    {
+      "name": "Séries Fiscais",
+      "frontend": 55,
+      "backend": 55,
+      "database": 60,
+      "rbac": 55,
+      "tests": 50,
+      "overall": 55,
+      "risk": "high",
+      "nextAction": "Implementar validação de série em uso"
+    },
+    {
+      "name": "Certificado",
+      "frontend": 50,
+      "backend": 50,
+      "database": 55,
+      "rbac": 50,
+      "tests": 45,
+      "overall": 50,
+      "risk": "high",
+      "nextAction": "Implementar validação de certificado e expiração"
+    },
+    {
+      "name": "CSC",
+      "frontend": 50,
+      "backend": 50,
+      "database": 55,
+      "rbac": 50,
+      "tests": 45,
+      "overall": 50,
+      "risk": "high",
+      "nextAction": "Implementar validação de CSC"
+    },
+    {
+      "name": "Fiscal Jobs/Worker",
+      "frontend": 40,
+      "backend": 40,
+      "database": 45,
+      "rbac": 40,
+      "tests": 35,
+      "overall": 40,
+      "risk": "high",
+      "nextAction": "Implementar retry robusto e logs detalhados"
+    },
+    {
+      "name": "Financeiro",
+      "frontend": 100,
+      "backend": 100,
+      "database": 100,
+      "rbac": 100,
+      "tests": 100,
+      "overall": 100,
+      "risk": "low",
+      "nextAction": "Módulo Homologado Gate 8 Aprovado"
+    },
+    {
+      "name": "Contas a Receber",
+      "frontend": 100,
+      "backend": 100,
+      "database": 100,
+      "rbac": 100,
+      "tests": 100,
+      "overall": 100,
+      "risk": "low",
+      "nextAction": "Homologado Gate 8 Aprovado"
+    },
+    {
+      "name": "Contas a Pagar",
+      "frontend": 100,
+      "backend": 100,
+      "database": 100,
+      "rbac": 100,
+      "tests": 100,
+      "overall": 100,
+      "risk": "none",
+      "nextAction": "Módulo Full Stack Homologado / Gate 8 Aprovado"
+    },
+    {
+      "name": "Mensalidades SaaS",
+      "frontend": 60,
+      "backend": 60,
+      "database": 65,
+      "rbac": 60,
+      "tests": 55,
+      "overall": 60,
+      "risk": "medium",
+      "nextAction": "Validar integração Asaas e webhooks"
+    },
+    {
+      "name": "Assinaturas/Billing",
+      "frontend": 60,
+      "backend": 60,
+      "database": 65,
+      "rbac": 60,
+      "tests": 55,
+      "overall": 60,
+      "risk": "medium",
+      "nextAction": "Implementar plano de upgrade e downgrade"
+    },
+    {
+      "name": "CRM Inbox",
+      "frontend": 50,
+      "backend": 50,
+      "database": 55,
+      "rbac": 50,
+      "tests": 45,
+      "overall": 50,
+      "risk": "high",
+      "nextAction": "Completar frontend e integração WhatsApp"
+    },
+    {
+      "name": "CRM Campanhas",
+      "frontend": 45,
+      "backend": 45,
+      "database": 50,
+      "rbac": 45,
+      "tests": 40,
+      "overall": 45,
+      "risk": "high",
+      "nextAction": "Completar frontend e implementar execução"
+    },
+    {
+      "name": "CRM Playbooks",
+      "frontend": 40,
+      "backend": 40,
+      "database": 45,
+      "rbac": 40,
+      "tests": 35,
+      "overall": 40,
+      "risk": "high",
+      "nextAction": "Completar frontend e implementar execução"
+    },
+    {
+      "name": "CRM NBA/Scoring",
+      "frontend": 35,
+      "backend": 35,
+      "database": 40,
+      "rbac": 35,
+      "tests": 30,
+      "overall": 35,
+      "risk": "high",
+      "nextAction": "Completar algoritmo de scoring"
+    },
+    {
+      "name": "WhatsApp",
+      "frontend": 0,
+      "backend": 0,
+      "database": 0,
+      "rbac": 0,
+      "tests": 0,
+      "overall": 0,
+      "risk": "n/a",
+      "nextAction": "Implementar integração WhatsApp API"
+    },
+    {
+      "name": "Relatórios",
+      "frontend": 50,
+      "backend": 50,
+      "database": 50,
+      "rbac": 50,
+      "tests": 40,
+      "overall": 50,
+      "risk": "medium",
+      "nextAction": "Iniciar Sprint 2: Relatório Financeiro"
+    },
+    {
+      "name": "Configurações da Empresa",
+      "frontend": 85,
+      "backend": 85,
+      "database": 90,
+      "rbac": 85,
+      "tests": 80,
+      "overall": 85,
+      "risk": "low",
+      "nextAction": "Validar configurações"
+    },
+    {
+      "name": "Configurações da Filial",
+      "frontend": 85,
+      "backend": 85,
+      "database": 90,
+      "rbac": 85,
+      "tests": 80,
+      "overall": 85,
+      "risk": "low",
+      "nextAction": "Validar configurações"
+    },
+    {
+      "name": "Configurações Fiscais",
+      "frontend": 55,
+      "backend": 55,
+      "database": 60,
+      "rbac": 55,
+      "tests": 50,
+      "overall": 55,
+      "risk": "high",
+      "nextAction": "Implementar validação completa"
+    },
+    {
+      "name": "Migração de Dados",
+      "frontend": 45,
+      "backend": 45,
+      "database": 50,
+      "rbac": 45,
+      "tests": 40,
+      "overall": 45,
+      "risk": "high",
+      "nextAction": "Implementar validação completa"
+    },
+    {
+      "name": "Importação CSV",
+      "frontend": 0,
+      "backend": 0,
+      "database": 0,
+      "rbac": 0,
+      "tests": 0,
+      "overall": 0,
+      "risk": "n/a",
+      "nextAction": "Implementar importação CSV"
+    },
+    {
+      "name": "Agentes de IA",
+      "frontend": 30,
+      "backend": 0,
+      "database": 0,
+      "rbac": 0,
+      "tests": 0,
+      "overall": 30,
+      "risk": "high",
+      "nextAction": "Implementar leitura real do projeto"
+    },
+    {
+      "name": "Painel de Agentes",
+      "frontend": 20,
+      "backend": 0,
+      "database": 0,
+      "rbac": 0,
+      "tests": 0,
+      "overall": 20,
+      "risk": "high",
+      "nextAction": "Implementar leitura real do projeto"
+    },
+    {
+      "name": "Monitoramento",
+      "frontend": 40,
+      "backend": 40,
+      "database": 40,
+      "rbac": 40,
+      "tests": 40,
+      "overall": 40,
+      "risk": "high",
+      "nextAction": "Implementar logs centralizados e health checks"
+    },
+    {
+      "name": "Logs/Auditoria",
+      "frontend": 85,
+      "backend": 85,
+      "database": 90,
+      "rbac": 85,
+      "tests": 80,
+      "overall": 85,
+      "risk": "low",
+      "nextAction": "Validar logs"
+    }
+  ],
+  "alerts": [
+    {
+      "severity": "high",
+      "module": "PDV/Vendas",
+      "message": "Módulo sem validação de caixa aberto",
+      "timestamp": "2026-06-02T00:00:00Z"
+    },
+    {
+      "severity": "high",
+      "module": "Fiscal NFC-e",
+      "message": "Módulo sem preflight completo",
+      "timestamp": "2026-06-02T00:00:00Z"
+    },
+    {
+      "severity": "high",
+      "module": "Financeiro",
+      "message": "Módulo sem frontend",
+      "timestamp": "2026-06-02T00:00:00Z"
+    },
+    {
+      "severity": "high",
+      "module": "Agentes de IA",
+      "message": "Painel sem leitura real do projeto",
+      "timestamp": "2026-06-02T00:00:00Z"
+    },
+    {
+      "severity": "medium",
+      "module": "Clientes",
+      "message": "Módulo sem integração fiscal",
+      "timestamp": "2026-06-02T00:00:00Z"
+    },
+    {
+      "severity": "medium",
+      "module": "CRM",
+      "message": "Módulo frontend incompleto",
+      "timestamp": "2026-06-02T00:00:00Z"
+    }
+  ]
+}

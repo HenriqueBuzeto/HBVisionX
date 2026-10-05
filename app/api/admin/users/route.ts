@@ -66,9 +66,11 @@ export async function POST(request: Request) {
         return jsonAction(data, { status: 201 });
       }
       if (res.status !== 404) {
+        console.error("[api/admin/users POST Error from backend]", { status: res.status, payload, body });
         return jsonBackendError({ res, payload, defaultMessage: "Falha ao criar usuário" });
       }
-    } catch {
+    } catch (e: any) {
+      console.error("[api/admin/users POST Exception]", e);
       // fallback to legacy implementation
     }
 

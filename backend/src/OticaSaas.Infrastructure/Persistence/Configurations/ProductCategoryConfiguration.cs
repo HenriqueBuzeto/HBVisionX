@@ -18,16 +18,50 @@ public class ProductCategoryConfiguration : IEntityTypeConfiguration<ProductCate
         builder.Property(x => x.Name)
             .IsRequired();
 
+        builder.Property(x => x.Code)
+            .HasMaxLength(50);
+
+        builder.Property(x => x.NormalizedName)
+            .IsRequired()
+            .HasDefaultValue(string.Empty);
+
+        builder.Property(x => x.NodeType)
+            .IsRequired()
+            .HasDefaultValue("CATEGORY");
+
+        builder.Property(x => x.SortOrder)
+            .HasDefaultValue(0);
+
+        builder.Property(x => x.IsActive)
+            .HasDefaultValue(true);
+
+        builder.Property(x => x.Version)
+            .IsConcurrencyToken()
+            .HasDefaultValue(1);
+
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
 
         builder.HasOne(x => x.Parent)
-            .WithMany()
+            .WithMany(x => x.Children)
             .HasForeignKey(x => x.ParentId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex(x => new { x.TenantId, x.Name })
-            .HasDatabaseName("ux_product_categories_tenant_name")
+        // Chave composta para Composite Tenant FK
+        builder.HasIndex(x => new { x.TenantId, x.Id })
+            .HasDatabaseName("ux_product_categories_tenant_id")
             .IsUnique();
+
+        // Índice único raiz (ParentId NULL)
+        builder.HasIndex(x => new { x.TenantId, x.NormalizedName })
+            .HasDatabaseName("ux_product_categories_root_normalized_name")
+            .IsUnique()
+            .HasFilter("\"parent_id\" IS NULL AND \"deleted_at\" IS NULL");
+
+        // Índice único filho (ParentId NOT NULL)
+        builder.HasIndex(x => new { x.TenantId, x.ParentId, x.NormalizedName })
+            .HasDatabaseName("ux_product_categories_child_normalized_name")
+            .IsUnique()
+            .HasFilter("\"parent_id\" IS NOT NULL AND \"deleted_at\" IS NULL");
     }
 }

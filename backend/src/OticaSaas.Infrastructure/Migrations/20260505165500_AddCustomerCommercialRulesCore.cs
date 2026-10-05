@@ -13,6 +13,11 @@ public partial class AddCustomerCommercialRulesCore : Migration
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql(@"
+DROP TABLE IF EXISTS public.customer_credit_limits CASCADE;
+DROP TABLE IF EXISTS public.customer_blocks CASCADE;
+DROP TABLE IF EXISTS public.customer_agreement_links CASCADE;
+DROP TABLE IF EXISTS public.customer_agreements CASCADE;
+
 CREATE TABLE IF NOT EXISTS public.customer_agreements (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL,

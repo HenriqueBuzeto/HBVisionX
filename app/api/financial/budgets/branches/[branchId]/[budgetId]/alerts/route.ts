@@ -1,0 +1,22 @@
+import { NextResponse } from "next/server";
+import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
+
+export const runtime = "nodejs";
+
+export async function GET(
+  request: Request,
+  { params }: { params: { branchId: string; budgetId: string } }
+) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const { res, payload } = await fetchBackendJson({
+      path: `/api/v1/branches/${params.branchId}/financial/budgets/${params.budgetId}/alerts`,
+      method: "GET",
+      query: searchParams,
+      requestHeaders: request.headers,
+    });
+    return NextResponse.json(payload ?? null, { status: res.status });
+  } catch (err: any) {
+    return NextResponse.json({ message: err?.message ?? "Erro interno ao buscar alertas orçamentários" }, { status: 500 });
+  }
+}

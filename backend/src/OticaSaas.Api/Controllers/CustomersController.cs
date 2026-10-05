@@ -12,6 +12,8 @@ namespace OticaSaas.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("customers")]
+[Route("api/customers")]
+[Route("api/cadastros/clientes")]
 public sealed class CustomersController : ControllerBase
 {
     private readonly AppDbContext _dbContext;
@@ -22,6 +24,7 @@ public sealed class CustomersController : ControllerBase
     }
 
     [HttpGet]
+    [RequirePermission(Permissions.Customers.View)]
     public async Task<ActionResult<object>> List(
         [FromQuery] string? q,
         [FromQuery] int page = 1,
@@ -87,6 +90,7 @@ public sealed class CustomersController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [RequirePermission(Permissions.Customers.View)]
     public async Task<ActionResult<CustomerDto>> Get(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -126,24 +130,56 @@ public sealed class CustomersController : ControllerBase
     }
 
     [HttpPost]
+    [RequirePermission(Permissions.Customers.Create)]
     public async Task<ActionResult<CustomerDto>> Create([FromBody] CreateCustomerRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var actorUserId = TenantUserResolver.GetUserId(User);
 
-        // Normalizar CPF
+        if (string.IsNullOrWhiteSpace(request.Name))
+        {
+            return BadRequest(new { message = "Nome do cliente é obrigatório." });
+        }
+
+        // Normalizar CPF / CNPJ (apenas dígitos)
         var normalizedCpf = !string.IsNullOrWhiteSpace(request.Cpf)
             ? System.Text.RegularExpressions.Regex.Replace(request.Cpf, @"\D", "")
             : null;
 
-        // Verificar unicidade do CPF
-        if (normalizedCpf != null && normalizedCpf.Length == 11)
+        // Verificar unicidade do CPF/CNPJ dentro do tenant
+        if (!string.IsNullOrWhiteSpace(normalizedCpf))
         {
             var cpfExists = await _dbContext.Customers
                 .AnyAsync(c => c.TenantId == tenantId && c.Cpf == normalizedCpf && c.DeletedAt == null, cancellationToken);
 
             if (cpfExists)
             {
-                return BadRequest(new { message = "CPF já cadastrado neste tenant." });
+                return Conflict(new { message = "CPF/CNPJ já cadastrado neste tenant." });
+            }
+        }
+
+        // Validar filial de origem se informada (não restringe visualização tenant-wide, apenas registra contexto de origem)
+        if (request.OriginBranchId.HasValue)
+        {
+            var branchExists = await _dbContext.Branches
+                .AnyAsync(b => b.TenantId == tenantId && b.Id == request.OriginBranchId.Value && b.DeletedAt == null, cancellationToken);
+            if (!branchExists)
+            {
+                return BadRequest(new { message = "A filial de origem informada é inválida ou não pertence ao tenant." });
+            }
+        }
+
+        string? jsonAddress = null;
+        if (!string.IsNullOrWhiteSpace(request.Address))
+        {
+            var trimmed = request.Address.Trim();
+            if ((trimmed.StartsWith("{") && trimmed.EndsWith("}")) || (trimmed.StartsWith("[") && trimmed.EndsWith("]")) || (trimmed.StartsWith("\"") && trimmed.EndsWith("\"")))
+            {
+                jsonAddress = trimmed;
+            }
+            else
+            {
+                jsonAddress = System.Text.Json.JsonSerializer.Serialize(new { raw = trimmed });
             }
         }
 
@@ -152,25 +188,72 @@ public sealed class CustomersController : ControllerBase
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             OriginBranchId = request.OriginBranchId,
-            Name = request.Name,
+            Name = request.Name.Trim(),
             Cpf = normalizedCpf,
-            Rg = request.Rg,
+            Rg = request.Rg?.Trim(),
             BirthDate = request.BirthDate,
-            Gender = request.Gender,
-            Email = request.Email,
-            Phone = request.Phone,
-            Whatsapp = request.Whatsapp,
-            Address = request.Address,
+            Gender = request.Gender?.Trim(),
+            Email = request.Email?.Trim().ToLowerInvariant(),
+            Phone = request.Phone?.Trim(),
+            Whatsapp = request.Whatsapp?.Trim(),
+            Address = jsonAddress,
             Tags = request.Tags,
-            Notes = request.Notes,
+            Notes = request.Notes?.Trim(),
             InsuranceId = request.InsuranceId,
-            CustomerType = request.CustomerType,
+            CustomerType = request.CustomerType?.Trim() ?? "individual",
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
         };
 
-        _dbContext.Customers.Add(customer);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        var isRelational = _dbContext.Database.IsRelational();
+        await using var transaction = isRelational ? await _dbContext.Database.BeginTransactionAsync(cancellationToken) : null;
+
+        try
+        {
+            _dbContext.Customers.Add(customer);
+
+            _dbContext.AuditEvents.Add(new AuditEvent
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                OccurredAt = DateTimeOffset.UtcNow,
+                ActorUserId = actorUserId,
+                BranchId = request.OriginBranchId,
+                Action = "customer.created",
+                EntityType = "Customer",
+                EntityId = customer.Id,
+                Source = "CustomersController.Create",
+                Metadata = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    customer.Name,
+                    customer.Cpf,
+                    customer.OriginBranchId
+                })
+            });
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            if (transaction != null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+        }
+        catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("ux_customers_tenant_cpf") == true || ex.Message.Contains("ux_customers_tenant_cpf"))
+        {
+            if (transaction != null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+            return Conflict(new { message = "CPF/CNPJ já cadastrado neste tenant." });
+        }
+        catch
+        {
+            if (transaction != null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+            throw;
+        }
 
         var dto = new CustomerDto
         {
@@ -198,9 +281,11 @@ public sealed class CustomersController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [RequirePermission(Permissions.Customers.Edit)]
     public async Task<ActionResult<CustomerDto>> Update(Guid id, [FromBody] UpdateCustomerRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var actorUserId = TenantUserResolver.GetUserId(User);
 
         var customer = await _dbContext.Customers
             .FirstOrDefaultAsync(c => c.Id == id && c.TenantId == tenantId && c.DeletedAt == null, cancellationToken);
@@ -210,39 +295,89 @@ public sealed class CustomersController : ControllerBase
             return NotFound(new { message = "Cliente não encontrado." });
         }
 
-        // Normalizar CPF
+        if (string.IsNullOrWhiteSpace(request.Name))
+        {
+            return BadRequest(new { message = "Nome do cliente é obrigatório." });
+        }
+
+        // Normalizar CPF / CNPJ
         var normalizedCpf = !string.IsNullOrWhiteSpace(request.Cpf)
             ? System.Text.RegularExpressions.Regex.Replace(request.Cpf, @"\D", "")
             : null;
 
-        // Verificar unicidade do CPF se mudou
-        if (normalizedCpf != null && normalizedCpf.Length == 11 && normalizedCpf != customer.Cpf)
+        // Verificar unicidade do CPF/CNPJ se mudou
+        if (!string.IsNullOrWhiteSpace(normalizedCpf) && normalizedCpf != customer.Cpf)
         {
             var cpfExists = await _dbContext.Customers
                 .AnyAsync(c => c.TenantId == tenantId && c.Cpf == normalizedCpf && c.Id != id && c.DeletedAt == null, cancellationToken);
 
             if (cpfExists)
             {
-                return BadRequest(new { message = "CPF já cadastrado neste tenant." });
+                return Conflict(new { message = "CPF/CNPJ já cadastrado neste tenant." });
             }
         }
 
-        customer.Name = request.Name;
-        customer.Cpf = normalizedCpf;
-        customer.Rg = request.Rg;
-        customer.BirthDate = request.BirthDate;
-        customer.Gender = request.Gender;
-        customer.Email = request.Email;
-        customer.Phone = request.Phone;
-        customer.Whatsapp = request.Whatsapp;
-        customer.Address = request.Address;
-        customer.Tags = request.Tags;
-        customer.Notes = request.Notes;
-        customer.InsuranceId = request.InsuranceId;
-        customer.CustomerType = request.CustomerType;
-        customer.UpdatedAt = DateTimeOffset.UtcNow;
+        var isRelational = _dbContext.Database.IsRelational();
+        await using var transaction = isRelational ? await _dbContext.Database.BeginTransactionAsync(cancellationToken) : null;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            customer.Name = request.Name.Trim();
+            customer.Cpf = normalizedCpf;
+            customer.Rg = request.Rg?.Trim();
+            customer.BirthDate = request.BirthDate;
+            customer.Gender = request.Gender?.Trim();
+            customer.Email = request.Email?.Trim().ToLowerInvariant();
+            customer.Phone = request.Phone?.Trim();
+            customer.Whatsapp = request.Whatsapp?.Trim();
+            customer.Address = request.Address?.Trim();
+            customer.Tags = request.Tags;
+            customer.Notes = request.Notes?.Trim();
+            customer.InsuranceId = request.InsuranceId;
+            customer.CustomerType = request.CustomerType?.Trim() ?? customer.CustomerType;
+            customer.UpdatedAt = DateTimeOffset.UtcNow;
+
+            _dbContext.AuditEvents.Add(new AuditEvent
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                OccurredAt = DateTimeOffset.UtcNow,
+                ActorUserId = actorUserId,
+                BranchId = customer.OriginBranchId,
+                Action = "customer.updated",
+                EntityType = "Customer",
+                EntityId = customer.Id,
+                Source = "CustomersController.Update",
+                Metadata = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    customer.Name,
+                    customer.Cpf
+                })
+            });
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            if (transaction != null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+        }
+        catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("ux_customers_tenant_cpf") == true || ex.Message.Contains("ux_customers_tenant_cpf"))
+        {
+            if (transaction != null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+            return Conflict(new { message = "CPF/CNPJ já cadastrado neste tenant." });
+        }
+        catch
+        {
+            if (transaction != null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+            throw;
+        }
 
         var dto = new CustomerDto
         {
@@ -270,9 +405,11 @@ public sealed class CustomersController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [RequirePermission(Permissions.Customers.Delete)]
     public async Task<ActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var actorUserId = TenantUserResolver.GetUserId(User);
 
         var customer = await _dbContext.Customers
             .FirstOrDefaultAsync(c => c.Id == id && c.TenantId == tenantId && c.DeletedAt == null, cancellationToken);
@@ -284,6 +421,19 @@ public sealed class CustomersController : ControllerBase
 
         customer.DeletedAt = DateTimeOffset.UtcNow;
         customer.UpdatedAt = DateTimeOffset.UtcNow;
+
+        _dbContext.AuditEvents.Add(new AuditEvent
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            OccurredAt = DateTimeOffset.UtcNow,
+            ActorUserId = actorUserId,
+            BranchId = customer.OriginBranchId,
+            Action = "customer.deleted",
+            EntityType = "Customer",
+            EntityId = customer.Id,
+            Source = "CustomersController.Delete"
+        });
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
 import { RegistryHeader } from "@/components/registry/RegistryHeader";
@@ -13,6 +14,15 @@ import { RegistryPagination } from "@/components/registry/RegistryPagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { usePermissions } from "@/hooks/usePermissions";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from "@/components/ui/dialog";
 
 type DiscountTableDto = {
   id: string;
@@ -79,6 +89,9 @@ function toOptionalDecimal(value: string) {
 
 export default function DiscountTablesRegistryPage() {
   const router = useRouter();
+  const { can } = usePermissions();
+  const canDelete = can("pricing.tables.manage") || can("customers.delete");
+  const canCreate = can("pricing.tables.manage") || can("customers.create");
 
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<DiscountTableDto[]>([]);
@@ -97,6 +110,7 @@ export default function DiscountTablesRegistryPage() {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -278,184 +292,217 @@ export default function DiscountTablesRegistryPage() {
     }
   };
 
+  if (drawerOpen) {
+    return (
+      <>
+        <RegistryPageLayout
+          header={
+            <RegistryHeader
+              title={drawerMode === "edit" ? "Editar tabela" : "Nova tabela"}
+              subtitle="Configuração geral da tabela de desconto."
+              actions={
+                <RegistryActionsBar
+                  onBack={() => setDrawerOpen(false)}
+                  onSave={save}
+                  isSaving={saving}
+                />
+              }
+              breadcrumbs={[
+                { label: "Dashboard", href: "/dashboard" },
+                { label: "Cadastros", href: "/cadastros" },
+                { label: "Clientes", href: "/cadastros/clientes" },
+                { label: "Tabelas de desconto", href: "/cadastros/clientes" },
+                { label: drawerMode === "edit" ? "Editar" : "Novo" }
+              ]}
+            />
+          }
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex gap-3">
+                <Button variant="outline" onClick={() => setDrawerOpen(false)}>
+                  Cancelar
+                </Button>
+                {drawerMode === "edit" && canDelete && (
+                  <Button variant="destructive" onClick={() => setShowDeleteConfirm(true)} disabled={deleting}>
+                    Excluir
+                  </Button>
+                )}
+              </div>
+              <span className="text-xs text-muted-foreground">Use “Salvar” no topo.</span>
+            </div>
+          }
+        >
+          <div className="max-w-4xl mx-auto space-y-4">
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+              <h3 className="text-sm font-semibold text-slate-855 border-b pb-2 mb-2">Informações da Tabela</h3>
+              
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-muted-foreground">Nome</label>
+                <Input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-muted-foreground">Descrição</label>
+                <Input value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} placeholder="Opcional" />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-muted-foreground">Status</label>
+                <select
+                  value={form.active ? "active" : "inactive"}
+                  onChange={(e) => setForm((p) => ({ ...p, active: e.target.value === "active" }))}
+                  className="flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-black/[0.08] bg-white py-2 pr-2.5 pl-3 text-sm font-medium text-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none hover:bg-[#f9fafb] hover:border-black/[0.12] focus-visible:border-primary/40 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
+                >
+                  <option value="active">Ativo</option>
+                  <option value="inactive">Inativo</option>
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setForm((p) => ({ ...p, requiresApproval: !p.requiresApproval }))}
+                  className={cn(
+                    "flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-all",
+                    form.requiresApproval
+                      ? "border-amber-500/30 bg-amber-500/10 text-amber-800"
+                      : "border-black/[0.10] bg-white text-zinc-900 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
+                  )}
+                >
+                  <span>Exigir aprovação do gerente acima do limite</span>
+                  <span>{form.requiresApproval ? "Sim" : "Não"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </RegistryPageLayout>
+
+        {/* Modal de Confirmação de Exclusão */}
+        <Dialog
+          open={showDeleteConfirm}
+          onOpenChange={(open) => {
+            if (!open && !deleting) setShowDeleteConfirm(false);
+          }}
+        >
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-destructive font-semibold">Excluir Tabela de Desconto</DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground pt-2">
+                Tem certeza de que deseja excluir a tabela de desconto{" "}
+                <strong className="text-foreground">{editing?.name}</strong>?
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="mt-4 flex items-center justify-end gap-2">
+              <Button
+                variant="outline"
+                disabled={deleting}
+                onClick={() => setShowDeleteConfirm(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={deleting}
+                onClick={async () => {
+                  await remove();
+                  setShowDeleteConfirm(false);
+                }}
+              >
+                {deleting ? "Excluindo..." : "Sim, excluir"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
+
   return (
     <RegistryPageLayout
       header={
         <RegistryHeader
           title="Tabelas de desconto"
-          subtitle="Cadastre tabelas de desconto (sem regras/vínculos nesta tela inicial)."
+          subtitle="Tabelas gerais de descontos para produtos e serviços."
+          actions={<RegistryActionsBar onBack={() => router.push("/cadastros")} onNew={openCreate} />}
           breadcrumbs={[
+            { label: "Dashboard", href: "/dashboard" },
             { label: "Cadastros", href: "/cadastros" },
             { label: "Clientes", href: "/cadastros/clientes" },
             { label: "Tabelas de desconto" }
           ]}
         />
       }
-      actionsBar={<RegistryActionsBar onNew={openCreate} />}
     >
-      <RegistryFiltersBar>
-        <div className="flex flex-wrap gap-2 items-center justify-between">
-          <div className="flex gap-2">
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome" className="w-[340px]" />
-            <select
-              value={activeFilter}
-              onChange={(e) => setActiveFilter(e.target.value as any)}
-              className="h-10 rounded-xl border border-black/[0.08] bg-white px-3 text-sm shadow-sm dark:border-white/[0.10] dark:bg-white/[0.05]"
+      <div className="space-y-4">
+        <RegistryFiltersBar>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[260px] flex-1">
+              <Input
+                value={query}
+                placeholder="Buscar tabela..."
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </div>
+            <div className="w-[220px]">
+              <select
+                value={activeFilter}
+                onChange={(e) => {
+                  setActiveFilter(e.target.value as any);
+                  setPage(1);
+                }}
+                className="flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-black/[0.08] bg-white py-2 pr-2.5 pl-3 text-sm font-medium text-zinc-900 whitespace-nowrap shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none select-none hover:bg-[#f9fafb] hover:border-black/[0.12] focus-visible:border-primary/40 focus-visible:shadow-[0_0_0_3px_rgba(249,115,22,0.15),0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100 dark:hover:bg-white/[0.08]"
+              >
+                <option value="all">Todos os status</option>
+                <option value="active">Ativo</option>
+                <option value="inactive">Inativo</option>
+              </select>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setQuery("");
+                setActiveFilter("all");
+                setPage(1);
+                toast.success("Filtros limpos");
+              }}
             >
-              <option value="all">Todos</option>
-              <option value="active">Ativos</option>
-              <option value="inactive">Inativos</option>
-            </select>
+              Limpar
+            </Button>
           </div>
+        </RegistryFiltersBar>
 
-          <div className="text-xs text-muted-foreground">
-            {loading ? "Carregando..." : `${rows.length} registros`}
-          </div>
+        <RegistryListTable
+          columns={columns as any}
+          data={tableRows as any}
+          rowKey={(r: any) => String(r.id)}
+          isLoading={loading}
+          onRowClick={(row: any) => openEdit(String(row.id))}
+        />
+
+        <div className="flex items-center justify-between gap-4 mt-4">
+          <RegistryPagination
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            onPageChange={(nextPage) => setPage(nextPage)}
+          />
+          <select
+            value={pageSize}
+            onChange={(e) => {
+              setPageSize(Number(e.target.value));
+              setPage(1);
+            }}
+            className="h-9 rounded-xl border border-black/[0.08] bg-white px-3 text-sm shadow-sm dark:border-white/[0.10] dark:bg-white/[0.05]"
+          >
+            <option value="10">10 / pág.</option>
+            <option value="20">20 / pág.</option>
+            <option value="50">50 / pág.</option>
+          </select>
         </div>
-      </RegistryFiltersBar>
-
-      <RegistryListTable
-        isLoading={loading}
-        columns={columns as any}
-        data={tableRows as any}
-        rowKey={(row: any) => String(row.id)}
-        onRowClick={(row: any) => openEdit(String(row.id))}
-      />
-
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <RegistryPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} />
-        <select
-          value={String(pageSize)}
-          onChange={(e) => {
-            setPageSize(Number(e.target.value));
-            setPage(1);
-          }}
-          className="h-9 rounded-xl border border-black/[0.08] bg-white px-3 text-sm shadow-sm dark:border-white/[0.10] dark:bg-white/[0.05]"
-        >
-          <option value="10">10 / pág.</option>
-          <option value="20">20 / pág.</option>
-          <option value="50">50 / pág.</option>
-        </select>
       </div>
-
-      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent className="sm:max-w-[720px]">
-          <SheetHeader>
-            <SheetTitle>{drawerMode === "edit" ? "Editar tabela" : "Nova tabela"}</SheetTitle>
-            <SheetDescription>Configuração geral da tabela de desconto.</SheetDescription>
-          </SheetHeader>
-
-          <div className="px-4 pb-2 space-y-4">
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Nome</label>
-              <Input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Descrição</label>
-              <Input value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Escopo</label>
-                <select
-                  value={form.scope}
-                  onChange={(e) => setForm((p) => ({ ...p, scope: e.target.value }))}
-                  className="h-10 w-full rounded-xl border border-black/[0.08] bg-white px-3 text-sm shadow-sm dark:border-white/[0.10] dark:bg-white/[0.05]"
-                >
-                  <option value="commercial">Comercial</option>
-                </select>
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Tipo de desconto</label>
-                <select
-                  value={form.discountType}
-                  onChange={(e) => setForm((p) => ({ ...p, discountType: e.target.value as any }))}
-                  className="h-10 w-full rounded-xl border border-black/[0.08] bg-white px-3 text-sm shadow-sm dark:border-white/[0.10] dark:bg-white/[0.05]"
-                >
-                  <option value="percentage">Percentual</option>
-                  <option value="fixed_value">Valor fixo</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Valor</label>
-                <Input value={form.discountValue} onChange={(e) => setForm((p) => ({ ...p, discountValue: e.target.value }))} placeholder="Ex.: 10 ou 25,5" />
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Ativo</label>
-                <select
-                  value={form.active ? "yes" : "no"}
-                  onChange={(e) => setForm((p) => ({ ...p, active: e.target.value === "yes" }))}
-                  className="h-10 w-full rounded-xl border border-black/[0.08] bg-white px-3 text-sm shadow-sm dark:border-white/[0.10] dark:bg-white/[0.05]"
-                >
-                  <option value="yes">Sim</option>
-                  <option value="no">Não</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Vigência inicial</label>
-                <Input type="date" value={form.validFrom} onChange={(e) => setForm((p) => ({ ...p, validFrom: e.target.value }))} />
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Vigência final</label>
-                <Input type="date" value={form.validUntil} onChange={(e) => setForm((p) => ({ ...p, validUntil: e.target.value }))} />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Acumulativo</label>
-                <select
-                  value={form.isCumulative ? "yes" : "no"}
-                  onChange={(e) => setForm((p) => ({ ...p, isCumulative: e.target.value === "yes" }))}
-                  className="h-10 w-full rounded-xl border border-black/[0.08] bg-white px-3 text-sm shadow-sm dark:border-white/[0.10] dark:bg-white/[0.05]"
-                >
-                  <option value="no">Não</option>
-                  <option value="yes">Sim</option>
-                </select>
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Exige aprovação</label>
-                <select
-                  value={form.requiresApproval ? "yes" : "no"}
-                  onChange={(e) => setForm((p) => ({ ...p, requiresApproval: e.target.value === "yes" }))}
-                  className="h-10 w-full rounded-xl border border-black/[0.08] bg-white px-3 text-sm shadow-sm dark:border-white/[0.10] dark:bg-white/[0.05]"
-                >
-                  <option value="no">Não</option>
-                  <option value="yes">Sim</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <SheetFooter>
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                {drawerMode === "edit" ? (
-                  <Button variant="destructive" onClick={() => void remove()} disabled={deleting}>
-                    {deleting ? "Excluindo..." : "Excluir"}
-                  </Button>
-                ) : null}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" onClick={() => setDrawerOpen(false)}>
-                  Cancelar
-                </Button>
-                <Button onClick={() => void save()} disabled={saving}>
-                  {saving ? "Salvando..." : "Salvar"}
-                </Button>
-              </div>
-            </div>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
     </RegistryPageLayout>
   );
 }

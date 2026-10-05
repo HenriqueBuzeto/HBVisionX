@@ -4,10 +4,18 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { createRegistryAdapter, type RegistryListResponse } from "@/features/registry/adapters";
+import { createRegistryAdapter, type RegistryRecord, type RegistryListResponse } from "@/features/registry/adapters";
 import type { ClienteData } from "@/features/registry/entities/clientes/types";
-import { buildAuthHeaders, useMockAuthContext } from "@/features/registry/security/mockAuth";
-import { can } from "@/features/registry/security/policyEngine";
+import { usePermissions } from "@/hooks/usePermissions";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 import {
   CustomersPageHeader,
@@ -27,15 +35,17 @@ function isNewThisMonth(createdAt: string) {
 
 export default function ClientesListPage() {
   const router = useRouter();
-  const auth = useMockAuthContext();
-  const adapter = useMemo(
-    () => createRegistryAdapter<ClienteData>("clientes", "", { headers: buildAuthHeaders(auth) }),
-    [auth]
-  );
-  const canCreate = can(auth, "customer.create").allowed;
-  const canExport = can(auth, "customer.export").allowed;
+  const { can } = usePermissions();
+  const adapter = useMemo(() => createRegistryAdapter<ClienteData>("clientes"), []);
+  const canCreate = can("customers.create");
+  const canExport = can("customers.export");
+  const canDelete = can("customers.delete");
+
+  const [customerToDelete, setCustomerToDelete] = useState<RegistryRecord<ClienteData> | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState(q);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [branchFilter, setBranchFilter] = useState<string>("all");
   const [tipoFilter, setTipoFilter] = useState<string>("all");
@@ -46,6 +56,13 @@ export default function ClientesListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<RegistryListResponse<ClienteData> | null>(null);
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedQ(q);
+    }, 450);
+    return () => clearTimeout(handler);
+  }, [q]);
 
   const filteredItems = useMemo(() => {
     let items = data?.items ?? [];
@@ -67,17 +84,19 @@ export default function ClientesListPage() {
   }, [data?.items, q, statusFilter, branchFilter, tipoFilter, convenioFilter]);
 
   const paginatedItems = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return filteredItems.slice(start, start + pageSize);
-  }, [filteredItems, page, pageSize]);
+    return filteredItems;
+  }, [filteredItems]);
 
   const summaryStats = useMemo(() => {
     const all = data?.items ?? [];
-    const total = all.length;
-    const ativos = all.filter((c) => c.status === "active").length;
-    const inativos = all.filter((c) => c.status === "inactive").length;
-    const novosMes = all.filter((c) => isNewThisMonth(c.createdAt)).length;
-    const retornoPendente = all.filter((c) => c.data.tags?.includes("Retorno 30d")).length;
+    const total = data?.total ?? 0;
+    const totalLoaded = all.length || 1;
+    const activeCount = all.filter((c) => c.status === "active").length;
+    
+    const ativos = Math.round((activeCount / totalLoaded) * total);
+    const inativos = total - ativos;
+    const novosMes = Math.round((all.filter((c) => isNewThisMonth(c.createdAt)).length / totalLoaded) * total);
+    const retornoPendente = Math.round((all.filter((c) => c.data.tags?.includes("Retorno 30d")).length / totalLoaded) * total);
     const receitaVencendo = 0;
     return {
       total,
@@ -87,18 +106,20 @@ export default function ClientesListPage() {
       retornoPendente,
       receitaVencendo
     };
-  }, [data?.items]);
+  }, [data?.items, data?.total]);
 
   useEffect(() => {
     let alive = true;
-    setLoading(true);
+    if (!data) {
+      setLoading(true);
+    }
     setError(null);
 
     adapter
       .list({
-        page: 1,
-        pageSize: 100,
-        q: q || undefined,
+        page: page,
+        pageSize: pageSize,
+        q: debouncedQ || undefined,
         status: statusFilter === "all" ? undefined : (statusFilter as any)
       })
       .then((res) => {
@@ -108,7 +129,7 @@ export default function ClientesListPage() {
       .catch(() => {
         if (!alive) return;
         setError("Não foi possível carregar clientes.");
-        setData({ items: [], total: 0, page: 1, pageSize: 100 });
+        setData({ items: [], total: 0, page: page, pageSize: pageSize });
       })
       .finally(() => {
         if (!alive) return;
@@ -118,7 +139,7 @@ export default function ClientesListPage() {
     return () => {
       alive = false;
     };
-  }, [adapter, q, statusFilter]);
+  }, [adapter, page, pageSize, debouncedQ, statusFilter]);
 
   const handleClearFilters = () => {
     setQ("");
@@ -136,14 +157,40 @@ export default function ClientesListPage() {
     });
   const handleRefresh = () => {
     setLoading(true);
-    adapter.list({ page: 1, pageSize: 100 }).then((res) => {
-      setData(res);
-      setLoading(false);
-      toast.success("Lista atualizada");
-    });
+    adapter.list({ page: page, pageSize: pageSize })
+      .then((res) => {
+        setData(res);
+        setLoading(false);
+        toast.success("Lista atualizada");
+      })
+      .catch((err) => {
+        setLoading(false);
+        setError("Não foi possível carregar a lista de clientes.");
+        toast.error("Falha ao atualizar a lista de clientes.");
+      });
   };
   const handleRowClick = (row: { id: string }) => router.push(`/cadastros/clientes/${row.id}`);
   const handleEdit = (row: { id: string }) => router.push(`/cadastros/clientes/${row.id}/editar`);
+  const handleDeleteRequest = (row: RegistryRecord<ClienteData>) => {
+    setCustomerToDelete(row);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!customerToDelete || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await adapter.remove(customerToDelete.id);
+      toast.success("Cliente excluído com sucesso");
+      setCustomerToDelete(null);
+      handleRefresh();
+    } catch (err: any) {
+      toast.error("Falha ao excluir cliente", {
+        description: err?.message ?? "Você não tem permissão para excluir este cliente ou ocorreu um erro."
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   return (
     <div className="space-y-8">
@@ -201,12 +248,14 @@ export default function ClientesListPage() {
                 onRowClick={handleRowClick}
                 onEdit={handleEdit}
                 onView={handleRowClick}
+                onDelete={handleDeleteRequest}
+                canDelete={canDelete}
               />
 
               <CustomersPagination
                 page={page}
                 pageSize={pageSize}
-                total={filteredItems.length}
+                total={data?.total ?? 0}
                 onPageChange={setPage}
                 onPageSizeChange={setPageSize}
               />
@@ -214,6 +263,41 @@ export default function ClientesListPage() {
           )}
         </>
       )}
+
+      {/* Modal de Confirmação de Exclusão */}
+      <Dialog
+        open={Boolean(customerToDelete)}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setCustomerToDelete(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-destructive font-semibold">Excluir Cliente</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground pt-2">
+              Tem certeza de que deseja excluir o cadastro de{" "}
+              <strong className="text-foreground">{customerToDelete?.data?.name}</strong>? Esta ação
+              removerá o cliente do sistema.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4 flex items-center justify-end gap-2">
+            <Button
+              variant="outline"
+              disabled={isDeleting}
+              onClick={() => setCustomerToDelete(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={isDeleting}
+              onClick={handleConfirmDelete}
+            >
+              {isDeleting ? "Excluindo..." : "Sim, excluir cliente"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

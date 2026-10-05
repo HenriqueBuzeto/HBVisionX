@@ -19,7 +19,17 @@ type BranchListItem = {
   createdAt: string;
 };
 
+import { RouteGuard } from "@/components/security/RouteGuard";
+
 export default function SettingsBranchesPage() {
+  return (
+    <RouteGuard permission="admin.branches.manage">
+      <SettingsBranchesContent />
+    </RouteGuard>
+  );
+}
+
+function SettingsBranchesContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<BranchListItem[]>([]);

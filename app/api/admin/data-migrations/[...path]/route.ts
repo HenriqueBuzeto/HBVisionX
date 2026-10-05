@@ -2,8 +2,10 @@ import { jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 import { fetchBackendJson, fetchBackendRaw } from "@/app/api/_proxy/backendFetch";
 
 function joinPath(segments: string[] | undefined) {
-  const safe = (segments ?? []).map((s) => String(s).replace(/^\/+|\/+$/g, "")).filter(Boolean);
-  return `/admin/data-migrations/${safe.join("/")}`;
+  const safe = (segments ?? [])
+    .map((s) => String(s).replace(/^\/+|\/+$/g, ""))
+    .filter(Boolean);
+  return `/api/admin/data-migrations${safe.length > 0 ? "/" + safe.join("/") : ""}`;
 }
 
 function pickBranchId(headers: Headers) {
@@ -14,7 +16,7 @@ async function proxyJson(request: Request, backendPath: string) {
   const url = new URL(request.url);
   const query = new URLSearchParams(url.searchParams);
   const method = request.method;
-  const body = method === "GET" || method === "HEAD" ? undefined : await request.json().catch(() => null);
+  const body = method === "GET" || method === "HEAD" || method === "DELETE" ? undefined : await request.json().catch(() => undefined);
 
   const { res, payload } = await fetchBackendJson({
     path: backendPath,
@@ -35,17 +37,18 @@ async function proxyJson(request: Request, backendPath: string) {
 }
 
 async function proxyMultipart(request: Request, backendPath: string) {
-  const formData = await request.formData();
   const branchId = pickBranchId(request.headers);
+  const contentType = request.headers.get("content-type") ?? "";
 
   const { res, payload } = await fetchBackendRaw({
     path: backendPath,
     method: request.method,
     requestHeaders: request.headers,
     headers: {
-      ...(branchId ? { "X-Branch-Id": branchId } : {})
+      ...(branchId ? { "X-Branch-Id": branchId } : {}),
+      ...(contentType ? { "Content-Type": contentType } : {})
     },
-    body: formData as any
+    body: request.body as any
   });
 
   if (res.ok) {
@@ -73,5 +76,11 @@ export async function POST(request: Request, ctx: { params: Promise<{ path?: str
     return proxyMultipart(request, backendPath);
   }
 
+  return proxyJson(request, backendPath);
+}
+
+export async function DELETE(request: Request, ctx: { params: Promise<{ path?: string[] }> }) {
+  const params = await ctx.params;
+  const backendPath = joinPath(params.path);
   return proxyJson(request, backendPath);
 }

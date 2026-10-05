@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -11,6 +11,10 @@ namespace OticaSaas.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("DROP TABLE IF EXISTS financial_payables CASCADE;");
+            migrationBuilder.Sql("DROP TABLE IF EXISTS financial_receivables CASCADE;");
+            migrationBuilder.Sql("DROP TABLE IF EXISTS financial_receivable_sequences CASCADE;");
+
             migrationBuilder.CreateTable(
                 name: "financial_payables",
                 columns: table => new
@@ -140,6 +144,39 @@ namespace OticaSaas.Infrastructure.Migrations
                 name: "ix_financial_receivables_tenant_id",
                 table: "financial_receivables",
                 column: "tenant_id");
+
+            migrationBuilder.CreateTable(
+                name: "financial_receivable_sequences",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uuid", nullable: false, defaultValueSql: "gen_random_uuid()"),
+                    tenant_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    branch_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    year = table.Column<int>(type: "integer", nullable: false),
+                    prefix = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false, defaultValue: "REC"),
+                    next_number = table.Column<int>(type: "integer", nullable: false, defaultValue: 1),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()"),
+                    created_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()"),
+                    updated_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    deleted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_financial_receivable_sequences", x => x.id);
+                    table.ForeignKey(
+                        name: "FK_financial_receivable_sequences_branches_branch_id",
+                        column: x => x.branch_id,
+                        principalTable: "branches",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateIndex(
+                name: "ux_financial_receivable_sequences_tenant_branch_year",
+                table: "financial_receivable_sequences",
+                columns: new[] { "tenant_id", "branch_id", "year" },
+                unique: true);
         }
 
         /// <inheritdoc />

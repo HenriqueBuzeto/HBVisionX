@@ -45,14 +45,24 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.MfaEnabled)
             .HasDefaultValue(false);
 
+        builder.Property(x => x.IsTenantDirector)
+            .HasDefaultValue(false);
+
+        builder.Property(x => x.AuthRevision)
+            .HasDefaultValue(1);
+
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
 
         builder.HasIndex(x => x.TenantId)
             .HasDatabaseName("ix_users_tenant_id");
 
+        builder.HasIndex(x => new { x.TenantId, x.IsTenantDirector })
+            .HasDatabaseName("ix_users_tenant_director");
+
         builder.HasIndex(x => new { x.TenantId, x.Status })
             .HasDatabaseName("ix_users_tenant_status");
+
 
         builder.HasIndex(x => new { x.TenantId, x.IsLocked })
             .HasDatabaseName("ix_users_tenant_locked");

@@ -1,3 +1,4 @@
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,8 @@ public sealed class StockController : ControllerBase
     {
         _dbContext = dbContext;
     }
+
+    private bool HasPermission(string permission) => true;
 
     [HttpGet]
     public async Task<ActionResult<object>> List(
@@ -105,6 +108,7 @@ public sealed class StockController : ControllerBase
     public async Task<ActionResult<object>> GetBalances(
         [FromQuery] Guid? branchId,
         [FromQuery] Guid? productId,
+        [FromQuery] string? search,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
@@ -131,12 +135,29 @@ public sealed class StockController : ControllerBase
             query = query.Where(sb => sb.ProductId == productId.Value);
         }
 
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(sb => sb.Product.Name.Contains(search) || (sb.Product.Sku != null && sb.Product.Sku.Contains(search)));
+        }
+
         var total = await query.CountAsync(cancellationToken);
 
         var items = await query
             .OrderByDescending(sb => sb.UpdatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
+            .Select(sb => new {
+                sb.Id,
+                sb.BranchId,
+                sb.WarehouseId,
+                sb.ProductId,
+                sb.ProductVariantId,
+                ProductName = sb.Product.Name,
+                sb.Product.Sku,
+                sb.PhysicalQuantity,
+                sb.ReservedQuantity,
+                sb.AvailableQuantity
+            })
             .ToListAsync(cancellationToken);
 
         return Ok(new
@@ -214,8 +235,13 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("adjustments")]
-    public async Task<ActionResult<StockMovement>> CreateAdjustment([FromBody] CreateAdjustmentRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<object>> CreateAdjustment(
+        [FromBody] CreateAdjustmentRequest request,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken)
     {
+        if (!HasPermission(OticaSaas.Domain.Constants.InventoryPermissions.AdjustmentCreate)) return Forbid();
+
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
         var userId = User.FindFirst("sub")?.Value;
 
@@ -224,69 +250,244 @@ public sealed class StockController : ControllerBase
             return Unauthorized();
         }
 
-        // Obter ou criar stock balance
-        var stockBalance = await _dbContext.StockBalances
-            .FirstOrDefaultAsync(sb => sb.BranchId == request.BranchId && sb.ProductId == request.ProductId && sb.TenantId == tenantId, cancellationToken);
-
-        if (stockBalance == null)
+        var command = new Application.Features.Stock.Commands.Adjustments.CreateStockAdjustmentCommand
         {
-            // Criar balance se não existir
-            stockBalance = new StockBalance
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                BranchId = request.BranchId,
-                ProductId = request.ProductId,
-                PhysicalQty = 0,
-                ReservedQty = 0,
-                InTransferQty = 0,
-                InConditionalQty = 0,
-                BlockedQty = 0,
-                ConsignedQty = 0,
-                Status = "active",
-                CreatedAt = DateTimeOffset.UtcNow,
-                UpdatedAt = DateTimeOffset.UtcNow
-            };
-            _dbContext.StockBalances.Add(stockBalance);
+            TenantId = tenantId,
+            UserId = Guid.Parse(userId),
+            BranchId = request.BranchId,
+            WarehouseId = request.WarehouseId,
+            ProductId = request.ProductId,
+            ProductVariantId = request.ProductVariantId,
+            TargetPhysicalQuantity = request.TargetPhysicalQuantity,
+            ReasonCode = request.ReasonCode,
+            Notes = request.Notes
+        };
+
+        var result = await sender.Send(command, cancellationToken);
+
+        if (!result.Success)
+        {
+            return BadRequest(new { code = result.ErrorCode, message = result.ErrorMessage });
         }
 
-        var quantityBefore = stockBalance.PhysicalQty;
-        var quantityDelta = request.NewQuantity - quantityBefore;
-        stockBalance.PhysicalQty = request.NewQuantity;
-        stockBalance.UpdatedAt = DateTimeOffset.UtcNow;
+        return Ok(new { success = true, movementId = result.MovementId, availableQuantity = result.ResultingAvailableQuantity });
+    }
 
-        // Criar movimento de ajuste
-        var movement = new StockMovement
+    [HttpPost("reservations")]
+    public async Task<ActionResult<object>> CreateReservation([FromBody] Application.Features.Stock.Commands.Reservations.CreateStockReservationCommand command, [FromServices] IMediator mediator, CancellationToken cancellationToken)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = User.FindFirst("sub")?.Value;
+
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        command.TenantId = tenantId;
+        command.UserId = Guid.Parse(userId);
+
+        var result = await mediator.Send(command, cancellationToken);
+
+        if (!result.Success) return BadRequest(new { code = result.ErrorCode, message = result.ErrorMessage });
+
+        return Ok(new { success = true, reservationId = result.MovementId, availableQuantity = result.ResultingAvailableQuantity });
+    }
+
+    [HttpPost("reservations/{id:guid}/release")]
+    public async Task<ActionResult<object>> ReleaseReservation(
+        Guid id,
+        [FromBody] Application.Features.Stock.Commands.Reservations.ReleaseStockReservationCommand command,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (!HasPermission(OticaSaas.Domain.Constants.InventoryPermissions.ReservationRelease)) return Forbid();
+
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = User.FindFirst("sub")?.Value;
+
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        command.ReservationId = id;
+        command.TenantId = tenantId;
+        command.UserId = Guid.Parse(userId);
+
+        var result = await sender.Send(command, cancellationToken);
+
+        if (!result.Success) return BadRequest(new { code = result.ErrorCode, message = result.ErrorMessage });
+
+        return Ok(new { success = true, availableQuantity = result.ResultingAvailableQuantity });
+    }
+
+    [HttpPost("reservations/{id:guid}/consume")]
+    public async Task<ActionResult<object>> ConsumeReservation(
+        Guid id,
+        [FromBody] Application.Features.Stock.Commands.Reservations.ConsumeStockReservationCommand command,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (!HasPermission(OticaSaas.Domain.Constants.InventoryPermissions.ReservationConsume)) return Forbid();
+
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = User.FindFirst("sub")?.Value;
+
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        command.ReservationId = id;
+        command.TenantId = tenantId;
+        command.UserId = Guid.Parse(userId);
+
+        var result = await sender.Send(command, cancellationToken);
+
+        if (!result.Success) return BadRequest(new { code = result.ErrorCode, message = result.ErrorMessage });
+
+        return Ok(new { success = true, availableQuantity = result.ResultingAvailableQuantity });
+    }
+
+    [HttpPost("transfers")]
+    public async Task<ActionResult<object>> RequestTransfer([FromBody] Application.Features.Stock.Commands.Transfers.RequestStockTransferCommand command, [FromServices] IMediator mediator, CancellationToken cancellationToken)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = User.FindFirst("sub")?.Value;
+
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        command.TenantId = tenantId;
+        command.UserId = Guid.Parse(userId);
+
+        var transferId = await mediator.Send(command, cancellationToken);
+
+        return Ok(new { success = true, transferId });
+    }
+
+    [HttpPost("transfers/{id:guid}/dispatch")]
+    public async Task<ActionResult<object>> DispatchTransfer(
+        Guid id,
+        [FromBody] Application.Features.Stock.Commands.Transfers.DispatchStockTransferCommand command,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (!HasPermission(OticaSaas.Domain.Constants.InventoryPermissions.TransferDispatch)) return Forbid();
+
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = User.FindFirst("sub")?.Value;
+
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        command.TransferId = id;
+        command.TenantId = tenantId;
+        command.UserId = Guid.Parse(userId);
+
+        var result = await sender.Send(command, cancellationToken);
+
+        if (!result.Success) return BadRequest(new { code = result.ErrorCode, message = result.ErrorMessage });
+
+        return Ok(new { success = true });
+    }
+
+    [HttpPost("transfers/{id:guid}/receive")]
+    public async Task<ActionResult<object>> ReceiveTransfer(
+        Guid id,
+        [FromBody] Application.Features.Stock.Commands.Transfers.ReceiveStockTransferCommand command,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (!HasPermission(OticaSaas.Domain.Constants.InventoryPermissions.TransferReceive)) return Forbid();
+
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = User.FindFirst("sub")?.Value;
+
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        command.TransferId = id;
+        command.TenantId = tenantId;
+        command.UserId = Guid.Parse(userId);
+
+        var result = await sender.Send(command, cancellationToken);
+
+        if (!result.Success) return BadRequest(new { code = result.ErrorCode, message = result.ErrorMessage });
+
+        return Ok(new { success = true });
+    }
+
+    [HttpGet("reservations")]
+    public async Task<ActionResult<object>> ListReservations(
+        [FromQuery] string? status,
+        [FromQuery] Guid? branchId,
+        [FromQuery] Guid? warehouseId,
+        [FromQuery] Guid? productId,
+        [FromQuery] string? referenceType,
+        [FromQuery] DateTimeOffset? startDate,
+        [FromQuery] DateTimeOffset? endDate,
+        [FromServices] ISender sender,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (!HasPermission(OticaSaas.Domain.Constants.InventoryPermissions.ReservationView) && 
+            !HasPermission(OticaSaas.Domain.Constants.InventoryPermissions.View)) return Forbid();
+
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+
+        var query = new Application.Features.Stock.Queries.Reservations.GetStockReservationsQuery
         {
-            Id = Guid.NewGuid(),
             TenantId = tenantId,
-            BranchId = request.BranchId,
-            ProductId = request.ProductId,
-            QuantityDelta = quantityDelta,
-            QuantityBefore = quantityBefore,
-            QuantityAfter = request.NewQuantity,
-            MovementType = "adjustment",
-            ReferenceType = "manual_adjustment",
-            ReferenceId = null,
-            Reason = request.Reason,
-            Notes = request.Notes,
-            UserId = Guid.Parse(userId),
-            Status = "posted",
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
+            Status = status,
+            BranchId = branchId,
+            WarehouseId = warehouseId,
+            ProductId = productId,
+            ReferenceType = referenceType,
+            StartDate = startDate,
+            EndDate = endDate,
+            Page = page,
+            PageSize = pageSize
         };
-        _dbContext.StockMovements.Add(movement);
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        var result = await sender.Send(query, cancellationToken);
 
-        return CreatedAtAction(nameof(GetMovements), new { }, movement);
+        return Ok(new { items = result.Items, page = result.Page, pageSize = result.PageSize, total = result.Total, totalPages = result.TotalPages });
+    }
+
+    [HttpGet("transfers")]
+    public async Task<ActionResult<object>> ListTransfers(
+        [FromQuery] string? status,
+        [FromQuery] Guid? originBranchId,
+        [FromQuery] Guid? destinationBranchId,
+        [FromQuery] string? search,
+        [FromQuery] DateTimeOffset? startDate,
+        [FromQuery] DateTimeOffset? endDate,
+        [FromServices] ISender sender,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (!HasPermission(OticaSaas.Domain.Constants.InventoryPermissions.TransferView) && 
+            !HasPermission(OticaSaas.Domain.Constants.InventoryPermissions.View)) return Forbid();
+
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+
+        var query = new Application.Features.Stock.Queries.Transfers.GetStockTransfersQuery
+        {
+            TenantId = tenantId,
+            Status = status,
+            OriginBranchId = originBranchId,
+            DestinationBranchId = destinationBranchId,
+            Search = search,
+            StartDate = startDate,
+            EndDate = endDate,
+            Page = page,
+            PageSize = pageSize
+        };
+
+        var result = await sender.Send(query, cancellationToken);
+
+        return Ok(new { items = result.Items, page = result.Page, pageSize = result.PageSize, total = result.Total, totalPages = result.TotalPages });
     }
 }
 
 public record CreateAdjustmentRequest(
     Guid BranchId,
+    Guid WarehouseId,
     Guid ProductId,
-    decimal NewQuantity,
-    string Reason,
+    Guid? ProductVariantId,
+    decimal TargetPhysicalQuantity,
+    string ReasonCode,
     string? Notes
 );

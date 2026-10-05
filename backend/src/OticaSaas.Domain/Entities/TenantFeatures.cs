@@ -20,6 +20,15 @@ public sealed class TenantFeatures
     public string? AllowedEndTime { get; set; } = "18:00"; // HH:mm format
     public bool AllowSunday { get; set; } = false;
     public bool AllowHolidays { get; set; } = false;
+    public bool AllowNegativeStock { get; set; } = false;
+    public bool AllowDeliveryWithDebt { get; set; } = false;
+    public bool RequireManagerApprovalForDiscounts { get; set; } = true;
+
+    public bool HasOpticalProduction { get; set; }
+    public bool HasMultiBranchInventory { get; set; }
+    public bool HasTelemedicine { get; set; }
+
+    public bool FiscalEnabled { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }

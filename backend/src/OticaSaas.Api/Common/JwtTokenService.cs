@@ -49,6 +49,41 @@ public sealed class JwtTokenService
         var token = new JwtSecurityTokenHandler().WriteToken(jwt);
         return (token, expires);
     }
+    public (string token, DateTimeOffset expiresAt) CreateAdminAccessToken(Guid userId, string email, string? role = null)
+    {
+        var issuer = _configuration["Jwt:Issuer"] ?? "OticaSaas";
+        var audience = _configuration["Jwt:Audience"] ?? "OticaSaas";
+        var signingKey = _configuration["Jwt:SigningKey"] ?? throw new InvalidOperationException("Jwt:SigningKey não configurado");
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey));
+        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var now = DateTimeOffset.UtcNow;
+        var expires = now.AddMinutes(15);
+
+        var claims = new List<Claim>
+        {
+            new(JwtRegisteredClaimNames.Sub, userId.ToString()),
+            new(JwtRegisteredClaimNames.Email, email),
+            new("admin", "true")
+        };
+
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            claims.Add(new("role", role));
+        }
+
+        var jwt = new JwtSecurityToken(
+            issuer: issuer,
+            audience: audience,
+            claims: claims,
+            notBefore: now.UtcDateTime,
+            expires: expires.UtcDateTime,
+            signingCredentials: creds);
+
+        var token = new JwtSecurityTokenHandler().WriteToken(jwt);
+        return (token, expires);
+    }
 
     public static string CreateRefreshToken()
     {

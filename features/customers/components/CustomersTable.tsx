@@ -69,13 +69,17 @@ type CustomersTableProps = {
   onRowClick?: (row: RegistryRecord<ClienteData>) => void;
   onEdit?: (row: RegistryRecord<ClienteData>) => void;
   onView?: (row: RegistryRecord<ClienteData>) => void;
+  onDelete?: (row: RegistryRecord<ClienteData>) => void;
+  canDelete?: boolean;
 };
 
 export function CustomersTable({
   data,
   onRowClick,
   onEdit,
-  onView
+  onView,
+  onDelete,
+  canDelete = false
 }: CustomersTableProps) {
   const columns: ColumnDef<RegistryRecord<ClienteData>>[] = [
     {
@@ -198,14 +202,21 @@ export function CustomersTable({
                 <History className="h-4 w-4 mr-2" />
                 Histórico
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <UserX className="h-4 w-4 mr-2" />
-                Inativar
-              </DropdownMenuItem>
+              {canDelete && onDelete ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDelete(r);
+                    }}
+                  >
+                    <UserX className="h-4 w-4 mr-2" />
+                    Excluir
+                  </DropdownMenuItem>
+                </>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         );

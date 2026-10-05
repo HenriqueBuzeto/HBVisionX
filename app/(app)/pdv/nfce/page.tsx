@@ -1,41 +1,41 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { Suspense, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
+import { PdvWorkspace, type PdvModeConfig, type PdvCapabilities } from "@/features/pdv/workspace/PdvWorkspace";
+import { useFiscalCapability } from "@/hooks/useFiscalCapability";
+import { usePermissions } from "@/hooks/usePermissions";
+import { Suspense } from "react";
+
+const nfceConfig: PdvModeConfig = {
+  mode: "NFCE",
+  label: "PDV · NFC-e",
+  accent: "bg-emerald-600",
+  requiresFiscalEmission: true,
+};
 
 function PdvNfcePageInner() {
-  const searchParams = useSearchParams();
-  const saleId = searchParams?.get("saleId");
+  const { can } = usePermissions();
+  const canView = can("fiscal", "nfce.visualizar");
+  const { data: fiscalCap, isLoading } = useFiscalCapability();
 
-  useEffect(() => {
-    if (!saleId) {
-      window.open("/pdv/balcao", "_self");
-      return;
-    }
-  }, [saleId]);
-
-  if (!saleId) return null;
-
-  return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
-      <div className="rounded-2xl border border-border bg-background p-6">
-        <h1 className="text-lg font-semibold">NFC-e</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Esta tela agora é fiscal (pós-venda). Nenhuma finalização é feita aqui.
-        </p>
-        <p className="mt-3 text-sm">
-          <span className="font-semibold">SaleId:</span> {saleId}
-        </p>
-
-        <div className="mt-5 flex flex-wrap gap-2">
-          <Button onClick={() => window.open("/pdv/balcao", "_self")} type="button">
-            Voltar para o PDV
-          </Button>
-        </div>
+  if (!canView) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[60vh] space-y-4">
+        <h2 className="text-2xl font-bold text-foreground">Acesso Negado</h2>
+        <p className="text-muted-foreground">Você não possui permissão para acessar o PDV NFC-e.</p>
       </div>
-    </div>
-  );
+    );
+  }
+
+  if (isLoading) return null;
+
+  const capabilities: PdvCapabilities = {
+    canAccess: true,
+    fiscalConfigured: fiscalCap?.fiscalEnabled ?? false,
+    fiscalEmissionAvailable: fiscalCap?.nfceEmissionAvailable ?? false,
+    canFinalize: true, // Venda Definitiva & Emissão NFC-e habilitada no Caixa PDV
+  };
+
+  return <PdvWorkspace modeConfig={nfceConfig} capabilities={capabilities} />;
 }
 
 export default function PdvNfcePage() {

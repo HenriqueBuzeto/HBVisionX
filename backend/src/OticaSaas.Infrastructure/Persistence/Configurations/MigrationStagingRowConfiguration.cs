@@ -38,6 +38,26 @@ public sealed class MigrationStagingRowConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.CreatedAt)
             .HasDefaultValueSql("now()");
 
+        builder.Property(x => x.MigrationJobId)
+            .IsRequired();
+
+        builder.Property(x => x.TenantId)
+            .IsRequired();
+
+        builder.Property(x => x.ValidationStatus)
+            .HasColumnType("varchar(100)")
+            .HasMaxLength(100);
+
+        builder.Property(x => x.ProcessedAt);
+
+        builder.Property(x => x.SourceTable)
+            .HasColumnType("varchar(255)")
+            .HasMaxLength(255);
+
+        builder.Property(x => x.SourcePrimaryKey)
+            .HasColumnType("varchar(255)")
+            .HasMaxLength(255);
+
         builder.HasIndex(x => x.MigrationStagingBatchId)
             .HasDatabaseName("ix_migration_staging_rows_batch_id");
 

@@ -17,4 +17,10 @@ public class Tenant : BaseEntity
     public DateTimeOffset UpdatedAt { get; set; }
 
     public ICollection<Branch> Branches { get; set; } = [];
+
+    public int GracePeriodDays { get; set; }
+
+    public string? PilotTenantStatus { get; set; }
+    
+    public string? AccessRestrictionMode { get; set; } = "none";
 }

@@ -1,8 +1,9 @@
 const entityBackendMap: Record<string, string> = {
   clientes: "/customers",
+  produtos: "/catalog/products",
   medicos: "/doctors",
   fornecedores: "/suppliers",
-  laboratorios: "/laboratories",
+  laboratorios: "/catalog/laboratories",
   convenios: "/insurances",
   usuarios: "/users",
 };

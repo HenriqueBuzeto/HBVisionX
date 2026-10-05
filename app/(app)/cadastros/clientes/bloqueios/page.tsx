@@ -13,6 +13,15 @@ import { RegistryPagination } from "@/components/registry/RegistryPagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { usePermissions } from "@/hooks/usePermissions";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from "@/components/ui/dialog";
 import { cn } from "@/utils/cn";
 import { CustomerStatusBadge } from "@/features/customers/components/CustomerStatusBadge";
 
@@ -147,14 +156,20 @@ function toIsoOrNull(input: string) {
 function CustomerBlocksPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { can } = usePermissions();
+  const canDelete = can("customers.block") || can("customers.delete");
+  const canCreate = can("customers.block") || can("customers.create");
 
   const [q, setQ] = useState("");
   const [activeFilter, setActiveFilter] = useState<"all" | "active" | "inactive">("all");
+  const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [customersError, setCustomersError] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [data, setData] = useState<CustomerBlockListResponse | null>(null);
 
   const [customerLookupLoading, setCustomerLookupLoading] = useState(false);
@@ -420,6 +435,181 @@ function CustomerBlocksPageContent() {
     }
   };
 
+  if (drawerOpen) {
+    return (
+      <>
+        <RegistryPageLayout
+          header={
+            <RegistryHeader
+              title={drawerMode === "edit" ? "Editar bloqueio" : "Novo bloqueio"}
+              subtitle="Bloqueios têm prioridade sobre crédito e convênios. O PDV obedece `canSell` e `alerts` do commercial-context."
+              actions={
+                <RegistryActionsBar
+                  onBack={() => setDrawerOpen(false)}
+                  onSave={save}
+                  isSaving={saving}
+                />
+              }
+              breadcrumbs={[
+                { label: "Dashboard", href: "/dashboard" },
+                { label: "Cadastros", href: "/cadastros" },
+                { label: "Clientes", href: "/cadastros/clientes" },
+                { label: "Bloqueios", href: "/cadastros/clientes" },
+                { label: drawerMode === "edit" ? "Editar" : "Novo" }
+              ]}
+            />
+          }
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex gap-3">
+                <Button variant="outline" onClick={() => setDrawerOpen(false)}>
+                  Cancelar
+                </Button>
+                {drawerMode === "edit" && canDelete && (
+                  <Button variant="destructive" onClick={() => setShowDeleteConfirm(true)} disabled={deleting}>
+                    Excluir
+                  </Button>
+                )}
+              </div>
+              <span className="text-xs text-muted-foreground">Use “Salvar” no topo.</span>
+            </div>
+          }
+        >
+          <div className="max-w-4xl mx-auto space-y-4">
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+              <h3 className="text-sm font-semibold text-slate-850 border-b pb-2 mb-2">Informações do Bloqueio</h3>
+              
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-muted-foreground">CustomerId</label>
+                <Input
+                  value={form.customerId}
+                  placeholder="GUID do cliente"
+                  onChange={(e) => setForm((p) => ({ ...p, customerId: e.target.value }))}
+                  disabled={drawerMode === "edit"}
+                />
+                {drawerMode === "edit" ? (
+                  <p className="text-xs text-muted-foreground">Para alterar o cliente, crie um novo bloqueio.</p>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground">Severidade</label>
+                  <select
+                    value={form.severity}
+                    onChange={(e) => setForm((p) => ({ ...p, severity: e.target.value }))}
+                    className="flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-black/[0.08] bg-white py-2 pr-2.5 pl-3 text-sm font-medium text-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none hover:bg-[#f9fafb] hover:border-black/[0.12] focus-visible:border-primary/40 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
+                  >
+                    <option value="warning">Aviso</option>
+                    <option value="block_credit">Bloqueia crédito</option>
+                    <option value="block_sale">Bloqueia venda</option>
+                    <option value="block_all">Bloqueio total</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground">Tipo</label>
+                  <select
+                    value={form.blockType}
+                    onChange={(e) => setForm((p) => ({ ...p, blockType: e.target.value }))}
+                    className="flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-black/[0.08] bg-white py-2 pr-2.5 pl-3 text-sm font-medium text-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none hover:bg-[#f9fafb] hover:border-black/[0.12] focus-visible:border-primary/40 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
+                  >
+                    <option value="manual">Manual</option>
+                    <option value="financial">Financeiro</option>
+                    <option value="fraud_risk">Risco de fraude</option>
+                    <option value="legal">Legal</option>
+                    <option value="agreement_issue">Problema de convênio</option>
+                    <option value="lgpd">LGPD</option>
+                    <option value="other">Outro</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-muted-foreground">Motivo</label>
+                <Input
+                  value={form.reason}
+                  placeholder="Ex.: Inadimplência"
+                  onChange={(e) => setForm((p) => ({ ...p, reason: e.target.value }))}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground">Início</label>
+                  <Input
+                    type="datetime-local"
+                    value={form.startsAt}
+                    onChange={(e) => setForm((p) => ({ ...p, startsAt: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground">Fim</label>
+                  <Input
+                    type="datetime-local"
+                    value={form.endsAt}
+                    onChange={(e) => setForm((p) => ({ ...p, endsAt: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setForm((p) => ({ ...p, active: !p.active }))}
+                className={cn(
+                  "flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm font-semibold",
+                  form.active
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700"
+                    : "border-black/[0.10] bg-white text-zinc-900 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
+                )}
+              >
+                <span>Status</span>
+                <span>{form.active ? "Ativo" : "Inativo"}</span>
+              </button>
+            </div>
+          </div>
+        </RegistryPageLayout>
+
+        {/* Modal de Confirmação de Exclusão */}
+        <Dialog
+          open={showDeleteConfirm}
+          onOpenChange={(open) => {
+            if (!open && !deleting) setShowDeleteConfirm(false);
+          }}
+        >
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-destructive font-semibold">Excluir Bloqueio</DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground pt-2">
+                Tem certeza de que deseja excluir a regra de bloqueio{" "}
+                <strong className="text-foreground">{editing?.reason ?? editing?.blockType}</strong>?
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="mt-4 flex items-center justify-end gap-2">
+              <Button
+                variant="outline"
+                disabled={deleting}
+                onClick={() => setShowDeleteConfirm(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={deleting}
+                onClick={async () => {
+                  await remove();
+                  setShowDeleteConfirm(false);
+                }}
+              >
+                {deleting ? "Excluindo..." : "Sim, excluir"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
+
   return (
     <RegistryPageLayout
       header={
@@ -437,6 +627,17 @@ function CustomerBlocksPageContent() {
       }
     >
       <div className="space-y-4">
+        {customersError ? (
+          <div className="rounded-xl border border-destructive/50 bg-destructive/10 p-4">
+            <div className="flex items-center gap-2 text-destructive font-semibold">
+              <span>Erro de carregamento</span>
+            </div>
+            <div className="mt-1 text-sm text-destructive opacity-90">
+              Falha ao resolver nomes de clientes do microserviço principal. O sistema exibirá UUIDs em vez de nomes.
+            </div>
+          </div>
+        ) : null}
+
         {q.trim() && isUuid(q.trim()) ? (
           <div className="rounded-[14px] border border-black/[0.06] dark:border-white/[0.08] bg-white/[0.55] dark:bg-white/[0.03] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -534,127 +735,6 @@ function CustomerBlocksPageContent() {
           onPageChange={(nextPage) => setPage(nextPage)}
         />
       </div>
-
-      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent className="sm:max-w-[520px]">
-          <SheetHeader>
-            <SheetTitle>{drawerMode === "edit" ? "Editar bloqueio" : "Novo bloqueio"}</SheetTitle>
-            <SheetDescription>
-              Bloqueios têm prioridade sobre crédito e convênios. O PDV obedece `canSell` e `alerts` do commercial-context.
-            </SheetDescription>
-          </SheetHeader>
-
-          <div className="px-4 pb-2 space-y-4">
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">CustomerId</label>
-              <Input
-                value={form.customerId}
-                placeholder="GUID do cliente"
-                onChange={(e) => setForm((p) => ({ ...p, customerId: e.target.value }))}
-                disabled={drawerMode === "edit"}
-              />
-              {drawerMode === "edit" ? (
-                <p className="text-xs text-muted-foreground">Para alterar o cliente, crie um novo bloqueio.</p>
-              ) : null}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Severidade</label>
-                <select
-                  value={form.severity}
-                  onChange={(e) => setForm((p) => ({ ...p, severity: e.target.value }))}
-                  className="flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-black/[0.08] bg-white py-2 pr-2.5 pl-3 text-sm font-medium text-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none hover:bg-[#f9fafb] hover:border-black/[0.12] focus-visible:border-primary/40 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
-                >
-                  <option value="warning">Aviso</option>
-                  <option value="block_credit">Bloqueia crédito</option>
-                  <option value="block_sale">Bloqueia venda</option>
-                  <option value="block_all">Bloqueio total</option>
-                </select>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Tipo</label>
-                <select
-                  value={form.blockType}
-                  onChange={(e) => setForm((p) => ({ ...p, blockType: e.target.value }))}
-                  className="flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-black/[0.08] bg-white py-2 pr-2.5 pl-3 text-sm font-medium text-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none hover:bg-[#f9fafb] hover:border-black/[0.12] focus-visible:border-primary/40 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
-                >
-                  <option value="manual">Manual</option>
-                  <option value="financial">Financeiro</option>
-                  <option value="fraud_risk">Risco de fraude</option>
-                  <option value="legal">Legal</option>
-                  <option value="agreement_issue">Problema de convênio</option>
-                  <option value="lgpd">LGPD</option>
-                  <option value="other">Outro</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground">Motivo</label>
-              <Input
-                value={form.reason}
-                placeholder="Ex: Inadimplência"
-                onChange={(e) => setForm((p) => ({ ...p, reason: e.target.value }))}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Início</label>
-                <Input
-                  type="datetime-local"
-                  value={form.startsAt}
-                  onChange={(e) => setForm((p) => ({ ...p, startsAt: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Fim</label>
-                <Input
-                  type="datetime-local"
-                  value={form.endsAt}
-                  onChange={(e) => setForm((p) => ({ ...p, endsAt: e.target.value }))}
-                />
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setForm((p) => ({ ...p, active: !p.active }))}
-              className={cn(
-                "flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm font-semibold",
-                form.active
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700"
-                  : "border-black/[0.10] bg-white text-zinc-900 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-100"
-              )}
-            >
-              <span>Status</span>
-              <span>{form.active ? "Ativo" : "Inativo"}</span>
-            </button>
-          </div>
-
-          <SheetFooter>
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                {drawerMode === "edit" ? (
-                  <Button variant="destructive" onClick={remove} disabled={deleting}>
-                    {deleting ? "Excluindo..." : "Excluir"}
-                  </Button>
-                ) : null}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" onClick={() => setDrawerOpen(false)}>
-                  Cancelar
-                </Button>
-                <Button onClick={save} disabled={saving}>
-                  {saving ? "Salvando..." : "Salvar"}
-                </Button>
-              </div>
-            </div>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
     </RegistryPageLayout>
   );
 }

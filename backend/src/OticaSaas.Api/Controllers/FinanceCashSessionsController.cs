@@ -70,12 +70,6 @@ public sealed class FinanceCashSessionsController : ControllerBase
     public async Task<ActionResult<CashSession>> GetCurrent(CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
-        var userId = User.FindFirst("sub")?.Value;
-
-        if (string.IsNullOrEmpty(userId))
-        {
-            return Unauthorized();
-        }
 
         var cashSession = await _dbContext.CashSessions
             .AsNoTracking()

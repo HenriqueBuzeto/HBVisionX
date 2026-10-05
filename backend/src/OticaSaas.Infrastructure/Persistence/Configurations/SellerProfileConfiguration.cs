@@ -23,6 +23,18 @@ public class SellerProfileConfiguration : IEntityTypeConfiguration<SellerProfile
             .HasColumnType("numeric(14,2)")
             .HasDefaultValue(0m);
 
+        builder.Ignore(x => x.Avatar);
+        builder.Ignore(x => x.Role);
+        builder.Ignore(x => x.SupervisorId);
+        builder.Ignore(x => x.Supervisor);
+        builder.Ignore(x => x.Status);
+        builder.Ignore(x => x.Color);
+        builder.Ignore(x => x.Ranking);
+        builder.Ignore(x => x.KpiMonthlySales);
+        builder.Ignore(x => x.KpiMonthlyCommission);
+        builder.Ignore(x => x.KpiMonthlyDeals);
+        builder.Ignore(x => x.KpiGoalAchievedPercent);
+
         builder.Property(x => x.CreatedAt)
             .HasDefaultValueSql("now()");
 

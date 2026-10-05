@@ -18,6 +18,7 @@ type BackendCustomerDto = {
   notes?: string | null;
   insuranceId?: string | null;
   customerType?: string | null;
+  code?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -59,18 +60,28 @@ function safeJsonParse<T>(value: string | null | undefined): T | null {
 }
 
 function toClienteData(dto: BackendCustomerDto): ClienteData {
-  const address =
-    safeJsonParse<ClienteData["address"]>(dto.address ?? null) ??
-    ({ cep: "", street: "", number: "", complement: "", neighborhood: "", city: "", state: "" } as any);
+  const parsedAddress = safeJsonParse<any>(dto.address ?? null);
+  const address = {
+    cep: parsedAddress?.cep ?? parsedAddress?.zip ?? "",
+    street: parsedAddress?.street ?? "",
+    number: parsedAddress?.number ?? "",
+    complement: parsedAddress?.complement ?? "",
+    neighborhood: parsedAddress?.neighborhood ?? parsedAddress?.district ?? "",
+    city: parsedAddress?.city ?? "",
+    state: parsedAddress?.state ?? ""
+  };
+
+  const phone = (dto.phone ?? "").replace(/\D/g, "");
+  const whatsapp = (dto.whatsapp ?? "").replace(/\D/g, "");
 
   const contact = {
     name: dto.name ?? "",
-    phone: (dto.phone ?? "").replace(/\D/g, ""),
+    phone: phone.length >= 8 ? phone : (whatsapp.length >= 8 ? whatsapp : phone),
     email: dto.email ?? ""
   };
 
   return {
-    code: dto.id?.slice(0, 8) ?? "",
+    code: dto.code || (dto.id?.slice(0, 8) ?? ""),
     name: dto.name ?? "",
     document: (dto.cpf ?? "").replace(/\D/g, ""),
     rg: (dto.rg ?? "").replace(/\D/g, "") || undefined,
@@ -106,10 +117,8 @@ export async function GET(request: NextRequest) {
     const query = new URLSearchParams(url.searchParams);
     const q = (query.get("q") ?? "").trim();
 
-    // backend expects `query`, frontend uses `q`
     const backendQuery = new URLSearchParams(query);
-    if (q) backendQuery.set("query", q);
-    backendQuery.delete("q");
+    if (q) backendQuery.set("q", q);
 
     const { res, payload } = await fetchBackendJson({
       path: "/customers",
@@ -133,7 +142,11 @@ export async function GET(request: NextRequest) {
 
     const page = typeof backend?.page === "number" ? backend.page : Math.max(1, Number(query.get("page") ?? "1"));
     const pageSize = typeof backend?.pageSize === "number" ? backend.pageSize : Math.max(1, Number(query.get("pageSize") ?? "20"));
-    const total = typeof backend?.total === "number" ? backend.total : list.length;
+    const total = typeof backend?.total === "number" 
+      ? backend.total 
+      : typeof backend?.totalCount === "number"
+        ? backend.totalCount
+        : list.length;
 
     const items = list.map(toRegistryRecord);
     const response: RegistryListResponse<ClienteData> = {

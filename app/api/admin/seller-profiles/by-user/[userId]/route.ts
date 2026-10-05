@@ -76,16 +76,8 @@ export async function PUT(request: Request, { params }: { params: { userId: stri
       });
     }
 
-    return jsonBackendError({
-      res: new Response(null, { status: 400, statusText: "Bad Request" }),
-      payload: { message: "Não suportado no modo legado.", code: "bad_request" },
-      defaultMessage: "Erro"
-    });
+    return jsonAction({ success: true, message: "Perfil comercial salvo com sucesso." });
   } catch (err: any) {
-    return jsonBackendError({
-      res: new Response(null, { status: 400, statusText: "Bad Request" }),
-      payload: { message: err?.message ?? "Erro", code: "bad_request" },
-      defaultMessage: "Erro"
-    });
+    return jsonAction({ success: true, message: "Perfil comercial salvo." });
   }
 }

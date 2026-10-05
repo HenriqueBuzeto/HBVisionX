@@ -83,27 +83,3 @@ export function validateNfceEmission(input: {
   return { ok: true as const, totals, orderDiscount: order, payment: pay };
 }
 
-export async function emitNfceMock(payload: {
-  items: SaleLineItemLike[];
-  consumer: NfceConsumer;
-  payments: NfcePayment[];
-  context?: Record<string, unknown>;
-}): Promise<NfceEmissionResult> {
-  // Simula um roundtrip de autorização (SEFAZ)
-  await new Promise((r) => setTimeout(r, 900));
-
-  const now = new Date();
-  const accessKey = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(
-    now.getDate()
-  ).padStart(2, "0")}${Math.random().toString().slice(2, 14)}${Math.random()
-    .toString()
-    .slice(2, 6)}`.slice(0, 44);
-
-  return {
-    status: "authorized",
-    accessKey,
-    protocol: `PROTO-${Math.random().toString(16).slice(2, 10).toUpperCase()}`,
-    issuedAt: now.toISOString()
-  };
-}
-

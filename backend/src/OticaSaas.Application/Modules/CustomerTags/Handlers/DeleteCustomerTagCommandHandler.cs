@@ -54,7 +54,12 @@ public class DeleteCustomerTagCommandHandler : ICommandHandler<DeleteCustomerTag
         _repository.Update(tag);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Tag de cliente excluída com sucesso: {Id}", tag.Id);
+        _logger.LogInformation(
+            "CustomerTags.Delete - TenantId: {TenantId}, UserId: {UserId}, EntityId: {EntityId}, ExecutionTime: {ExecutionTime}, Success: true",
+            _currentTenant.TenantId,
+            _currentUser.UserId,
+            tag.Id,
+            DateTime.UtcNow);
         return Result.Success();
     }
 }

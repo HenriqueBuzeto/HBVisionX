@@ -1,37 +1,25 @@
 "use client";
 
-import { useMemo } from "react";
-import { useMockAuthContext } from "@/features/registry/security/mockAuth";
 import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
 import { RegistryHeader } from "@/components/registry/RegistryHeader";
-import { can } from "@/features/registry/security/policyEngine";
+import { RouteGuard } from "@/components/security/RouteGuard";
 
 export default function AdminWebhooksPage() {
-  const auth = useMockAuthContext();
-
-  const access = useMemo(() => {
-    return can(auth, "admin.webhooks.manage");
-  }, [auth]);
-
   return (
-    <RegistryPageLayout
-      header={
-        <RegistryHeader
-          title="Administração · Webhooks"
-          subtitle="Gerencie eventos, endpoints, segredos e entregas."
-          breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Administração" }, { label: "Webhooks" }]}
-        />
-      }
-    >
-      {!access.allowed ? (
-        <div className="card-premium rounded-[18px] p-6 text-sm text-muted-foreground">
-          Acesso restrito: {access.reason ?? "sem permissão"}.
-        </div>
-      ) : (
+    <RouteGuard permission="admin.integrations.manage">
+      <RegistryPageLayout
+        header={
+          <RegistryHeader
+            title="Administração · Webhooks"
+            subtitle="Gerencie eventos, endpoints, segredos e entregas."
+            breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Administração" }, { label: "Webhooks" }]}
+          />
+        }
+      >
         <div className="card-premium rounded-[18px] p-6 text-sm text-muted-foreground">
           Em implementação.
         </div>
-      )}
-    </RegistryPageLayout>
+      </RegistryPageLayout>
+    </RouteGuard>
   );
 }

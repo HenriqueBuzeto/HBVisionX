@@ -36,34 +36,34 @@ html.upgrade-landing ::-webkit-scrollbar-thumb:hover {
     /* ========== STRIPE/NOTION PREMIUM - Light ========== */
     /* Base: branco + off-white + cinza leve, nuance sutil */
 
-    --background: oklch(0.99 0 0);
-    --foreground: oklch(0.13 0.01 260);
+    --background: 240 5% 96%; /* Cinza claro premium de fundo */
+    --foreground: 240 10% 12%;
 
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.13 0.01 260);
-    --card-border: 0 0% 0% / 0.05;
-    --card-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.08);
-    --card-shadow-hover: 0 20px 40px -10px rgb(0 0 0 / 0.12);
+    --card: 0 0% 100%; /* Puro branco sólido para cards */
+    --card-foreground: 240 10% 12%;
+    --card-border: 0 0% 0% / 0.12; /* Borda visível de card */
+    --card-shadow: 0 4px 20px -2px rgb(0 0 0 / 0.05), 0 2px 4px -1px rgb(0 0 0 / 0.03);
+    --card-shadow-hover: 0 12px 30px -4px rgb(0 0 0 / 0.08), 0 4px 12px -2px rgb(0 0 0 / 0.04);
 
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.13 0.01 260);
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 12%;
 
     /* Laranja premium - não saturado, âmbar/cobre */
-    --primary: oklch(0.65 0.18 45);
-    --primary-foreground: oklch(0.99 0 0);
-    --primary-hover: oklch(0.58 0.16 45);
+    --primary: 24 95% 53%;
+    --primary-foreground: 0 0% 100%;
+    --primary-hover: 24 95% 45%;
     --primary-muted: 30 60% 97%;
 
-    --secondary: oklch(0.97 0.005 250);
-    --secondary-foreground: oklch(0.2 0.02 260);
+    --secondary: 240 4% 90%;
+    --secondary-foreground: 240 10% 15%;
 
-    --muted: oklch(0.97 0.003 250);
-    --muted-foreground: oklch(0.45 0.015 260);
+    --muted: 240 4% 90%;
+    --muted-foreground: 240 5% 40%; /* Texto secundário com mais contraste */
 
-    --accent: oklch(0.97 0.008 45);
-    --accent-foreground: oklch(0.25 0.03 45);
+    --accent: 30 20% 94%;
+    --accent-foreground: 30 30% 20%;
 
-    --destructive: oklch(0.55 0.22 25);
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
     /* Success/Warning - elegante, não vibrante */
@@ -79,9 +79,9 @@ html.upgrade-landing ::-webkit-scrollbar-thumb:hover {
     --info: 215 90% 55%;
     --info-foreground: 222 47% 11%;
 
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: oklch(0.65 0.18 45);
+    --border: 240 6% 90%; /* Borda visível de input e divisores */
+    --input: 240 6% 90%;
+    --ring: 24 95% 53%;
 
     /* Sidebar LIGHT MODE — escura premium #171a22 (contrasta com conteúdo claro) */
     --sidebar: 222 19% 11%;
@@ -94,18 +94,18 @@ html.upgrade-landing ::-webkit-scrollbar-thumb:hover {
     --sidebar-gradient-to: 222 18% 9%;
 
     /* Chart - paleta premium */
-    --chart-1: oklch(0.65 0.18 45);
-    --chart-2: oklch(0.55 0.12 250);
-    --chart-3: oklch(0.6 0.14 180);
-    --chart-4: oklch(0.7 0.1 30);
-    --chart-5: oklch(0.55 0.1 300);
+    --chart-1: 24 95% 53%;
+    --chart-2: 220 70% 50%;
+    --chart-3: 160 60% 45%;
+    --chart-4: 30 80% 55%;
+    --chart-5: 280 60% 50%;
 
     /* Background layers */
-    --bg-base: 220 18% 98%;
-    --bg-gradient-from: 240 20% 99%;
-    --bg-gradient-to: 215 33% 95%;
+    --bg-base: 220 18% 94%; /* Fundo cinza claro */
+    --bg-gradient-from: 240 10% 97%;
+    --bg-gradient-to: 220 15% 93%;
     --bg-glow: 30 80% 55%;
-    --bg-grid: 220 14% 93%;
+    --bg-grid: 220 14% 86%; /* Grid do background bem sutil */
 
     /* Layout - radius maior */
     --sidebar-width: 260px;
@@ -322,6 +322,7 @@ html.upgrade-landing ::-webkit-scrollbar-thumb:hover {
 
   .sidebar-scroll::-webkit-scrollbar {
     width: 5px;
+    height: 5px;
   }
 
   .sidebar-scroll::-webkit-scrollbar-track {
@@ -333,64 +334,209 @@ html.upgrade-landing ::-webkit-scrollbar-thumb:hover {
     border-radius: 999px;
   }
 
-  /* Sidebar escura premium — scrollbar legível */
+  /* Sidebar escura premium — scrollbar legível e integrada */
+  .sidebar-dark-panel .sidebar-scroll {
+    scrollbar-color: rgba(255, 255, 255, 0.15) transparent !important;
+  }
+
+  .sidebar-dark-panel .sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent !important;
+  }
+
   .sidebar-dark-panel .sidebar-scroll::-webkit-scrollbar-thumb {
-    background: rgb(255 255 255 / 0.15);
+    background: rgba(255, 255, 255, 0.15) !important;
+    border: none !important;
+    border-radius: 999px !important;
+  }
+
+  .sidebar-dark-panel .sidebar-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.25) !important;
   }
 }
 
 @layer components {
-  .card-premium {
+  /* ==========================================
+     DESIGN SYSTEM PREMIUM - CARDS & CONTAINERS
+     ========================================== */
+  
+  /* Base Card Premium - 100% Sólido */
+  .card-premium,
+  .dashboard-card-fallback,
+  div[class*="backdrop-blur-xl"][class*="p-5"],
+  div[class*="backdrop-blur-md"][class*="p-6"] {
     @apply transition-all duration-200;
-    transition: all 0.22s var(--ease-premium);
+    transition: all 0.25s var(--ease-premium);
     will-change: transform, box-shadow;
     position: relative;
     isolation: isolate;
-    border-radius: 18px;
-    border: 1px solid rgba(15, 23, 42, 0.05);
-    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px rgba(15, 23, 42, 0.06);
+    border-radius: 16px !important;
+    
+    /* Modo Claro (Light Theme) */
+    background: #ffffff !important;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.04), 0 2px 6px -1px rgba(0, 0, 0, 0.02) !important;
   }
 
-  .card-premium::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-top: 1px solid hsl(var(--primary) / 0.10);
-    border-radius: inherit;
-    pointer-events: none;
-    z-index: 0;
+  /* Modo Escuro (Dark Theme) */
+  .dark .card-premium,
+  .dark .dashboard-card-fallback,
+  .dark div[class*="backdrop-blur-xl"][class*="p-5"],
+  .dark div[class*="backdrop-blur-md"][class*="p-6"] {
+    background: hsl(var(--card)) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 0 8px 30px -8px rgba(0, 0, 0, 0.45) !important;
   }
 
-  .dark .card-premium {
-    border: 1px solid rgb(255 255 255 / 0.06);
-    background: hsl(216 19% 11%);
-    box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  }
-
-  .dark .card-premium::before {
-    border-top-color: hsl(var(--primary) / 0.1);
-  }
-
+  /* Efeitos de Hover Premium */
   .card-premium:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), 0 14px 34px rgba(15, 23, 42, 0.08);
+    transform: translateY(-3px);
+    box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.08), 0 6px 16px -2px rgba(0, 0, 0, 0.03) !important;
+  }
+
+  .dark .card-premium:hover {
+    box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.65) !important;
   }
 
   .card-premium:active {
     transform: translateY(-1px);
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.045), 0 12px 30px rgba(15, 23, 42, 0.075);
   }
 
-  .dark .card-premium:hover {
-    box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-    background: hsl(216 20% 12%);
+  /* Faixa Superior Premium (::before) - Ocupa 100% da largura */
+  .card-premium::before,
+  div[class*="backdrop-blur-xl"][class*="p-5"]::before,
+  div[class*="backdrop-blur-md"][class*="p-6"]::before {
+    content: "" !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 4px !important;
+    background: transparent;
+    border-top-left-radius: 15px;
+    border-top-right-radius: 15px;
+    z-index: 10 !important;
   }
 
-  .dark .card-premium:active {
-    box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.065);
+  /* Cores das Faixas Superiores (Mapeamento de Cores) */
+  .card-premium-orange::before {
+    background: linear-gradient(90deg, #f97316 0%, #ea580c 100%) !important;
+  }
+  .card-premium-blue::before {
+    background: linear-gradient(90deg, #3b82f6 0%, #1d4ed8 100%) !important;
+  }
+  .card-premium-green::before {
+    background: linear-gradient(90deg, #10b981 0%, #059669 100%) !important;
+  }
+  .card-premium-red::before {
+    background: linear-gradient(90deg, #ef4444 0%, #dc2626 100%) !important;
+  }
+  .card-premium-purple::before {
+    background: linear-gradient(90deg, #8b5cf6 0%, #7c3aed 100%) !important;
+  }
+  .card-premium-amber::before {
+    background: linear-gradient(90deg, #f59e0b 0%, #d97706 100%) !important;
+  }
+  .card-premium-zinc::before {
+    background: linear-gradient(90deg, #71717a 0%, #52525b 100%) !important;
   }
 
+  /* Mapeamento de cor automático baseado em classes filho para containers legados */
+  div[class*="p-5"]:has(.text-orange-500)::before,
+  div[class*="p-5"]:has(.text-orange-600)::before {
+    background: linear-gradient(90deg, #f97316 0%, #ea580c 100%) !important;
+  }
+  div[class*="p-5"]:has(.text-green-500)::before,
+  div[class*="p-5"]:has(.text-emerald-500)::before {
+    background: linear-gradient(90deg, #10b981 0%, #059669 100%) !important;
+  }
+  div[class*="p-5"]:has(.text-blue-500)::before,
+  div[class*="p-5"]:has(.text-indigo-500)::before {
+    background: linear-gradient(90deg, #3b82f6 0%, #1d4ed8 100%) !important;
+  }
+  div[class*="p-5"]:has(.text-red-500)::before,
+  div[class*="p-5"]:has(.text-rose-500)::before {
+    background: linear-gradient(90deg, #ef4444 0%, #dc2626 100%) !important;
+  }
+
+  /* ==========================================
+     DESIGN SYSTEM PREMIUM - TABELAS
+     ========================================== */
+  .table-premium-container {
+    border-radius: 16px !important;
+    overflow: hidden !important;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    background: #ffffff !important;
+    box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.04) !important;
+  }
+
+  .dark .table-premium-container {
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    background: hsl(var(--card)) !important;
+    box-shadow: 0 8px 30px -8px rgba(0, 0, 0, 0.45) !important;
+  }
+
+  /* Estilização do cabeçalho da tabela */
+  .table-premium-header th {
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.12em !important;
+    color: hsl(var(--muted-foreground)) !important;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
+    background: rgba(0, 0, 0, 0.015) !important;
+  }
+
+  .dark .table-premium-header th {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+    background: rgba(255, 255, 255, 0.02) !important;
+  }
+
+  /* Linhas da tabela */
+  .table-premium-row {
+    transition: background-color 0.15s ease !important;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05) !important;
+  }
+
+  .dark .table-premium-row {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+  }
+
+  .table-premium-row:hover {
+    background-color: rgba(249, 115, 22, 0.04) !important; /* Laranja da marca sutil */
+  }
+
+  .dark .table-premium-row:hover {
+    background-color: rgba(255, 255, 255, 0.03) !important;
+  }
+
+  /* ==========================================
+     DESIGN SYSTEM PREMIUM - FILTROS & INPUTS
+     ========================================== */
+  .filter-card-premium {
+    @apply w-full rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-md shadow-zinc-100/50 dark:border-zinc-800/80 dark:bg-zinc-900 dark:shadow-none !important;
+  }
+
+  .input-premium,
+  .select-premium {
+    @apply h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-foreground transition-all placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-orange-500 dark:border-zinc-800 dark:bg-zinc-950 dark:placeholder:text-zinc-500 !important;
+  }
+
+  /* Fallbacks para inputs genéricos dentro do filtro */
+  .filter-card-premium input,
+  .filter-card-premium select {
+    @apply h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-foreground transition-all placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-orange-500 dark:border-zinc-800 dark:bg-zinc-950 dark:placeholder:text-zinc-500 !important;
+  }
+
+  .filter-card-premium input.pl-11,
+  .filter-card-premium input.\!pl-11 {
+    padding-left: 2.75rem !important;
+  }
+
+  .button-filter-clear-premium {
+    @apply h-9 rounded-lg border border-zinc-200 px-4 text-zinc-700 transition-all hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800 !important;
+  }
+
+  /* Filtros Pills */
   .pill-filter {
     @apply rounded-full px-4 py-2 text-sm font-medium text-foreground transition-all duration-200;
   }
@@ -399,3 +545,4 @@ html.upgrade-landing ::-webkit-scrollbar-thumb:hover {
     @apply border-primary/30 bg-primary/5 text-primary;
   }
 }
+

@@ -14,41 +14,19 @@ export type CustomerRow = {
   type?: "PF" | "PJ";
 };
 
-const MOCK_CUSTOMERS: CustomerRow[] = [
-  {
-    id: "c-1",
-    code: "000123",
-    name: "Maria Souza",
-    cpf: "123.456.789-09",
-    phone: "(11) 99999-1234",
-    city: "São Paulo",
-    type: "PF"
-  },
-  {
-    id: "c-2",
-    code: "000124",
-    name: "João Pereira",
-    cpf: "987.654.321-00",
-    phone: "(11) 98888-4321",
-    city: "Guarulhos",
-    type: "PF"
-  },
-  {
-    id: "c-3",
-    code: "000900",
-    name: "Ótica Exemplo LTDA",
-    cpf: "12.345.678/0001-00",
-    phone: "(11) 4000-1234",
-    city: "São Paulo",
-    type: "PJ"
-  }
-];
-
-type ApiCustomer = {
+type RegistryCustomerItem = {
   id: string;
-  code?: string;
+  data?: {
+    code?: string;
+    name?: string;
+    document?: string;
+    contact?: { phone?: string };
+    address?: { city?: string };
+    tipo?: "PF" | "PJ";
+  };
   name?: string;
   document?: string;
+  code?: string;
   contact?: { phone?: string };
   address?: { city?: string };
   type?: "PF" | "PJ";
@@ -65,8 +43,9 @@ export function CustomerSearchModal({
   onSelect: (row: CustomerRow) => void;
   initialQuery?: string;
 }) {
-  const [rows, setRows] = useState<CustomerRow[]>(MOCK_CUSTOMERS);
+  const [rows, setRows] = useState<CustomerRow[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState(initialQuery ?? "");
 
   const normalizeDoc = (doc?: string) => (doc ?? "").trim();
 
@@ -74,45 +53,47 @@ export function CustomerSearchModal({
     if (!open) return;
     let cancelled = false;
 
-    async function load() {
+    const timer = setTimeout(async () => {
       setIsLoading(true);
       try {
-        const q = (initialQuery ?? "").trim();
+        const q = searchQuery.trim();
         const url = new URL("/api/cadastros/clientes", window.location.origin);
         if (q) url.searchParams.set("q", q);
         url.searchParams.set("page", "1");
-        url.searchParams.set("pageSize", "20");
+        url.searchParams.set("pageSize", "50");
 
         const res = await fetch(url.toString(), { method: "GET" });
         if (!res.ok) throw new Error("Falha ao buscar clientes");
-        const data = (await res.json()) as { items?: ApiCustomer[] };
-        const items = (data.items ?? []).map((c): CustomerRow => {
+        const data = await res.json();
+        const rawItems = Array.isArray(data?.items) ? data.items : [];
+
+        const items = rawItems.map((item: RegistryCustomerItem): CustomerRow => {
+          const c = item.data ?? item;
           const cpf = normalizeDoc(c.document);
           return {
-            id: c.id,
+            id: item.id ?? (c as any).id,
             code: c.code ?? "—",
             name: c.name ?? "—",
             cpf: cpf || undefined,
             phone: c.contact?.phone,
             city: c.address?.city,
-            type: c.type
+            type: (c as any).tipo ?? (c as any).type
           };
         });
 
-        if (!cancelled && items.length) setRows(items);
-        if (!cancelled && items.length === 0) setRows(MOCK_CUSTOMERS);
+        if (!cancelled) setRows(items);
       } catch {
-        if (!cancelled) setRows(MOCK_CUSTOMERS);
+        if (!cancelled) setRows([]);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
-    }
+    }, 250);
 
-    load();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [open, initialQuery]);
+  }, [open, searchQuery]);
 
   const filterFn = useMemo(() => {
     return (row: CustomerRow, q: string) => {
@@ -157,8 +138,9 @@ export function CustomerSearchModal({
       loading={isLoading}
       initialQuery={initialQuery}
       filter={(row, q) => {
+        setSearchQuery(q);
         const original = rowById.get(row.id);
-        if (!original) return false;
+        if (!original) return true;
         return filterFn(original, q);
       }}
       onSelect={(row) => {

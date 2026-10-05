@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -14,6 +14,7 @@ namespace OticaSaas.Infrastructure.Migrations
             migrationBuilder.AlterDatabase()
                 .Annotation("Npgsql:PostgresExtension:pgcrypto", ",,");
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS attachments CASCADE;");
             migrationBuilder.CreateTable(
                 name: "attachments",
                 columns: table => new
@@ -34,6 +35,7 @@ namespace OticaSaas.Infrastructure.Migrations
                     table.PrimaryKey("PK_attachments", x => x.Id);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS audit_events CASCADE;");
             migrationBuilder.CreateTable(
                 name: "audit_events",
                 columns: table => new
@@ -52,6 +54,7 @@ namespace OticaSaas.Infrastructure.Migrations
                     table.PrimaryKey("PK_audit_events", x => x.Id);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS doctors CASCADE;");
             migrationBuilder.CreateTable(
                 name: "doctors",
                 columns: table => new
@@ -78,6 +81,7 @@ namespace OticaSaas.Infrastructure.Migrations
                     table.PrimaryKey("PK_doctors", x => x.Id);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS insurances CASCADE;");
             migrationBuilder.CreateTable(
                 name: "insurances",
                 columns: table => new
@@ -100,6 +104,7 @@ namespace OticaSaas.Infrastructure.Migrations
                     table.PrimaryKey("PK_insurances", x => x.Id);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS laboratories CASCADE;");
             migrationBuilder.CreateTable(
                 name: "laboratories",
                 columns: table => new
@@ -122,6 +127,7 @@ namespace OticaSaas.Infrastructure.Migrations
                     table.PrimaryKey("PK_laboratories", x => x.Id);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS permissions CASCADE;");
             migrationBuilder.CreateTable(
                 name: "permissions",
                 columns: table => new
@@ -138,6 +144,7 @@ namespace OticaSaas.Infrastructure.Migrations
                         "\"Code\" ~ '^[a-z]+(\\.[a-z]+)+$'");
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS product_brands CASCADE;");
             migrationBuilder.CreateTable(
                 name: "product_brands",
                 columns: table => new
@@ -156,6 +163,7 @@ namespace OticaSaas.Infrastructure.Migrations
                     table.PrimaryKey("PK_product_brands", x => x.Id);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS product_categories CASCADE;");
             migrationBuilder.CreateTable(
                 name: "product_categories",
                 columns: table => new
@@ -181,6 +189,7 @@ namespace OticaSaas.Infrastructure.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS product_collections CASCADE;");
             migrationBuilder.CreateTable(
                 name: "product_collections",
                 columns: table => new
@@ -199,6 +208,7 @@ namespace OticaSaas.Infrastructure.Migrations
                     table.PrimaryKey("PK_product_collections", x => x.Id);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS profiles CASCADE;");
             migrationBuilder.CreateTable(
                 name: "profiles",
                 columns: table => new
@@ -215,6 +225,7 @@ namespace OticaSaas.Infrastructure.Migrations
                     table.PrimaryKey("PK_profiles", x => x.Id);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS suppliers CASCADE;");
             migrationBuilder.CreateTable(
                 name: "suppliers",
                 columns: table => new
@@ -238,6 +249,7 @@ namespace OticaSaas.Infrastructure.Migrations
                     table.PrimaryKey("PK_suppliers", x => x.Id);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS tenants CASCADE;");
             migrationBuilder.CreateTable(
                 name: "tenants",
                 columns: table => new
@@ -253,6 +265,7 @@ namespace OticaSaas.Infrastructure.Migrations
                     table.PrimaryKey("PK_tenants", x => x.Id);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS users CASCADE;");
             migrationBuilder.CreateTable(
                 name: "users",
                 columns: table => new
@@ -277,6 +290,7 @@ namespace OticaSaas.Infrastructure.Migrations
                         "\"Email\" = btrim(\"Email\")");
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS entity_attachments CASCADE;");
             migrationBuilder.CreateTable(
                 name: "entity_attachments",
                 columns: table => new
@@ -298,6 +312,7 @@ namespace OticaSaas.Infrastructure.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS customers CASCADE;");
             migrationBuilder.CreateTable(
                 name: "customers",
                 columns: table => new
@@ -337,6 +352,7 @@ namespace OticaSaas.Infrastructure.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS products CASCADE;");
             migrationBuilder.CreateTable(
                 name: "products",
                 columns: table => new
@@ -384,6 +400,7 @@ namespace OticaSaas.Infrastructure.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS profile_permissions CASCADE;");
             migrationBuilder.CreateTable(
                 name: "profile_permissions",
                 columns: table => new
@@ -409,6 +426,7 @@ namespace OticaSaas.Infrastructure.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS branches CASCADE;");
             migrationBuilder.CreateTable(
                 name: "branches",
                 columns: table => new
@@ -433,6 +451,7 @@ namespace OticaSaas.Infrastructure.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS user_profiles CASCADE;");
             migrationBuilder.CreateTable(
                 name: "user_profiles",
                 columns: table => new
@@ -459,6 +478,7 @@ namespace OticaSaas.Infrastructure.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS customer_change_requests CASCADE;");
             migrationBuilder.CreateTable(
                 name: "customer_change_requests",
                 columns: table => new
@@ -485,6 +505,7 @@ namespace OticaSaas.Infrastructure.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS cash_sessions CASCADE;");
             migrationBuilder.CreateTable(
                 name: "cash_sessions",
                 columns: table => new
@@ -512,6 +533,7 @@ namespace OticaSaas.Infrastructure.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
+            migrationBuilder.Sql("DROP TABLE IF EXISTS cash_movements CASCADE;");
             migrationBuilder.CreateTable(
                 name: "cash_movements",
                 columns: table => new

@@ -6,8 +6,6 @@ import { RegistryHeader } from "@/components/registry/RegistryHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { can } from "@/features/registry/security/policyEngine";
-import { useMockAuthContext } from "@/features/registry/security/mockAuth";
 import { toast } from "sonner";
 import { apiFetch, apiFetchAction } from "@/lib/apiFetch";
 
@@ -33,13 +31,17 @@ function parseNullableInt(value: string): number | null {
   return Number.isFinite(n) ? Math.trunc(n) : null;
 }
 
+import { RouteGuard } from "@/components/security/RouteGuard";
+
 export default function AdminPoliticasSegurancaPage() {
-  const auth = useMockAuthContext();
+  return (
+    <RouteGuard permission="admin.access">
+      <AdminPoliticasSegurancaContent />
+    </RouteGuard>
+  );
+}
 
-  const access = useMemo(() => {
-    return can(auth, "admin.security.policies.manage");
-  }, [auth]);
-
+function AdminPoliticasSegurancaContent() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -57,7 +59,6 @@ export default function AdminPoliticasSegurancaPage() {
   const [mfaRequired, setMfaRequired] = useState(false);
 
   useEffect(() => {
-    if (!access.allowed) return;
 
     let cancelled = false;
     async function load() {
@@ -90,7 +91,7 @@ export default function AdminPoliticasSegurancaPage() {
     return () => {
       cancelled = true;
     };
-  }, [access.allowed]);
+  }, []);
 
   async function save() {
     setSaving(true);
@@ -138,11 +139,7 @@ export default function AdminPoliticasSegurancaPage() {
         />
       }
     >
-      {!access.allowed ? (
-        <div className="card-premium rounded-[18px] p-6 text-sm text-muted-foreground">
-          Acesso restrito: {access.reason ?? "sem permissão"}.
-        </div>
-      ) : loading ? (
+      {loading ? (
         <div className="card-premium rounded-[18px] p-6 space-y-3">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-10 w-full rounded-xl" />
@@ -155,86 +152,65 @@ export default function AdminPoliticasSegurancaPage() {
           <div className="card-premium rounded-[18px] p-5">
             <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">Senha</div>
             <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <div className="text-sm font-medium">Tamanho mínimo</div>
-                <Input className="mt-2 h-9 rounded-xl" value={passwordMinLength} onChange={(e) => setPasswordMinLength(e.target.value)} />
+              <div className="space-y-1">
+                <div className="text-xs text-muted-foreground">Tamanho mínimo</div>
+                <Input value={passwordMinLength} onChange={(e) => setPasswordMinLength(e.target.value)} className="h-9 rounded-xl" />
               </div>
-              <div>
-                <div className="text-sm font-medium">Expiração (dias)</div>
-                <Input
-                  className="mt-2 h-9 rounded-xl"
-                  value={passwordExpiryDays}
-                  onChange={(e) => setPasswordExpiryDays(e.target.value)}
-                  placeholder="(vazio = sem expiração)"
-                />
+              <div className="space-y-1">
+                <div className="text-xs text-muted-foreground">Expiração da senha (dias)</div>
+                <Input value={passwordExpiryDays} onChange={(e) => setPasswordExpiryDays(e.target.value)} className="h-9 rounded-xl" placeholder="opcional" />
               </div>
-              <label className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-4 py-3">
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <label className="flex items-center gap-2">
                 <input type="checkbox" checked={passwordRequireUpper} onChange={(e) => setPasswordRequireUpper(e.target.checked)} />
-                <div>
-                  <div className="text-sm font-medium">Exigir letra maiúscula</div>
-                  <div className="text-[12px] text-muted-foreground">Aumenta a força da senha.</div>
-                </div>
+                Exigir maiúscula
               </label>
-              <label className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-4 py-3">
+              <label className="flex items-center gap-2">
                 <input type="checkbox" checked={passwordRequireLower} onChange={(e) => setPasswordRequireLower(e.target.checked)} />
-                <div>
-                  <div className="text-sm font-medium">Exigir letra minúscula</div>
-                  <div className="text-[12px] text-muted-foreground">Melhora variedade de caracteres.</div>
-                </div>
+                Exigir minúscula
               </label>
-              <label className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-4 py-3">
+              <label className="flex items-center gap-2">
                 <input type="checkbox" checked={passwordRequireDigit} onChange={(e) => setPasswordRequireDigit(e.target.checked)} />
-                <div>
-                  <div className="text-sm font-medium">Exigir número</div>
-                  <div className="text-[12px] text-muted-foreground">Recomendado para contas admin.</div>
-                </div>
+                Exigir número
               </label>
-              <label className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-4 py-3">
+              <label className="flex items-center gap-2">
                 <input type="checkbox" checked={passwordRequireSpecial} onChange={(e) => setPasswordRequireSpecial(e.target.checked)} />
-                <div>
-                  <div className="text-sm font-medium">Exigir caractere especial</div>
-                  <div className="text-[12px] text-muted-foreground">Ex.: @ # $ %</div>
-                </div>
+                Exigir caractere especial
               </label>
             </div>
           </div>
 
           <div className="card-premium rounded-[18px] p-5">
-            <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">Sessão e Bloqueio</div>
+            <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">Bloqueio & Sessão</div>
             <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <div className="text-sm font-medium">Tentativas de bloqueio</div>
-                <Input className="mt-2 h-9 rounded-xl" value={lockoutAttempts} onChange={(e) => setLockoutAttempts(e.target.value)} />
+              <div className="space-y-1">
+                <div className="text-xs text-muted-foreground">Tentativas até bloqueio</div>
+                <Input value={lockoutAttempts} onChange={(e) => setLockoutAttempts(e.target.value)} className="h-9 rounded-xl" />
               </div>
-              <div>
-                <div className="text-sm font-medium">Idle timeout (min)</div>
-                <Input
-                  className="mt-2 h-9 rounded-xl"
-                  value={sessionIdleMinutes}
-                  onChange={(e) => setSessionIdleMinutes(e.target.value)}
-                  placeholder="(vazio = sem idle timeout)"
-                />
+              <div className="space-y-1">
+                <div className="text-xs text-muted-foreground">Tempo ocioso de sessão (minutos)</div>
+                <Input value={sessionIdleMinutes} onChange={(e) => setSessionIdleMinutes(e.target.value)} className="h-9 rounded-xl" placeholder="opcional" />
               </div>
-              <label className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-4 py-3 md:col-span-2">
+            </div>
+            <div className="mt-4 text-xs">
+              <label className="flex items-center gap-2">
                 <input type="checkbox" checked={mfaRequired} onChange={(e) => setMfaRequired(e.target.checked)} />
-                <div>
-                  <div className="text-sm font-medium">Exigir MFA (2FA)</div>
-                  <div className="text-[12px] text-muted-foreground">Quando ativado, exige segundo fator para login.</div>
-                </div>
+                Exigir MFA para todos os usuários
               </label>
             </div>
           </div>
 
           <div className="card-premium rounded-[18px] p-5">
-            <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">Auditoria</div>
-            <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="md:col-span-2">
-                <div className="text-sm font-medium">Motivo da mudança (opcional)</div>
-                <Input className="mt-2 h-9 rounded-xl" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: Ajuste de política interna" />
-              </div>
-              <div className="text-[12px] text-muted-foreground md:col-span-2">
-                Última atualização: {policy.updatedAt ? new Date(policy.updatedAt).toLocaleString("pt-BR") : "—"}
-              </div>
+            <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">Motivo (Auditoria)</div>
+            <div className="mt-3">
+              <Input
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Ex: Atualização periódica da política de segurança da empresa"
+                className="h-9 rounded-xl"
+              />
             </div>
           </div>
 

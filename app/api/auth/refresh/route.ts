@@ -35,6 +35,10 @@ export async function POST() {
     }
 
     if (!res.ok) {
+      if (res.status === 401) {
+        const { clearAuthCookies } = await import("@/lib/auth/sessionCookies");
+        clearAuthCookies();
+      }
       return NextResponse.json(payload ?? { message: "Erro ao atualizar sessão" }, { status: res.status });
     }
 

@@ -3,7 +3,17 @@
 import { SettingsModuleHub } from "@/components/settings/settings-module";
 import { cashTabs } from "@/components/settings/modules";
 
+import { RouteGuard } from "@/components/security/RouteGuard";
+
 export default function SettingsCashPage() {
+  return (
+    <RouteGuard permission="cash.access">
+      <SettingsCashContent />
+    </RouteGuard>
+  );
+}
+
+function SettingsCashContent() {
   return (
     <SettingsModuleHub
       title="Configurações · Caixa"

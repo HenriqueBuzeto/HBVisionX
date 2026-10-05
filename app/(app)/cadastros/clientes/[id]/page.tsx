@@ -8,14 +8,21 @@ import { toast } from "sonner";
 import { createRegistryAdapter, type RegistryRecord } from "@/features/registry/adapters";
 import { getMockClienteRecordById } from "@/features/registry/entities/clientes/mocks";
 import type { ClienteData } from "@/features/registry/entities/clientes/types";
-import { buildAuthHeaders, useMockAuthContext } from "@/features/registry/security/mockAuth";
-import { can } from "@/features/registry/security/policyEngine";
+import { usePermissions } from "@/hooks/usePermissions";
 
 import { SecondScreenCard, SecondScreenLayout, SecondScreenTabs } from "@/components/second-screen";
 import { RegistryAttachmentsPanel } from "@/components/registry/RegistryAttachmentsPanel";
 import { RegistryNotesPanel } from "@/components/registry/RegistryNotesPanel";
 import type { RegistryTabItem } from "@/components/registry/registryTypes";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from "@/components/ui/dialog";
 import { KpiCard } from "@/features/dashboard/components/KpiCard";
 import type { KpiItem } from "@/features/dashboard/types";
 import { Button } from "@/components/ui/button";
@@ -438,13 +445,15 @@ export default function ClientesDetailPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = params?.id ?? "";
-  const auth = useMockAuthContext();
+  const { can } = usePermissions();
 
   const [activeTab, setActiveTab] = useState<string>("general");
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const adapter = useMemo(
-    () => createRegistryAdapter<ClienteData>("clientes", "", { headers: buildAuthHeaders(auth) }),
-    [auth]
+    () => createRegistryAdapter<ClienteData>("clientes"),
+    []
   );
 
   const [record, setRecord] = useState<RegistryRecord<ClienteData> | null>(null);
@@ -454,6 +463,22 @@ export default function ClientesDetailPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState<ClienteData | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const [sales, setSales] = useState<any[]>([]);
+  const [loadingSales, setLoadingSales] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    setLoadingSales(true);
+    fetch(`/api/sales?customerId=${encodeURIComponent(id)}`)
+      .then(res => res.json())
+      .then(data => {
+        const list = data?.items ?? data ?? [];
+        setSales(list);
+      })
+      .catch(() => {})
+      .finally(() => setLoadingSales(false));
+  }, [id]);
 
   useEffect(() => {
     if (!id) return;
@@ -491,8 +516,8 @@ export default function ClientesDetailPage() {
     }),
     [record]
   );
-  const canDelete = can(auth, "customer.delete", customerCtx).allowed;
-  const canUploadAttachment = can(auth, "customer.edit.attachments", customerCtx).allowed;
+  const canDelete = can("customers.delete");
+  const canUploadAttachment = can("customers.edit");
 
   const uiTabs: RegistryTabItem[] = useMemo(
     () => [
@@ -514,9 +539,8 @@ export default function ClientesDetailPage() {
     const daysWithoutBuying = daysBetween(data?.lastPurchase);
     const createdLabel = record?.createdAt ? new Date(record.createdAt).toLocaleDateString("pt-BR") : "—";
 
-    const seed = stableSeed(record?.id ?? "");
-    const osInProgress = (seed % 4) as number;
-    const totalSpentValue = 1200 + (seed % 80000);
+    const osInProgress = (record as any)?.osInProgress ?? 0;
+    const totalSpentValue = (record as any)?.totalSpent ?? 0;
     const frequencyLabel =
       daysWithoutBuying == null
         ? "—"
@@ -1011,9 +1035,59 @@ export default function ClientesDetailPage() {
       commercial: record ? <CustomerAgreementLinksPanel customerId={record.id} /> : null,
       purchases: (
         <SecondScreenCard title="Compras" description="Resumo de compras e comportamento de recorrência.">
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-500">
-            Nenhuma compra vinculada para exibir.
-          </div>
+          {loadingSales ? (
+            <div className="py-8 text-center text-sm text-muted-foreground flex flex-col items-center gap-2">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-orange-500"></div>
+              <span>Carregando histórico...</span>
+            </div>
+          ) : sales.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-500">
+              Nenhuma compra vinculada para exibir.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm text-slate-600">
+                <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100">
+                  <tr>
+                    <th className="p-4">Nº Venda</th>
+                    <th className="p-4">Data</th>
+                    <th className="p-4">Forma Pagto</th>
+                    <th className="p-4 text-right">Total</th>
+                    <th className="p-4 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {sales.map((sale) => (
+                    <tr key={sale.id} className="hover:bg-slate-50/50 transition-colors">
+                      <td className="p-4 font-mono font-bold text-slate-900">
+                        #{sale.saleNumber ?? sale.id.substring(0, 8)}
+                      </td>
+                      <td className="p-4">
+                        {new Date(sale.soldAt ?? sale.createdAt).toLocaleDateString("pt-BR")}
+                      </td>
+                      <td className="p-4 text-xs font-semibold text-slate-500">
+                        {sale.notes && sale.notes.includes("Pagamento:") 
+                          ? sale.notes.split("Pagamento:")[1].split("|")[0].trim() 
+                          : "Dinheiro"}
+                      </td>
+                      <td className="p-4 text-right font-bold text-slate-900">
+                        {formatBRL(sale.totalAmount ?? 0)}
+                      </td>
+                      <td className="p-4 text-center">
+                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
+                          sale.status?.toLowerCase() === "completed" 
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-100" 
+                            : "bg-slate-50 text-slate-700 border border-slate-100"
+                        }`}>
+                          {sale.status?.toLowerCase() === "completed" ? "Concluída" : "Pendente"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </SecondScreenCard>
       ),
       prescriptions: (
@@ -1058,7 +1132,7 @@ export default function ClientesDetailPage() {
         record ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <PermissionBadge kind="sensitive">Perfil: {auth.role}</PermissionBadge>
+              <PermissionBadge kind="sensitive">Acesso Controlado</PermissionBadge>
               {!canUploadAttachment ? <PermissionBadge kind="readonly">Anexos somente leitura</PermissionBadge> : null}
             </div>
           </div>
@@ -1258,10 +1332,7 @@ export default function ClientesDetailPage() {
                 {canDelete ? (
                   <Button
                     variant="destructive"
-                    onClick={async () => {
-                      await adapter.remove(record.id);
-                      router.push("/cadastros/clientes");
-                    }}
+                    onClick={() => setShowDeleteConfirm(true)}
                     className="gap-2"
                   >
                     Excluir
@@ -1270,44 +1341,68 @@ export default function ClientesDetailPage() {
               </div>
             </div>
 
-            <div className="mt-5 border-t border-slate-200/70 pt-5">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                <div className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/75">Total gasto</p>
-                  <div className="mt-3 text-[1.7rem] font-bold tracking-tight text-foreground tabular-nums leading-none">—</div>
-                </div>
-                <div className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/75">Última compra</p>
-                  <div className="mt-3 text-[1.7rem] font-bold tracking-tight text-foreground tabular-nums leading-none">
-                    {record.data.lastPurchase ? new Date(record.data.lastPurchase).toLocaleDateString("pt-BR") : "—"}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/75">Frequência</p>
-                  <div className="mt-3 text-[1.7rem] font-bold tracking-tight text-foreground tabular-nums leading-none">—</div>
-                </div>
-                <div className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/75">Dias sem comprar</p>
-                  <div className="mt-3 text-[1.7rem] font-bold tracking-tight text-foreground tabular-nums leading-none">
-                    {daysBetween(record.data.lastPurchase) ?? "—"}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/75">OS em andamento</p>
-                  <div className="mt-3 text-[1.7rem] font-bold tracking-tight text-foreground tabular-nums leading-none">—</div>
-                </div>
-              </div>
-            </div>
+
           </div>
         </SecondScreenCard>
       ) : null}
 
-      <SecondScreenTabs
-        items={uiTabs as any}
-        value={activeTab}
-        onValueChange={setActiveTab}
-        panels={panels as any}
-      />
+      <div className="mt-6">
+        <SecondScreenTabs
+          items={uiTabs as any}
+          value={activeTab}
+          onValueChange={setActiveTab}
+          panels={panels as any}
+        />
+      </div>
+
+      {/* Modal de Confirmação de Exclusão */}
+      <Dialog
+        open={showDeleteConfirm}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setShowDeleteConfirm(false);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-destructive font-semibold">Excluir Cliente</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground pt-2">
+              Tem certeza de que deseja excluir o cadastro de{" "}
+              <strong className="text-foreground">{record?.data?.name}</strong>? Esta ação
+              removerá o cliente do sistema e não poderá ser desfeita.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4 flex items-center justify-end gap-2">
+            <Button
+              variant="outline"
+              disabled={isDeleting}
+              onClick={() => setShowDeleteConfirm(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={isDeleting}
+              onClick={async () => {
+                if (!record || isDeleting) return;
+                setIsDeleting(true);
+                try {
+                  await adapter.remove(record.id);
+                  toast.success("Cliente excluído com sucesso");
+                  router.push("/cadastros/clientes");
+                } catch (err: any) {
+                  toast.error("Falha ao excluir cliente", {
+                    description: err?.message ?? "Você não possui permissão para excluir este cliente ou ocorreu um erro."
+                  });
+                  setIsDeleting(false);
+                  setShowDeleteConfirm(false);
+                }
+              }}
+            >
+              {isDeleting ? "Excluindo..." : "Sim, excluir cliente"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </SecondScreenLayout>
   );
 }

@@ -15,5 +15,7 @@ public sealed class MigrationStagingBatch : BaseEntity
     public MigrationJob? MigrationJob { get; set; }
     public MigrationTableMapping? MigrationTableMapping { get; set; }
 
+    public Guid TenantId { get; set; }
+
     public ICollection<MigrationStagingRow> Rows { get; set; } = [];
 }

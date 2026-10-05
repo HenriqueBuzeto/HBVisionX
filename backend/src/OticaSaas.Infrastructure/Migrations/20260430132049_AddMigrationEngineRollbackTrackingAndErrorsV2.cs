@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -17,6 +17,8 @@ namespace OticaSaas.Infrastructure.Migrations
                 type: "text",
                 nullable: false,
                 defaultValue: "error");
+
+            migrationBuilder.Sql("DROP TABLE IF EXISTS migration_imported_entities CASCADE;");
 
             migrationBuilder.CreateTable(
                 name: "migration_imported_entities",

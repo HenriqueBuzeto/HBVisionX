@@ -12,4 +12,13 @@ public class Branch : BaseEntity
     public DateTimeOffset? DeletedAt { get; set; }
 
     public Tenant Tenant { get; set; } = null!;
+    public ICollection<CashSession> CashSessions { get; set; } = [];
+    public ICollection<StockMovement> StockMovements { get; set; } = [];
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public int MaxAppointmentsPerSlot { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public int AppointmentSlotMinutes { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public int MinRescheduleHours { get; set; }
 }
