@@ -1318,15 +1318,6 @@ export function Sidebar() {
       <footer className="mt-auto shrink-0 border-t border-sidebar-border p-4 space-y-3">
         {!isSidebarCollapsed && (
           <>
-            <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 transition-colors hover:bg-white/[0.06]">
-              <Users className="h-4 w-4 shrink-0 text-orange-400" />
-              <select className="flex-1 min-w-0 bg-transparent text-[13px] font-medium outline-none text-zinc-200 cursor-pointer">
-                <option>Equipe de vendas</option>
-                <option>Matriz</option>
-                <option>Filial Centro</option>
-                <option>Filial Sul</option>
-              </select>
-            </div>
             <Link
               href="/upgrade-plano"
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground shadow-md transition-all duration-200 hover:opacity-90 hover:shadow-lg"
@@ -1339,9 +1330,6 @@ export function Sidebar() {
                 <span>HBVisionX</span>
                 <span className="text-zinc-600">•</span>
                 <span className="font-mono text-zinc-300">v{process.env.NEXT_PUBLIC_APP_VERSION || "0.0.1"}</span>
-                <span className="rounded bg-amber-500/10 px-1.5 py-0.2 text-[9px] font-semibold tracking-wider text-amber-400 border border-amber-500/20">
-                  {process.env.NEXT_PUBLIC_APP_ENV || "HOMOLOGAÇÃO"}
-                </span>
               </div>
               <p className="text-[10px] text-zinc-600">© {new Date().getFullYear()}</p>
             </div>

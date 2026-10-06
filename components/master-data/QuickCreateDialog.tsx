@@ -237,43 +237,43 @@ export const QuickCreateDialog: React.FC<QuickCreateDialogProps> = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle className="text-base font-semibold">{config.title}</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <DialogHeader className="pb-1 border-b border-slate-100">
+            <DialogTitle className="text-base font-bold text-slate-900 tracking-tight">{config.title}</DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 mt-1">
               {config.description}
             </DialogDescription>
           </DialogHeader>
 
           {context?.brandName && entity === "model" && (
-            <div className="mt-3 rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">
-              Marca vinculada: <span className="font-semibold text-foreground">{context.brandName}</span>
+            <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2.5 text-xs text-slate-600">
+              Marca vinculada: <span className="font-semibold text-slate-900">{context.brandName}</span>
             </div>
           )}
 
           {context?.manufacturerName && entity === "lensLine" && (
-            <div className="mt-3 rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">
-              Fabricante vinculado: <span className="font-semibold text-foreground">{context.manufacturerName}</span>
+            <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2.5 text-xs text-slate-600">
+              Fabricante vinculado: <span className="font-semibold text-slate-900">{context.manufacturerName}</span>
             </div>
           )}
 
           {errorMsg && (
-            <div className="mt-3 rounded-md bg-destructive/10 p-2.5 text-xs text-destructive font-medium">
+            <div className="rounded-lg bg-rose-50 border border-rose-200 p-2.5 text-xs text-rose-700 font-medium">
               {errorMsg}
             </div>
           )}
 
-          <div className="mt-4 space-y-3.5">
+          <div className="space-y-3.5 pt-1">
             <div className="space-y-1.5">
-              <Label htmlFor="qc-name" className="text-xs font-medium">
-                Nome <span className="text-destructive">*</span>
+              <Label htmlFor="qc-name" className="text-xs font-semibold text-slate-700">
+                Nome <span className="text-rose-500">*</span>
               </Label>
               <Input
                 id="qc-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ex: Mormaii"
-                className="h-8 text-xs"
+                className="h-9 text-xs bg-white border-slate-300 focus-visible:ring-primary/20"
                 autoFocus
                 disabled={loading}
               />
@@ -281,15 +281,15 @@ export const QuickCreateDialog: React.FC<QuickCreateDialogProps> = ({
 
             {config.showCode && (
               <div className="space-y-1.5">
-                <Label htmlFor="qc-code" className="text-xs font-medium">
-                  Código Secundário / Sigla {entity === "model" && <span className="text-destructive">*</span>}
+                <Label htmlFor="qc-code" className="text-xs font-semibold text-slate-700">
+                  Código Secundário / Sigla {entity === "model" && <span className="text-rose-500">*</span>}
                 </Label>
                 <Input
                   id="qc-code"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   placeholder="Ex: MOR or RB3025"
-                  className="h-8 text-xs font-mono uppercase"
+                  className="h-9 text-xs font-mono uppercase bg-white border-slate-300 focus-visible:ring-primary/20"
                   disabled={loading}
                 />
               </div>
@@ -297,7 +297,7 @@ export const QuickCreateDialog: React.FC<QuickCreateDialogProps> = ({
 
             {config.showColorHex && (
               <div className="space-y-1.5">
-                <Label htmlFor="qc-hex" className="text-xs font-medium">
+                <Label htmlFor="qc-hex" className="text-xs font-semibold text-slate-700">
                   Amostra Visual (Cor Hex)
                 </Label>
                 <div className="flex items-center gap-2">
@@ -306,7 +306,7 @@ export const QuickCreateDialog: React.FC<QuickCreateDialogProps> = ({
                     id="qc-hex-picker"
                     value={hexCode}
                     onChange={(e) => setHexCode(e.target.value)}
-                    className="h-8 w-10 cursor-pointer rounded border border-input p-0.5 bg-background"
+                    className="h-9 w-12 cursor-pointer rounded-lg border border-slate-300 p-1 bg-white shadow-2xs"
                     disabled={loading}
                   />
                   <Input
@@ -314,7 +314,7 @@ export const QuickCreateDialog: React.FC<QuickCreateDialogProps> = ({
                     value={hexCode}
                     onChange={(e) => setHexCode(e.target.value)}
                     placeholder="#000000"
-                    className="h-8 text-xs font-mono"
+                    className="h-9 text-xs font-mono bg-white border-slate-300"
                     disabled={loading}
                   />
                 </div>
@@ -323,14 +323,14 @@ export const QuickCreateDialog: React.FC<QuickCreateDialogProps> = ({
 
             {entity === "lensTreatment" && (
               <div className="space-y-1.5">
-                <Label htmlFor="qc-treatment-cat" className="text-xs font-medium">
+                <Label htmlFor="qc-treatment-cat" className="text-xs font-semibold text-slate-700">
                   Categoria de Tratamento
                 </Label>
                 <select
                   id="qc-treatment-cat"
                   value={treatmentCategory}
                   onChange={(e) => setTreatmentCategory(e.target.value)}
-                  className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs"
+                  className="w-full h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
                   disabled={loading}
                 >
                   <option value="ANTI_REFLECTIVE">Antirreflexo</option>
@@ -344,14 +344,14 @@ export const QuickCreateDialog: React.FC<QuickCreateDialogProps> = ({
             )}
           </div>
 
-          <DialogFooter className="mt-5 gap-2">
+          <DialogFooter className="pt-3 mt-4 border-t border-slate-100 flex items-center justify-end gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => onOpenChange(false)}
               disabled={loading}
-              className="h-8 text-xs"
+              className="h-9 px-3.5 text-xs text-slate-700 border-slate-300 hover:bg-slate-50"
             >
               Cancelar
             </Button>
@@ -359,7 +359,7 @@ export const QuickCreateDialog: React.FC<QuickCreateDialogProps> = ({
               type="submit"
               size="sm"
               disabled={loading}
-              className="h-8 text-xs gap-1.5"
+              className="h-9 px-4 text-xs font-semibold gap-1.5 shadow-sm"
             >
               {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
               Salvar e Selecionar

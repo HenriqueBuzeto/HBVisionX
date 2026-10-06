@@ -2100,9 +2100,10 @@ export default function ProdutoDetailPage() {
       </div>
     ),
 
-    // ABA 2: COMERCIAL
+    // ABA 2: COMERCIAL & ESTOQUE & VARIAÇÕES (CONSOLIDADO)
     comercial: (
       <div className="space-y-6">
+        {/* Bloco 1: Precificação & Formação de Preço */}
         <div className={`rounded-xl border bg-white p-5 shadow-sm transition-all ${isEditing ? "border-primary/40 ring-1 ring-primary/20" : "border-slate-200/80"}`}>
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div>
@@ -2266,6 +2267,179 @@ export default function ProdutoDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* Bloco 2: Posição de Estoque por Filial & Kardex */}
+        <div className={`rounded-xl border bg-white p-5 shadow-sm transition-all ${isEditing ? "border-primary/40 ring-1 ring-primary/20" : "border-slate-200/80"}`}>
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-800 tracking-tight">Posição de Estoque por Filial</h3>
+                {isEditing && (
+                  <Badge variant="outline" className="text-[10px] text-primary border-primary/30 bg-primary/10 font-semibold animate-pulse">
+                    Edição Liberada
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-slate-400">Saldos físicos, reservas de venda/OS e quantidade disponível real.</p>
+            </div>
+            {canAdjustStock && (
+              <Button
+                variant={isEditing ? "default" : "outline"}
+                size="sm"
+                onClick={() => setShowAdjustmentDialog(true)}
+                className={`h-8 gap-1.5 text-xs ${isEditing ? "bg-primary text-white" : "text-slate-700"}`}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Lançar Ajuste de Estoque
+              </Button>
+            )}
+          </div>
+
+          <div className="pt-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">Saldo Físico Geral</span>
+                <span className="text-2xl font-bold font-mono text-slate-900 mt-1 block">
+                  {stockSummary.totalPhysical} <span className="text-xs font-normal text-slate-500">un.</span>
+                </span>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">Total Reservado</span>
+                <span className="text-2xl font-bold font-mono text-amber-600 mt-1 block">
+                  {stockSummary.totalReserved} <span className="text-xs font-normal text-slate-500">un.</span>
+                </span>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">Disponível para Venda</span>
+                <span className="text-2xl font-bold font-mono text-emerald-700 mt-1 block">
+                  {stockSummary.totalAvailable} <span className="text-xs font-normal text-slate-500">un.</span>
+                </span>
+              </div>
+            </div>
+
+            {/* Tabela de Filiais */}
+            <div className="border border-slate-200 rounded-lg overflow-hidden">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10.5px]">
+                  <tr>
+                    <th className="py-2.5 px-3">Filial</th>
+                    <th className="py-2.5 px-3 text-right">Físico</th>
+                    <th className="py-2.5 px-3 text-right">Reservado</th>
+                    <th className="py-2.5 px-3 text-right">Disponível</th>
+                    <th className="py-2.5 px-3 text-right">{isEditing ? "Estoque Mín / Máx" : "Mín / Máx"}</th>
+                    {isEditing && <th className="py-2.5 px-3 text-right">Ação</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {stockSummary.balances.length === 0 ? (
+                    <tr>
+                      <td colSpan={isEditing ? 6 : 5} className="py-3 px-3 text-center text-slate-400">
+                        Nenhum saldo registrado nas filiais.
+                      </td>
+                    </tr>
+                  ) : (
+                    stockSummary.balances.map((b) => (
+                      <tr key={b.branchId || b.branchName} className="hover:bg-slate-50/50">
+                        <td className="py-2.5 px-3 font-semibold text-slate-800">{b.branchName}</td>
+                        <td className="py-2.5 px-3 text-right font-mono font-medium">{b.balance}</td>
+                        <td className="py-2.5 px-3 text-right font-mono text-amber-600 font-medium">{b.reserved}</td>
+                        <td className="py-2.5 px-3 text-right font-mono text-emerald-700 font-bold">{b.available}</td>
+                        <td className="py-2.5 px-3 text-right font-mono text-slate-700">
+                          {b.minStock != null ? b.minStock : "0"} / {b.maxStock != null ? b.maxStock : "—"}
+                        </td>
+                        {isEditing && (
+                          <td className="py-2.5 px-3 text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setShowAdjustmentDialog(true)}
+                              className="h-7 text-[11px] text-primary hover:text-primary font-semibold px-2"
+                              title="Ajustar saldo desta filial"
+                            >
+                              Ajustar Saldo
+                            </Button>
+                          </td>
+                        )}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        {/* Bloco 3: Kardex de Movimentações */}
+        <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
+          <div className="pb-3 border-b border-slate-100 mb-4">
+            <h3 className="text-sm font-bold text-slate-800 tracking-tight">Kardex de Movimentações</h3>
+            <p className="text-xs text-slate-400">Extrato oficial de entradas, saídas, vendas e ajustes.</p>
+          </div>
+          <StockKardexTable key={kardexRefreshKey} productId={id} />
+        </div>
+
+        {/* Bloco 4: Variações & Modelos Correlatos */}
+        <div className={`rounded-xl border bg-white p-5 shadow-sm transition-all ${isEditing ? "border-primary/40 ring-1 ring-primary/20" : "border-slate-200/80"}`}>
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-800 tracking-tight">Variações & Modelos Correlatos</h3>
+                {isEditing && (
+                  <Badge variant="outline" className="text-[10px] text-primary border-primary/30 bg-primary/10 font-semibold animate-pulse">
+                    Edição Liberada
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-slate-400">Produtos do mesmo modelo ou variantes legadas vinculadas.</p>
+            </div>
+            {isEditing && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  toast.info("Vincular variação", {
+                    description: "Abra a criação de produto com mesma referência para gerar nova variação."
+                  });
+                }}
+                className="h-8 gap-1.5 text-xs text-slate-700"
+              >
+                <Plus className="h-3.5 w-3.5 text-slate-500" />
+                Adicionar Variação
+              </Button>
+            )}
+          </div>
+
+          {(record?.data.variacoes ?? []).length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-slate-400 text-xs">
+              Nenhuma variação cadastrada para este produto.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {record?.data.variacoes.map((v) => (
+                <div key={v.sku} className="rounded-lg border border-slate-200 p-3 bg-slate-50/50 flex items-center justify-between">
+                  <div>
+                    <span className="font-mono text-xs font-bold text-slate-900 block">{v.sku}</span>
+                    <span className="text-xs text-slate-600 block mt-1">
+                      Cor: {v.cor || "—"} · Tamanho: {v.tamanho || "—"} · Material: {v.material || "—"}
+                    </span>
+                  </div>
+                  {isEditing && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-slate-400 hover:text-rose-600"
+                      title="Remover variação"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     ),
 
@@ -2401,130 +2575,7 @@ export default function ProdutoDetailPage() {
       </div>
     ),
 
-    // ABA 4: ESTOQUE & KARDEX
-    estoque: (
-      <div className="space-y-6">
-        {/* Painel de Posição Consolidada por Filial */}
-        <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div>
-              <h3 className="text-sm font-bold text-slate-800 tracking-tight">Posição de Estoque por Filial</h3>
-              <p className="text-xs text-slate-400">Saldos físicos, reservas de venda/OS e quantidade disponível real.</p>
-            </div>
-            {canAdjustStock && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowAdjustmentDialog(true)}
-                className="h-8 gap-1.5 text-xs text-slate-700"
-              >
-                <Plus className="h-3.5 w-3.5 text-slate-500" />
-                Ajuste de Estoque
-              </Button>
-            )}
-          </div>
-
-          <div className="pt-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">Saldo Físico Geral</span>
-                <span className="text-2xl font-bold font-mono text-slate-900 mt-1 block">
-                  {stockSummary.totalPhysical} <span className="text-xs font-normal text-slate-500">un.</span>
-                </span>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">Total Reservado</span>
-                <span className="text-2xl font-bold font-mono text-amber-600 mt-1 block">
-                  {stockSummary.totalReserved} <span className="text-xs font-normal text-slate-500">un.</span>
-                </span>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">Disponível para Venda</span>
-                <span className="text-2xl font-bold font-mono text-emerald-700 mt-1 block">
-                  {stockSummary.totalAvailable} <span className="text-xs font-normal text-slate-500">un.</span>
-                </span>
-              </div>
-            </div>
-
-            {/* Tabela de Filiais */}
-            <div className="border border-slate-200 rounded-lg overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10.5px]">
-                  <tr>
-                    <th className="py-2.5 px-3">Filial</th>
-                    <th className="py-2.5 px-3 text-right">Físico</th>
-                    <th className="py-2.5 px-3 text-right">Reservado</th>
-                    <th className="py-2.5 px-3 text-right">Disponível</th>
-                    <th className="py-2.5 px-3 text-right">Mín / Máx</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {stockSummary.balances.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-3 px-3 text-center text-slate-400">
-                        Nenhum saldo registrado nas filiais.
-                      </td>
-                    </tr>
-                  ) : (
-                    stockSummary.balances.map((b) => (
-                      <tr key={b.branchId || b.branchName} className="hover:bg-slate-50/50">
-                        <td className="py-2.5 px-3 font-semibold text-slate-800">{b.branchName}</td>
-                        <td className="py-2.5 px-3 text-right font-mono font-medium">{b.balance}</td>
-                        <td className="py-2.5 px-3 text-right font-mono text-amber-600 font-medium">{b.reserved}</td>
-                        <td className="py-2.5 px-3 text-right font-mono text-emerald-700 font-bold">{b.available}</td>
-                        <td className="py-2.5 px-3 text-right font-mono text-slate-400">
-                          {b.minStock != null ? b.minStock : "—"} / {b.maxStock != null ? b.maxStock : "—"}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        {/* Kardex Oficial Paginação no Servidor */}
-        <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
-          <div className="pb-3 border-b border-slate-100 mb-4">
-            <h3 className="text-sm font-bold text-slate-800 tracking-tight">Kardex de Movimentações</h3>
-            <p className="text-xs text-slate-400">Extrato oficial de entradas, saídas, vendas e ajustes.</p>
-          </div>
-          <StockKardexTable key={kardexRefreshKey} productId={id} />
-        </div>
-      </div>
-    ),
-
-    // ABA 5: VARIAÇÕES
-    variacoes: (
-      <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
-        <div className="pb-3 border-b border-slate-100 mb-4">
-          <h3 className="text-sm font-bold text-slate-800 tracking-tight">Variações & Modelos Correlatos</h3>
-          <p className="text-xs text-slate-400">Produtos do mesmo modelo ou variantes legadas vinculadas.</p>
-        </div>
-
-        {(record?.data.variacoes ?? []).length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-slate-400 text-xs">
-            Nenhuma variação cadastrada para este produto.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {record?.data.variacoes.map((v) => (
-              <div key={v.sku} className="rounded-lg border border-slate-200 p-3 bg-slate-50/50">
-                <span className="font-mono text-xs font-bold text-slate-900 block">{v.sku}</span>
-                <span className="text-xs text-slate-600 block mt-1">
-                  Cor: {v.cor || "—"} · Tamanho: {v.tamanho || "—"} · Material: {v.material || "—"}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    ),
-
-    // ABA 6: FORNECEDORES
+    // ABA 4: FORNECEDORES
     fornecedores: (
       <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
@@ -2607,17 +2658,22 @@ export default function ProdutoDetailPage() {
       </div>
     ),
 
-    // ABA 7: MÍDIA
+    // ABA 5: MÍDIA & AUDITORIA
     midia: (
-      <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
-        <RegistryAttachmentsPanel attachments={record?.attachments ?? []} />
-      </div>
-    ),
-
-    // ABA 8: AUDITORIA
-    historico: (
       <div className="space-y-6">
         <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
+          <div className="pb-3 border-b border-slate-100 mb-4">
+            <h3 className="text-sm font-bold text-slate-800 tracking-tight">Fotos & Arquivos Técnicos</h3>
+            <p className="text-xs text-slate-400">Anexos de especificações, manuais e fotos de catálogo.</p>
+          </div>
+          <RegistryAttachmentsPanel attachments={record?.attachments ?? []} />
+        </div>
+
+        <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
+          <div className="pb-3 border-b border-slate-100 mb-4">
+            <h3 className="text-sm font-bold text-slate-800 tracking-tight">Trilha de Auditoria & Registro</h3>
+            <p className="text-xs text-slate-400">Histórico de edições, versões e movimentações do registro.</p>
+          </div>
           <RegistryAuditPanel entries={record?.audit ?? []} />
         </div>
         {record?.data.historicoResumo && (

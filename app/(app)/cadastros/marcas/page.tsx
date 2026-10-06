@@ -16,6 +16,14 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from "@/components/ui/dialog";
 import { MasterDataEditDrawer } from "@/components/master-data/MasterDataEditDrawer";
 import { DeleteOrInactivateModal } from "@/components/master-data/DeleteOrInactivateModal";
 import { ConcurrencyConflictDialog } from "@/components/registry/ConcurrencyConflictDialog";
@@ -31,7 +39,8 @@ import {
   RefreshCw,
   Box,
   Glasses,
-  ChevronRight
+  ChevronRight,
+  Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -358,21 +367,23 @@ export default function MarcasModelosPage() {
   };
 
   return (
-    <div className="flex-1 space-y-4 p-4 md:p-6 bg-background">
+    <div className="flex-1 space-y-6 p-6 md:p-8 max-w-7xl mx-auto">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200/80">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Glasses className="h-4 w-4" />
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-xs">
+              <Glasses className="h-5 w-5" />
             </div>
-            <h1 className="text-lg font-bold text-foreground tracking-tight">
-              Marcas &amp; Modelos
-            </h1>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+                Marcas &amp; Modelos
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Gestão integrada de marcas e famílias de modelos ópticos do catálogo
+              </p>
+            </div>
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Gestão integrada Master-Detail de marcas e famílias de modelos comerciais
-          </p>
         </div>
 
         {canManage && (
@@ -380,56 +391,57 @@ export default function MarcasModelosPage() {
             type="button"
             size="sm"
             onClick={handleOpenCreateBrand}
-            className="h-8 text-xs gap-1.5 shadow-sm"
+            className="h-9 px-4 text-xs font-semibold gap-2 shadow-sm"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4" />
             Nova Marca
           </Button>
         )}
       </div>
 
       {/* Master-Detail Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Painel Esquerdo: Marcas (Master) */}
-        <div className="lg:col-span-5 flex flex-col border border-border rounded-lg bg-card shadow-xs overflow-hidden">
-          <div className="p-3 border-b border-border bg-muted/20 space-y-2">
+        <div className="lg:col-span-5 flex flex-col border border-slate-200/80 rounded-2xl bg-white shadow-xs overflow-hidden">
+          <div className="p-4 border-b border-slate-100 bg-slate-50/50 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <span className="text-xs font-bold text-slate-800 flex items-center gap-2">
                 <Tag className="h-3.5 w-3.5 text-primary" />
                 Marcas ({brands.length})
               </span>
               <button
                 type="button"
                 onClick={loadBrands}
-                className="text-muted-foreground hover:text-foreground p-1 rounded"
+                className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-200/60 transition-colors"
                 title="Recarregar"
               >
-                <RefreshCw className={cn("h-3 w-3", brandsLoading && "animate-spin")} />
+                <RefreshCw className={cn("h-3.5 w-3.5", brandsLoading && "animate-spin")} />
               </button>
             </div>
 
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
               <Input
                 type="text"
                 value={brandSearch}
                 onChange={(e) => setBrandSearch(e.target.value)}
                 placeholder="Buscar marca por nome ou código..."
-                className="h-7 pl-8 text-xs bg-background"
+                className="h-9 pl-9 text-xs bg-white border-slate-300"
               />
             </div>
           </div>
 
-          <div className="divide-y divide-border/60 max-h-[550px] overflow-y-auto">
+          <div className="divide-y divide-slate-100 max-h-[580px] overflow-y-auto">
             {brandsLoading ? (
-              <div className="p-3 space-y-2">
-                <Skeleton className="h-10 w-full rounded" />
-                <Skeleton className="h-10 w-full rounded" />
-                <Skeleton className="h-10 w-full rounded" />
+              <div className="p-4 space-y-2.5">
+                <Skeleton className="h-12 w-full rounded-xl" />
+                <Skeleton className="h-12 w-full rounded-xl" />
+                <Skeleton className="h-12 w-full rounded-xl" />
               </div>
             ) : brands.length === 0 ? (
-              <div className="p-6 text-center text-xs text-muted-foreground">
-                Nenhuma marca encontrada.
+              <div className="p-10 text-center text-xs text-slate-400 space-y-1">
+                <p className="font-medium text-slate-600">Nenhuma marca cadastrada</p>
+                <p className="text-[11px] text-slate-400">Clique em &quot;Nova Marca&quot; acima para registrar a primeira.</p>
               </div>
             ) : (
               brands.map((b) => {
@@ -513,15 +525,15 @@ export default function MarcasModelosPage() {
         </div>
 
         {/* Painel Direito: Modelos da Marca (Detail) */}
-        <div className="lg:col-span-7 flex flex-col border border-border rounded-lg bg-card shadow-xs overflow-hidden">
-          <div className="p-3 border-b border-border bg-muted/20 space-y-2">
+        <div className="lg:col-span-7 flex flex-col border border-slate-200/80 rounded-2xl bg-white shadow-xs overflow-hidden">
+          <div className="p-4 border-b border-slate-100 bg-slate-50/50 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                  <Box className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                <span className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                  <Box className="h-4 w-4 text-primary" />
                   Modelos de {selectedBrand ? selectedBrand.name : "..."} ({models.length})
                 </span>
-                <span className="text-[10px] text-muted-foreground block mt-0.5">
+                <span className="text-[11px] text-slate-400 block mt-0.5">
                   Modelos pertencem estritamente à marca selecionada
                 </span>
               </div>
@@ -531,49 +543,51 @@ export default function MarcasModelosPage() {
                   type="button"
                   size="sm"
                   onClick={handleOpenCreateModel}
-                  className="h-7 text-xs gap-1.5"
+                  className="h-8 px-3 text-xs font-semibold gap-1.5 shadow-xs"
                 >
-                  <Plus className="h-3 w-3" />
+                  <Plus className="h-3.5 w-3.5" />
                   Novo Modelo
                 </Button>
               )}
             </div>
 
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
               <Input
                 type="text"
                 value={modelSearch}
                 onChange={(e) => setModelSearch(e.target.value)}
                 placeholder="Buscar modelo por código ou nome..."
-                className="h-7 pl-8 text-xs bg-background"
+                className="h-9 pl-9 text-xs bg-white border-slate-300"
                 disabled={!selectedBrand}
               />
             </div>
           </div>
 
-          <div className="divide-y divide-border/60 max-h-[550px] overflow-y-auto">
+          <div className="divide-y divide-slate-100 max-h-[580px] overflow-y-auto">
             {!selectedBrand ? (
-              <div className="p-8 text-center text-xs text-muted-foreground">
-                Selecione uma marca à esquerda para visualizar seus modelos.
+              <div className="p-12 text-center text-xs text-slate-400 space-y-1">
+                <Box className="h-8 w-8 text-slate-300 mx-auto mb-2" />
+                <p className="font-medium text-slate-600">Nenhuma marca selecionada</p>
+                <p className="text-[11px] text-slate-400">Selecione uma marca na lista ao lado para gerenciar seus modelos.</p>
               </div>
             ) : modelsLoading ? (
-              <div className="p-3 space-y-2">
-                <Skeleton className="h-9 w-full rounded" />
-                <Skeleton className="h-9 w-full rounded" />
-                <Skeleton className="h-9 w-full rounded" />
+              <div className="p-4 space-y-2.5">
+                <Skeleton className="h-12 w-full rounded-xl" />
+                <Skeleton className="h-12 w-full rounded-xl" />
+                <Skeleton className="h-12 w-full rounded-xl" />
               </div>
             ) : models.length === 0 ? (
-              <div className="p-8 text-center text-xs text-muted-foreground">
-                Nenhum modelo cadastrado para a marca <strong>&quot;{selectedBrand.name}&quot;</strong>.
+              <div className="p-12 text-center text-xs text-slate-400 space-y-2">
+                <p className="font-medium text-slate-700">Nenhum modelo cadastrado para &quot;{selectedBrand.name}&quot;</p>
                 {canManage && (
-                  <div className="mt-2">
+                  <div className="pt-1">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={handleOpenCreateModel}
-                      className="h-7 text-xs"
+                      className="h-8 text-xs border-slate-300 hover:bg-slate-50"
                     >
                       Cadastrar primeiro modelo
                     </Button>
@@ -654,132 +668,203 @@ export default function MarcasModelosPage() {
         </div>
       </div>
 
-      {/* Drawer Marca */}
-      <MasterDataEditDrawer
-        open={brandDrawerOpen}
-        onOpenChange={setBrandDrawerOpen}
-        title={editingBrand ? "Editar Marca" : "Nova Marca"}
-        description="Cadastro canônico de marca no catálogo de produtos."
-        onSave={handleSaveBrand}
-        isSaving={brandSaving}
-        canSave={canManage}
-      >
-        <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="brand-name" className="text-xs font-medium">
-              Nome da Marca <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="brand-name"
-              value={brandName}
-              onChange={(e) => setBrandName(e.target.value)}
-              placeholder="Ex: Ray-Ban, Oakley, Vogue..."
-              className="h-8 text-xs"
-              autoFocus
-            />
-          </div>
+      {/* Modal Retangular: Marca */}
+      <Dialog open={brandDrawerOpen} onOpenChange={setBrandDrawerOpen}>
+        <DialogContent className="sm:max-w-md">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSaveBrand();
+            }}
+            className="space-y-4"
+          >
+            <DialogHeader className="pb-1 border-b border-slate-100">
+              <DialogTitle className="text-base font-bold text-slate-900 tracking-tight">
+                {editingBrand ? "Editar Marca" : "Nova Marca"}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-500 mt-1">
+                Cadastro de marca de produto no catálogo.
+              </DialogDescription>
+            </DialogHeader>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="brand-code" className="text-xs font-medium">
-              Código / Sigla Secundária
-            </Label>
-            <Input
-              id="brand-code"
-              value={brandCode}
-              onChange={(e) => setBrandCode(e.target.value)}
-              placeholder="Ex: RB, OKL, VOG..."
-              className="h-8 text-xs font-mono uppercase"
-            />
-          </div>
+            <div className="space-y-3.5 pt-1">
+              <div className="space-y-1.5">
+                <Label htmlFor="brand-name" className="text-xs font-semibold text-slate-700">
+                  Nome da Marca <span className="text-rose-500">*</span>
+                </Label>
+                <Input
+                  id="brand-name"
+                  value={brandName}
+                  onChange={(e) => setBrandName(e.target.value)}
+                  placeholder="Ex: Ray-Ban, Oakley, Vogue..."
+                  className="h-9 text-xs bg-white border-slate-300 focus-visible:ring-primary/20"
+                  autoFocus
+                  disabled={brandSaving}
+                />
+              </div>
 
-          {editingBrand && (
-            <div className="flex items-center gap-2 pt-2">
-              <input
-                type="checkbox"
-                id="brand-active"
-                checked={brandIsActive}
-                onChange={(e) => setBrandIsActive(e.target.checked)}
-                className="rounded border-input text-primary focus:ring-primary h-4 w-4"
-              />
-              <Label htmlFor="brand-active" className="text-xs font-medium cursor-pointer">
-                Marca Ativa
-              </Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="brand-code" className="text-xs font-semibold text-slate-700">
+                  Código / Sigla Secundária
+                </Label>
+                <Input
+                  id="brand-code"
+                  value={brandCode}
+                  onChange={(e) => setBrandCode(e.target.value)}
+                  placeholder="Ex: RB, OKL, VOG..."
+                  className="h-9 text-xs font-mono uppercase bg-white border-slate-300 focus-visible:ring-primary/20"
+                  disabled={brandSaving}
+                />
+              </div>
+
+              {editingBrand && (
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="checkbox"
+                    id="brand-active"
+                    checked={brandIsActive}
+                    onChange={(e) => setBrandIsActive(e.target.checked)}
+                    className="rounded border-slate-300 text-primary focus:ring-primary h-4 w-4"
+                    disabled={brandSaving}
+                  />
+                  <Label htmlFor="brand-active" className="text-xs font-medium text-slate-700 cursor-pointer">
+                    Marca Ativa
+                  </Label>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </MasterDataEditDrawer>
 
-      {/* Drawer Modelo */}
-      <MasterDataEditDrawer
-        open={modelDrawerOpen}
-        onOpenChange={setModelDrawerOpen}
-        title={editingModel ? "Editar Modelo" : "Novo Modelo"}
-        description={
-          selectedBrand
-            ? `Modelo vinculado à marca: ${selectedBrand.name}`
-            : "Cadastro de modelo comercial."
-        }
-        onSave={handleSaveModel}
-        isSaving={modelSaving}
-        canSave={canManage}
-      >
-        <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="model-code" className="text-xs font-medium">
-              Código do Modelo <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="model-code"
-              value={modelCode}
-              onChange={(e) => setModelCode(e.target.value)}
-              placeholder="Ex: RB3025, OX8156..."
-              className="h-8 text-xs font-mono uppercase"
-              autoFocus
-            />
-          </div>
+            <DialogFooter className="pt-3 mt-4 border-t border-slate-100 flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setBrandDrawerOpen(false)}
+                disabled={brandSaving}
+                className="h-9 px-3.5 text-xs text-slate-700 border-slate-300 hover:bg-slate-50"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={brandSaving || !canManage}
+                className="h-9 px-4 text-xs font-semibold gap-1.5 shadow-sm"
+              >
+                {brandSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {editingBrand ? "Salvar alterações" : "Criar Marca"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="model-name" className="text-xs font-medium">
-              Nome Comercial <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="model-name"
-              value={modelName}
-              onChange={(e) => setModelName(e.target.value)}
-              placeholder="Ex: Aviator Classic, Holbrook..."
-              className="h-8 text-xs"
-            />
-          </div>
+      {/* Modal Retangular: Modelo */}
+      <Dialog open={modelDrawerOpen} onOpenChange={setModelDrawerOpen}>
+        <DialogContent className="sm:max-w-md">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSaveModel();
+            }}
+            className="space-y-4"
+          >
+            <DialogHeader className="pb-1 border-b border-slate-100">
+              <DialogTitle className="text-base font-bold text-slate-900 tracking-tight">
+                {editingModel ? "Editar Modelo" : "Novo Modelo"}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-500 mt-1">
+                {selectedBrand
+                  ? `Modelo vinculado à marca: ${selectedBrand.name}`
+                  : "Cadastro de modelo comercial."}
+              </DialogDescription>
+            </DialogHeader>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="model-desc" className="text-xs font-medium">
-              Descrição / Observação
-            </Label>
-            <Input
-              id="model-desc"
-              value={modelDesc}
-              onChange={(e) => setModelDesc(e.target.value)}
-              placeholder="Ex: Ponte dupla, armação leve..."
-              className="h-8 text-xs"
-            />
-          </div>
+            <div className="space-y-3.5 pt-1">
+              <div className="space-y-1.5">
+                <Label htmlFor="model-code" className="text-xs font-semibold text-slate-700">
+                  Código do Modelo <span className="text-rose-500">*</span>
+                </Label>
+                <Input
+                  id="model-code"
+                  value={modelCode}
+                  onChange={(e) => setModelCode(e.target.value)}
+                  placeholder="Ex: RB3025, OX8156..."
+                  className="h-9 text-xs font-mono uppercase bg-white border-slate-300 focus-visible:ring-primary/20"
+                  autoFocus
+                  disabled={modelSaving}
+                />
+              </div>
 
-          {editingModel && (
-            <div className="flex items-center gap-2 pt-2">
-              <input
-                type="checkbox"
-                id="model-active"
-                checked={modelIsActive}
-                onChange={(e) => setModelIsActive(e.target.checked)}
-                className="rounded border-input text-primary focus:ring-primary h-4 w-4"
-              />
-              <Label htmlFor="model-active" className="text-xs font-medium cursor-pointer">
-                Modelo Ativo
-              </Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="model-name" className="text-xs font-semibold text-slate-700">
+                  Nome Comercial <span className="text-rose-500">*</span>
+                </Label>
+                <Input
+                  id="model-name"
+                  value={modelName}
+                  onChange={(e) => setModelName(e.target.value)}
+                  placeholder="Ex: Aviator Classic, Holbrook..."
+                  className="h-9 text-xs bg-white border-slate-300 focus-visible:ring-primary/20"
+                  disabled={modelSaving}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="model-desc" className="text-xs font-semibold text-slate-700">
+                  Descrição / Observação
+                </Label>
+                <Input
+                  id="model-desc"
+                  value={modelDesc}
+                  onChange={(e) => setModelDesc(e.target.value)}
+                  placeholder="Ex: Ponte dupla, armação leve..."
+                  className="h-9 text-xs bg-white border-slate-300 focus-visible:ring-primary/20"
+                  disabled={modelSaving}
+                />
+              </div>
+
+              {editingModel && (
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="checkbox"
+                    id="model-active"
+                    checked={modelIsActive}
+                    onChange={(e) => setModelIsActive(e.target.checked)}
+                    className="rounded border-slate-300 text-primary focus:ring-primary h-4 w-4"
+                    disabled={modelSaving}
+                  />
+                  <Label htmlFor="model-active" className="text-xs font-medium text-slate-700 cursor-pointer">
+                    Modelo Ativo
+                  </Label>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </MasterDataEditDrawer>
+
+            <DialogFooter className="pt-3 mt-4 border-t border-slate-100 flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setModelDrawerOpen(false)}
+                disabled={modelSaving}
+                className="h-9 px-3.5 text-xs text-slate-700 border-slate-300 hover:bg-slate-50"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={modelSaving || !canManage}
+                className="h-9 px-4 text-xs font-semibold gap-1.5 shadow-sm"
+              >
+                {modelSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {editingModel ? "Salvar alterações" : "Criar Modelo"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete / Inactivate Modal */}
       {deleteTarget && (

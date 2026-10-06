@@ -153,11 +153,15 @@ function toBackendProductUpsert(raw: any) {
     name: data?.nome ?? data?.name ?? "",
     sku: data?.sku ?? data?.codigoInterno ?? null,
     description: data?.descricao ?? data?.description ?? null,
+    brandId: data?.brandId || null,
+    categoryId: data?.categoryId || null,
+    collectionId: data?.collectionId || null,
     status: raw?.status ?? data?.status ?? "active",
     price: data?.precoCustos?.precoVenda ?? data?.price ?? null,
     cost: data?.precoCustos?.custo ?? data?.cost ?? null,
     stockControl: data?.estoque?.controlaEstoque ?? data?.stockControl ?? true,
-    productType: data?.tipo ?? data?.productType ?? "frame"
+    productType: data?.productType ?? data?.tipo ?? "frame",
+    attributes: data?.modelId ? JSON.stringify({ modelId: data.modelId, modelName: data.modelName }) : null
   };
 }
 
