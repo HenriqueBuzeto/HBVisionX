@@ -158,11 +158,24 @@ public sealed class SalesDiscoveryTests
         // Verify reproducible hash
         result1.ApprovedSalesBlueprintHash.Should().Be(result2.ApprovedSalesBlueprintHash);
 
-        // Write blueprint report to the artifacts directory
-        string artifactDir = @"C:\Users\HB Studio Dev\.gemini\antigravity-ide\brain\c7405174-b333-48ce-882d-832906fcdf2d";
-        string reportPath = Path.Combine(artifactDir, "SALES_MIGRATION_BLUEPRINT.md");
+        // Verify blueprint report generation and write to isolated temporary test path
+        result1.BlueprintMarkdownReport.Should().NotBeNullOrWhiteSpace();
+        string tempDir = Path.Combine(Path.GetTempPath(), "otica_test_artifacts_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        string reportPath = Path.Combine(tempDir, "SALES_MIGRATION_BLUEPRINT.md");
 
-        await File.WriteAllTextAsync(reportPath, result1.BlueprintMarkdownReport);
+        try
+        {
+            await File.WriteAllTextAsync(reportPath, result1.BlueprintMarkdownReport);
+            File.Exists(reportPath).Should().BeTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                try { Directory.Delete(tempDir, recursive: true); } catch { }
+            }
+        }
 
         // Cleanup test DB file
         try
