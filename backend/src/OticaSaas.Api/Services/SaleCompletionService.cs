@@ -205,6 +205,8 @@ FOR UPDATE")
             }
         }
 
+        await MarkOpticalRequirementAsync(tenantId, sale, cancellationToken);
+
         // Deduct stock
         await DeductStockAsync(tenantId, userId, sale, cancellationToken);
 
@@ -289,7 +291,6 @@ FOR UPDATE")
         // Disparar integrações (Side-effects unificados aqui)
         await TriggerCommissionAsync(tenantId, sale, cancellationToken);
         await TriggerSalesGoalsAsync(tenantId, sale, cancellationToken);
-        await TriggerOSWorkflowAsync(tenantId, sale, cancellationToken);
 
         // Audit log
         await _auditLogService.LogAsync(
@@ -540,32 +541,18 @@ FOR UPDATE")
         }
     }
 
-    private async Task TriggerOSWorkflowAsync(Guid tenantId, Sale sale, CancellationToken cancellationToken)
+    private async Task MarkOpticalRequirementAsync(Guid tenantId, Sale sale, CancellationToken cancellationToken)
     {
-        // Simple heuristic: if any item is a known optical product category, we require OS.
-        // For simulation purposes, assume we consider items without explicit categories but with lenses/frames.
-        bool hasOpticalItems = sale.Items.Any(); // Keep it true for simulation if items exist
-        
+        var productIds = sale.Items.Where(i => i.ProductId.HasValue)
+            .Select(i => i.ProductId!.Value).Distinct().ToArray();
+        var hasOpticalItems = await _dbContext.Products.AsNoTracking().AnyAsync(
+            p => p.TenantId == tenantId && productIds.Contains(p.Id)
+                && (p.ProductType == "frame" || p.ProductType == "lens"), cancellationToken);
         if (!hasOpticalItems) return;
-        
-        if (sale.CustomerOpticalPrescriptionId.HasValue)
-        {
-            // All required data is present! Auto-generate OS!
-            // Dispatch command to OS module
-            _logger.LogInformation($"Gerando OS automaticamente para a Venda {sale.Id} usando a Receita {sale.CustomerOpticalPrescriptionId}");
-            sale.OpticalDataStatus = "complete";
-            sale.OpticalServiceRequired = false;
-        }
-        else
-        {
-            // Missing data! Don't create OS, just mark it as pending.
-            _logger.LogWarning($"Venda {sale.Id} possui itens ópticos mas não referencia uma receita. Pendência criada.");
-            sale.OpticalServiceRequired = true;
-            sale.OpticalDataStatus = "pending";
-        }
-        
-        // Save the status updates
-        _dbContext.Sales.Update(sale);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        // A prescription reference is not evidence that an OS was created.
+        // Keep the requirement pending until the actual OS workflow handles it.
+        sale.OpticalServiceRequired = true;
+        sale.OpticalDataStatus = "pending";
     }
 }
