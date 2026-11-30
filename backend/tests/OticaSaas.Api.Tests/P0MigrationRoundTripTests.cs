@@ -30,4 +30,20 @@ public sealed class P0MigrationRoundTripTests : PostgresTestBase
         Assert.Equal(initial,(await db.Database.GetAppliedMigrationsAsync()).ToArray());
         Assert.True(await db.Database.SqlQuery<bool>($"SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname={"fk_p0_sale_items_sale"} AND convalidated) AS \"Value\"").SingleAsync());
     }
+
+    [Fact]
+    public async Task CanonicalPermissionCatalog_SeedsTwice_OnMigratedPostgres()
+    {
+        using var db = CreateContext();
+        await OticaSaas.Api.Security.PermissionCatalogSeed.SeedPermissionsAsync(
+            db, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        var first = await db.Permissions.AsNoTracking().OrderBy(p => p.Code)
+            .Select(p => new { p.Id, p.Code }).ToListAsync();
+        Assert.Contains(first, p => p.Code == "dashboard.kpi.cash_balance.view");
+        await OticaSaas.Api.Security.PermissionCatalogSeed.SeedPermissionsAsync(
+            db, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        var second = await db.Permissions.AsNoTracking().OrderBy(p => p.Code)
+            .Select(p => new { p.Id, p.Code }).ToListAsync();
+        Assert.Equal(first, second);
+    }
 }
