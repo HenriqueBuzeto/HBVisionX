@@ -30,7 +30,23 @@ try{
   assert.equal(current.tenantId,identity.tenantId);
   assert.equal(current.id,identity.id);
   const cookies=await context.cookies();
-  assert.ok(cookies.some(c=>c.name.endsWith("access_token")&&c.httpOnly));
+  const access=cookies.find(c=>c.name==="__Host-access_token");
+  const refresh=cookies.find(c=>c.name==="__Host-refresh_token");
+  for(const cookie of [access,refresh]){
+    assert.ok(cookie?.httpOnly,"Session credential must be HttpOnly");
+    assert.equal(cookie.secure,true);
+    assert.equal(cookie.path,"/");
+    assert.equal(cookie.sameSite,"Lax");
+  }
+  const renewed=await context.request.post(web+"/api/auth/refresh");
+  assert.equal(renewed.status(),200,"Browser refresh failed");
+  const rotated=(await context.cookies()).find(c=>c.name==="__Host-refresh_token");
+  assert.ok(rotated?.value && rotated.value!==refresh.value,"Refresh credential must rotate");
+  const replay=await fetch(api+"/auth/refresh",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({refreshToken:refresh.value})});
+  assert.equal(replay.status,401,"Consumed credential must not be reusable");
+  const renewedMe=await context.request.get(web+"/api/auth/me");
+  assert.equal(renewedMe.status(),200);
+  assert.equal((await renewedMe.json()).data.id,identity.id);
   const forged=await context.request.get(web+"/api/auth/me",{headers:{"X-Tenant-Id":randomUUID()}});
   assert.equal(forged.status(),200);
   assert.equal((await forged.json()).data.tenantId,identity.tenantId);
@@ -41,7 +57,9 @@ try{
   const result=await dashboard.json();
   assert.ok(Array.isArray(result.metrics));
   assert.equal(result.metrics.find(m=>m.key==="sales")?.value,0);
-  await context.request.post(web+"/api/auth/logout");
+  assert.equal((await context.request.post(web+"/api/auth/logout")).status(),200);
+  const revoked=await fetch(api+"/auth/refresh",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({refreshToken:rotated.value})});
+  assert.equal(revoked.status,401,"Logout must revoke refresh credential in PostgreSQL");
   assert.equal((await context.request.get(web+"/api/auth/me")).status(),401);
   await page.goto(web+"/dashboard");
   await page.waitForURL(/\/login(?:[/?]|$)/);
