@@ -201,7 +201,7 @@ public class CustomerCreditController : ControllerBase
         {
             return Conflict(new { message = ex.Message });
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("Insufficient credit"))
+        catch (InvalidOperationException ex) when (ex.Message.Contains("Insufficient credit") || ex.Message.Contains("Credit profile blocked or suspended"))
         {
             return UnprocessableEntity(new { message = ex.Message });
         }
