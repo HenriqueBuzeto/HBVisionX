@@ -44,7 +44,7 @@ public sealed class AuthEffectiveAccessController : ControllerBase
         var user = await _db.Users
             .FirstOrDefaultAsync(u => u.TenantId == tenantId && u.Id == userId && u.DeletedAt == null, cancellationToken);
 
-        if (user == null || !string.Equals(user.Status, "active", StringComparison.OrdinalIgnoreCase))
+        if (user == null || user.IsLocked || !string.Equals(user.Status, "active", StringComparison.OrdinalIgnoreCase))
         {
             return Unauthorized(new { message = "Usuário inativo ou não encontrado." });
         }
@@ -116,7 +116,7 @@ public sealed class AuthEffectiveAccessController : ControllerBase
         var allowedBranchIds = await _branchAccessService.GetAllowedBranchIdsAsync(tenantId, userId, cancellationToken);
         var branchList = await _db.Branches
             .AsNoTracking()
-            .Where(b => b.TenantId == tenantId && (user.IsTenantDirector || allowedBranchIds.Contains(b.Id)))
+            .Where(b => b.TenantId == tenantId && b.DeletedAt == null && allowedBranchIds.Contains(b.Id))
             .OrderBy(b => b.Name)
             .Select(b => new EffectiveBranchDto(b.Id, b.Name, b.Code))
             .ToListAsync(cancellationToken);

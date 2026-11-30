@@ -19,11 +19,14 @@ public class User : TenantEntity
     public Guid? PrimaryBranchId { get; set; }
     public bool IsPdvUser { get; set; } = true;
     public bool IsBackofficeUser { get; set; } = true;
+    [System.Text.Json.Serialization.JsonIgnore]
     public string PasswordHash { get; set; } = string.Empty;
     public bool MustChangePassword { get; set; }
     public DateTimeOffset? PasswordExpiresAt { get; set; }
     public bool MfaEnabled { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
     public string? PinHash { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
     public string? SupervisorCodeHash { get; set; }
     public bool IsLocked { get; set; }
     public string? LockedReason { get; set; }

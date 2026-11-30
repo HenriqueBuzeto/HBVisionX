@@ -1,7 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { apiFetch } from "@/lib/apiFetch";
+import { useAuth } from "./AuthProvider";
 
 export type EffectiveUser = {
   id: string;
@@ -68,39 +69,47 @@ type SecurityContextValue = {
 const SecurityContext = createContext<SecurityContextValue | null>(null);
 
 export function SecurityProvider({ children }: { children: React.ReactNode }) {
+  const { user: authUser, loading: authLoading } = useAuth();
+  const userId = authUser?.userId;
+  const requestVersion = useRef(0);
   const [data, setData] = useState<EffectiveAccessData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<Error | null>(null);
 
   const fetchEffectiveAccess = useCallback(async () => {
+    const version = ++requestVersion.current;
+    setData(null);
+    if (!userId || authLoading) { setIsLoading(authLoading); setError(null); return; }
     try {
       setIsLoading(true);
       setError(null);
       const res = await apiFetch<any>("/api/auth/me/effective-access");
       const snapshot = res?.data ?? res;
-      if (!snapshot?.user?.id || !snapshot.permissions || !Array.isArray(snapshot.branches)) {
+      if (snapshot?.user?.id !== userId || !snapshot.permissions || !Array.isArray(snapshot.branches)) {
         throw new Error("Snapshot de permissões inválido.");
       }
-      setData(snapshot);
+      if (version === requestVersion.current) setData(snapshot);
     } catch (err: any) {
+      if (version !== requestVersion.current) return;
       setData(null);
       setError(err instanceof Error ? err : new Error(String(err)));
     } finally {
-      setIsLoading(false);
+      if (version === requestVersion.current) setIsLoading(false);
     }
-  }, []);
+  }, [userId, authLoading]);
 
   useEffect(() => {
-    fetchEffectiveAccess();
+    void fetchEffectiveAccess();
+    return () => { ++requestVersion.current; };
   }, [fetchEffectiveAccess]);
 
   const can = useCallback(
     (permissionCode: string): boolean => {
-      if (isLoading || error || !data) return false;
+      if (authLoading || isLoading || error || !data || data.user.id !== userId) return false;
       if (data.user.isTenantDirector) return true;
       return Boolean(data.permissions[permissionCode]);
     },
-    [data, isLoading, error]
+    [data, isLoading, error, authLoading, userId]
   );
 
   const cannot = useCallback(
@@ -115,7 +124,7 @@ export function SecurityProvider({ children }: { children: React.ReactNode }) {
       if (!data) return null;
       return data.policies[policyKey] ?? null;
     },
-    [data, isLoading, error]
+    [data, isLoading, error, authLoading, userId]
   );
 
   const getScope = useCallback(
@@ -123,7 +132,7 @@ export function SecurityProvider({ children }: { children: React.ReactNode }) {
       if (!data) return null;
       return data.scopes[permissionCode] ?? { type: data.user.isTenantDirector ? "TENANT" : "BRANCH", branchIds: [] };
     },
-    [data, isLoading, error]
+    [data, isLoading, error, authLoading, userId]
   );
 
   const getAllowedBranches = useCallback((): EffectiveBranch[] => {
@@ -133,17 +142,17 @@ export function SecurityProvider({ children }: { children: React.ReactNode }) {
 
   const canGrant = useCallback(
     (permissionCode: string): boolean => {
-      if (isLoading || error || !data) return false;
+      if (authLoading || isLoading || error || !data || data.user.id !== userId) return false;
       if (data.user.isTenantDirector) return true;
       if (!data.delegation.canManagePermissions) return false;
       return Boolean(data.permissions[permissionCode]);
     },
-    [data, isLoading, error]
+    [data, isLoading, error, authLoading, userId]
   );
 
   const value = useMemo<SecurityContextValue>(
     () => ({
-      isLoaded: !isLoading && Boolean(data),
+      isLoaded: !authLoading && !isLoading && Boolean(data && data.user.id === userId),
       isLoading,
       error,
       user: data?.user ?? null,
@@ -158,7 +167,7 @@ export function SecurityProvider({ children }: { children: React.ReactNode }) {
       canGrant,
       refresh: fetchEffectiveAccess
     }),
-    [isLoading, data, error, can, cannot, getPolicy, getScope, getAllowedBranches, canGrant, fetchEffectiveAccess]
+    [isLoading, authLoading, userId, data, error, can, cannot, getPolicy, getScope, getAllowedBranches, canGrant, fetchEffectiveAccess]
   );
 
   return <SecurityContext.Provider value={value}>{children}</SecurityContext.Provider>;

@@ -227,12 +227,6 @@ export const SENSITIVE_CUSTOMER_FIELDS = [
 export type SensitiveCustomerField = (typeof SENSITIVE_CUSTOMER_FIELDS)[number];
 
 export function getEffectivePermissions(auth: AuthUserContext): PermissionKey[] {
-  if (auth.isPortalOwner || auth.role === "administrador") {
-    return Array.from(new Set([...ALL_ADMIN_PERMISSIONS, ...ALL_CUSTOMER_PERMISSIONS, ...ALL_STOCK_PERMISSIONS]));
-  }
-  const base = ROLE_PERMISSIONS[auth.role] || [];
-  const extras = auth.extraPermissions || [];
-  const denied = new Set(auth.deniedPermissions || []);
-  const merged = new Set([...base, ...extras]);
-  return Array.from(merged).filter((p) => !denied.has(p));
+  const denied = new Set(auth.deniedPermissions ?? []);
+  return Array.from(new Set(auth.extraPermissions ?? [])).filter(key => !denied.has(key));
 }

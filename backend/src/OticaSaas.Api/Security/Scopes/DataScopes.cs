@@ -53,7 +53,7 @@ public sealed class BranchAccessService : IBranchAccessService
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.TenantId == tenantId && u.Id == userId && u.DeletedAt == null, cancellationToken);
 
-        if (user == null || !string.Equals(user.Status, "active", StringComparison.OrdinalIgnoreCase)) return Array.Empty<Guid>();
+        if (user == null || user.IsLocked || !string.Equals(user.Status, "active", StringComparison.OrdinalIgnoreCase)) return Array.Empty<Guid>();
 
         var hasGlobal = await _db.UserScopes.AsNoTracking().AnyAsync(s => s.TenantId == tenantId && s.UserId == userId && s.DeletedAt == null && s.Status == "active" && s.ScopeType == "global" && (s.ScopeKey == "all" || s.ScopeKey == "*"), cancellationToken);
         if (user.IsTenantDirector || hasGlobal)

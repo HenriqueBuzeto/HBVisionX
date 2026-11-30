@@ -65,7 +65,7 @@ export function AppShellProviders({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (auth.loading || !auth.authenticated || (adminRoute && (!security.isLoaded || !security.can("admin.access")))) {
-    return <div role="status" className="p-6 text-sm text-muted-foreground">Verificando acesso…</div>;
+    return <div role="status" className="p-6 text-sm text-muted-foreground">{security.error ? "Não foi possível verificar as permissões. Recarregue a página para tentar novamente." : "Verificando acesso…"}</div>;
   }
 
   const isTvMode = safePathname.includes("/montagem/tv") || safePathname.startsWith("/tv/");

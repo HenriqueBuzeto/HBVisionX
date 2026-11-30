@@ -340,7 +340,7 @@ public sealed class AuthController : ControllerBase
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Id == Guid.Parse(userId) && u.TenantId == Guid.Parse(tenantId) && u.DeletedAt == null, cancellationToken);
 
-        if (user == null)
+        if (user == null || user.IsLocked || !string.Equals(user.Status, "active", StringComparison.OrdinalIgnoreCase))
         {
             return NotFound(new { message = "Usuário não encontrado." });
         }

@@ -55,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             jobTitle: userData?.jobTitle ?? "",
             isTenantDirector: userData?.isTenantDirector ?? false,
             branchId: snapshot?.user?.primaryBranchId ?? userData?.branchId ?? "",
-            branchScopeMode: (userData?.branchScopeMode ?? "local") as BranchScopeMode,
+            branchScopeMode: (snapshot?.user?.isTenantDirector ? "global" : (snapshot?.branches?.length > 1 ? "group" : "local")) as BranchScopeMode,
             allowedBranchIds: snapshot?.branches?.map((branch: { id: string }) => branch.id) ?? [],
             isPortalOwner: userData?.isPortalOwner ?? false,
             extraPermissions: permissions.filter(([, allowed]) => allowed === true).map(([key]) => key),
