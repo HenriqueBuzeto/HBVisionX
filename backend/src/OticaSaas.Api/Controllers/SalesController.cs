@@ -393,7 +393,7 @@ public sealed class SalesController : ControllerBase
         if (cashSessionId.HasValue && !await _dbContext.CashSessions.AnyAsync(x => x.Id == cashSessionId.Value && x.TenantId == tenantId && x.BranchId == sale.BranchId, cancellationToken))
             return BadRequest(new { message = "Sessão de caixa inválida." });
 
-        if (request.Amount <= 0 || request.Method is not ("pix" or "cash" or "card" or "transfer" or "boleto" or "other"))
+        if (request.Amount <= 0 || decimal.Round(request.Amount,2)!=request.Amount || request.Method is not ("pix" or "cash" or "card" or "transfer" or "boleto" or "other"))
             return BadRequest(new { message = "Pagamento inválido." });
         if (cashSessionId != sale.CashSessionId) return BadRequest(new { message = "Pagamento deve pertencer à sessão de caixa da venda." });
 
@@ -445,6 +445,39 @@ public sealed class SalesController : ControllerBase
             if (result.Result is not CreatedAtActionResult)
                 return result.Result ?? BadRequest(new { message = "Item inválido." });
         }
+        if(request.OrderDiscountAmount<0 || request.OrderDiscountAmount>sale.TotalAmount || decimal.Round(request.OrderDiscountAmount,2)!=request.OrderDiscountAmount)
+            return BadRequest(new {message="Desconto global inválido."});
+        if(request.OrderDiscountAmount>0)
+        {
+            var actor=TenantUserResolver.GetUserId(User);
+            var engine=HttpContext.RequestServices.GetRequiredService<IPermissionEngine>();
+            var apply=await engine.EvaluateAsync(tenantId,actor,Permissions.Sales.DiscountApply,EnforcementMode.Enforced,ct);
+            var over=await engine.EvaluateAsync(tenantId,actor,Permissions.Sales.DiscountOverride,EnforcementMode.Enforced,ct);
+            var policy=HttpContext.RequestServices.GetRequiredService<IPolicyEngine>();
+            var lines=await _dbContext.SaleItems.Where(x=>x.TenantId==tenantId && x.SaleId==id && x.DeletedAt==null).OrderBy(x=>x.Id).ToListAsync(ct);
+            var baseTotal=sale.TotalAmount;
+            var remaining=request.OrderDiscountAmount;
+            var remainingBase=baseTotal;
+            foreach(var line in lines)
+            {
+                if(line.LineTotal==0)continue;
+                // Sequential allocation against remaining base ensures exact cents and no negative line.
+                var part=remainingBase==line.LineTotal?remaining:Math.Min(remaining,decimal.Round(remaining*line.LineTotal/remainingBase,2,MidpointRounding.AwayFromZero));
+                part=Math.Min(line.LineTotal,part);
+                var gross=line.LineTotal+line.DiscountValue;
+                var percent=gross>0?(line.DiscountValue+part)*100m/gross:0m;
+                var decision=await policy.EvaluateSalesDiscountAsync(tenantId,actor,percent,apply.Allowed&&!apply.ShadowModeWouldDeny,over.Allowed&&!over.ShadowModeWouldDeny,ct);
+                if(!decision.Allowed)return Forbid();
+                // Rule approvals authorize only the rule; they must not silently extend to a global discount.
+                if(part>0 && line.DiscountRuleId.HasValue)return BadRequest(new {message="Não combine desconto por regra e desconto global sem nova aprovação."});
+                remaining-=part;remainingBase-=line.LineTotal;
+                line.DiscountValue+=part;line.LineTotal-=part;line.DiscountPercentage=percent;
+                if(part>0){line.DiscountSource="manual";line.DiscountApprovedByUserId=actor;}
+            }
+            if(remaining!=0)return BadRequest(new {message="Não foi possível distribuir o desconto em centavos."});
+            sale.DiscountAmount=lines.Sum(x=>x.DiscountValue);sale.TotalAmount=lines.Sum(x=>x.LineTotal);
+            await _dbContext.SaveChangesAsync(ct);
+        }
         await tx.CommitAsync(ct);
         return Ok(new { saleId = id, totalAmount = sale.TotalAmount });
     }
@@ -459,7 +492,10 @@ public sealed class SalesController : ControllerBase
         await using var tx = await _dbContext.Database.BeginTransactionAsync(ct);
         var sale = await LockSaleAsync(tenantId, id, ct);
         if (sale == null || sale.Status != "draft") return Conflict(new { message = "Venda não está em rascunho." });
-        if (request.Payments.Sum(p => p.Amount) != sale.TotalAmount) return BadRequest(new { message = "O valor recebido deve coincidir com o total da venda." });
+        var paid=request.Payments.Sum(p=>p.Amount);
+        var change=paid-sale.TotalAmount;
+        if(request.Payments.Any(p=>p.Amount<=0 || decimal.Round(p.Amount,2)!=p.Amount) || change<0 || change>request.Payments.Where(p=>p.Method=="cash").Sum(p=>p.Amount))
+            return BadRequest(new { message = "Pagamento insuficiente ou troco superior ao valor recebido em dinheiro." });
         var payments = await _dbContext.SalePayments.Where(x => x.TenantId == tenantId && x.SaleId == id).ToListAsync(ct);
         _dbContext.SalePayments.RemoveRange(payments);
         await _dbContext.SaveChangesAsync(ct);
@@ -470,7 +506,7 @@ public sealed class SalesController : ControllerBase
                 return result.Result ?? BadRequest(new { message = "Pagamento inválido." });
         }
         await tx.CommitAsync(ct);
-        return Ok(new { saleId = id, paidAmount = sale.TotalAmount });
+        return Ok(new { saleId = id, paidAmount = paid, changeAmount = change, netAmount=sale.TotalAmount });
     }
 
     [HttpPost("{id:guid}/complete")]
@@ -564,5 +600,5 @@ public record CompleteSaleRequest(
     string? IdempotencyKey = null
 );
 
-public record SetSaleItemsRequest(IReadOnlyList<AddSaleItemRequest> Items);
+public record SetSaleItemsRequest(IReadOnlyList<AddSaleItemRequest> Items, decimal OrderDiscountAmount=0m);
 public record SetSalePaymentsRequest(IReadOnlyList<AddSalePaymentRequest> Payments);

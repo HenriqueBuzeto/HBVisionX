@@ -260,13 +260,16 @@ public class CancelSaleCommandHandler : IRequestHandler<CancelSaleCommand, Resul
 
     private void CreateRefundCashMovements(Guid tenantId, Guid userId, Sale sale, List<SalePayment> payments)
     {
-        foreach (var p in payments)
+        // Cash tender can exceed the sale total; the original change was already paid out.
+        var changeRemaining=Math.Max(0,payments.Sum(p=>p.Amount)-sale.TotalAmount);
+        foreach (var p in payments.OrderBy(p=>p.Id))
         {
-            var category = p.Method.Trim().ToLowerInvariant() switch
-            {
-                "dinheiro" => "cash",
-                _ => "electronic"
-            };
+            var isCash=p.Method.Trim().ToLowerInvariant() is "cash" or "dinheiro";
+            var deduction=isCash?Math.Min(p.Amount,changeRemaining):0m;
+            changeRemaining-=deduction;
+            var refund=p.Amount-deduction;
+            if(refund==0)continue;
+            var category=isCash?"cash":"electronic";
 
             var cashSession = _dbContext.CashSessions.Local.FirstOrDefault(cs => cs.Id == sale.CashSessionId!.Value) 
                 ?? _dbContext.CashSessions.FirstOrDefault(cs => cs.Id == sale.CashSessionId!.Value);
@@ -281,7 +284,9 @@ public class CancelSaleCommandHandler : IRequestHandler<CancelSaleCommand, Resul
                 CashSessionId = sale.CashSessionId!.Value,
                 Type = "out",
                 Category = category,
-                Amount = -p.Amount,
+                Amount = -refund,
+                PaymentMethod=p.Method,
+                CorrelationId=sale.Id,
                 Description = $"Estorno de Venda {sale.SaleNumber} - Cancelamento",
                 CreatedAt = DateTimeOffset.UtcNow,
                 CreatedBy = userId,
@@ -298,9 +303,9 @@ public class CancelSaleCommandHandler : IRequestHandler<CancelSaleCommand, Resul
 
         foreach (var r in receivables)
         {
-            if (r.Status == "canceled") continue;
+            if (string.Equals(r.Status,"CANCELED",StringComparison.OrdinalIgnoreCase)) continue;
 
-            r.Status = "canceled";
+            r.Status = "CANCELED";
             r.UpdatedAt = DateTimeOffset.UtcNow;
             r.UpdatedBy = userId;
 

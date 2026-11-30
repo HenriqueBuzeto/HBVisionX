@@ -106,10 +106,9 @@ FOR UPDATE")
             .ToListAsync(cancellationToken);
 
         var paid = payments.Sum(x => x.Amount);
-        if (Math.Round(paid, 2) != Math.Round(sale.TotalAmount, 2))
-            throw new InvalidOperationException("Pagamento líquido deve coincidir com o total da venda.");
-
-        var change = Math.Max(0m, paid - sale.TotalAmount);
+        var change=paid-sale.TotalAmount;
+        if(change<0 || change>payments.Where(p=>p.Method=="cash").Sum(p=>p.Amount))
+            throw new InvalidOperationException("Pagamento insuficiente ou troco superior ao dinheiro recebido.");
 
         // Revalidate discounts
         await RevalidateDiscountsAsync(tenantId, sale, cancellationToken);
@@ -470,13 +469,22 @@ FOR UPDATE")
                 BranchId = sale.BranchId,
                 CashSessionId = sale.CashSessionId!.Value,
                 Type = "in",
+                Category = p.Method=="cash"?"cash":"electronic",
+                CorrelationId=sale.Id,
                 Amount = p.Amount,
                 PaymentMethod = p.Method,
-                Description = change > 0m
-                    ? $"sale:{sale.Id} (troco {change:0.00})"
-                    : $"sale:{sale.Id}",
+                Description = $"sale:{sale.Id}",
                 CreatedAt = DateTimeOffset.UtcNow,
                 CreatedBy = userId,
+            });
+        }
+        if(change>0)
+        {
+            _dbContext.CashMovements.Add(new CashMovement
+            {
+                Id=Guid.NewGuid(),TenantId=tenantId,BranchId=sale.BranchId,CashSessionId=sale.CashSessionId!.Value,
+                Type="out",Category="cash",PaymentMethod="cash",Amount=-change,CorrelationId=sale.Id,
+                Description=$"sale:{sale.Id}:change",CreatedAt=DateTimeOffset.UtcNow,CreatedBy=userId
             });
         }
     }

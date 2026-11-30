@@ -104,10 +104,13 @@ public sealed class P0CommercialJourneyTests : PostgresTestBase
         var sale = await ReadSuccessAsync(await client.PostAsJsonAsync("/sales/draft",
             new { branchId, cashSessionId }), "draft");
         var saleId = sale.GetProperty("id").GetGuid();
-        await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/items",
-            new { productId, quantity = 2, unitPrice = 100, discountPercentage = 0 }), "add item");
-        await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/payments",
-            new { cashSessionId, method = "cash", amount = 200 }), "payment");
+        var itemPayload=new {items=new[]{new {productId,quantity=2,unitPrice=100,discountPercentage=0}},orderDiscountAmount=20m};
+        await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/items/set",itemPayload),"set items");
+        await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/items/set",itemPayload),"repeat items");
+        var paymentPayload=new {payments=new[]{new {cashSessionId,method="cash",amount=200m}}};
+        var payment=await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/payments/set",paymentPayload),"set payments");
+        Assert.Equal(20m,payment.GetProperty("changeAmount").GetDecimal());
+        await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/payments/set",paymentPayload),"repeat payments");
         var key = Guid.NewGuid().ToString("N");
         await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/complete",
             new { idempotencyKey = key }), "complete");
@@ -116,6 +119,9 @@ public sealed class P0CommercialJourneyTests : PostgresTestBase
         using (var db = CreateContext())
         {
             Assert.Equal("completed", (await db.Sales.SingleAsync(s => s.Id == saleId)).Status);
+            Assert.Equal(180m,(await db.Sales.SingleAsync(s=>s.Id==saleId)).TotalAmount);
+            Assert.Equal(180m,await db.CashMovements.Where(m=>m.CorrelationId==saleId).SumAsync(m=>m.Amount));
+            Assert.Single(await db.SalePayments.Where(p=>p.SaleId==saleId).ToListAsync());
             Assert.Equal(0m,await db.StockBalances.Where(s=>s.ProductId==productId).SumAsync(s=>s.PhysicalQuantity));
             Assert.Equal(60m,(await db.SaleItems.SingleAsync(i=>i.SaleId==saleId)).TotalCostSnapshot);
             Assert.Equal(2,await db.StockMovements.CountAsync(m=>m.ReferenceId==saleId && m.PhysicalDelta<0));
@@ -125,6 +131,7 @@ public sealed class P0CommercialJourneyTests : PostgresTestBase
         using (var db = CreateContext())
         {
             Assert.Equal("cancelled", (await db.Sales.SingleAsync(s => s.Id == saleId)).Status);
+            Assert.Equal(0m,await db.CashMovements.Where(m=>m.CorrelationId==saleId).SumAsync(m=>m.Amount));
             Assert.Equal(1m,(await db.StockBalances.SingleAsync(s=>s.ProductId==productId&&s.WarehouseId==warehouseId)).PhysicalQuantity);
             Assert.Equal(1m,(await db.StockBalances.SingleAsync(s=>s.ProductId==productId&&s.WarehouseId==secondWarehouseId)).PhysicalQuantity);
             Assert.Equal(2,await db.StockMovements.CountAsync(m=>m.ReferenceId==saleId&&m.ReversalOfMovementId!=null));

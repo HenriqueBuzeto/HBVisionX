@@ -699,7 +699,6 @@ export function PdvWorkspace({
 
       if (draftPayments.length === 0) throw new Error("Informe o pagamento efetivamente recebido.");
       if (draftPayments.some(p => p.method === "store_credit")) throw new Error("Crediário requer integração financeira específica.");
-      if (orderTotals.discount > 0) throw new Error("Desconto global ainda não possui validação no servidor. Utilize desconto autorizado por item.");
       const draftId = state.backend.saleId ?? crypto.randomUUID();
       const idempotencyKey = state.backend.idempotencyKey ?? `pdv_${draftId}`;
       setState(prev => ({ ...prev, backend: { ...prev.backend, saleId: draftId, idempotencyKey } }));
@@ -728,7 +727,7 @@ export function PdvWorkspace({
       const res = await fetch(`/api/sales/${saleId}/items/set`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ items: state.items.map(it => ({
+        body: JSON.stringify({ orderDiscountAmount: Math.round(orderTotals.discount*100)/100, items: state.items.map(it => ({
           productId: it.productCode,
           quantity: it.qty,
           unitPrice: it.unitPrice,
