@@ -211,6 +211,8 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
   headers.set("Accept", "application/json");
   headers.set("Content-Type", "application/json");
   headers.set("X-Correlation-Id", correlationId);
+  const idempotencyKey = input.requestHeaders?.get("Idempotency-Key");
+  if (idempotencyKey) headers.set("Idempotency-Key", idempotencyKey);
 
   if (tenantId) {
     headers.set("X-Tenant-Id", tenantId);

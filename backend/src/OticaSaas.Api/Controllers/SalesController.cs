@@ -392,7 +392,12 @@ public sealed class SalesController : ControllerBase
         if (!await CanAccessSaleAsync(tenantId, id, cancellationToken)) return NotFound(new { message = "Venda não encontrada." });
         var userId = TenantUserResolver.GetUserId(User);
         
-        var idempotencyKey = Request.Headers.TryGetValue("Idempotency-Key", out var keys) ? keys.ToString() : Guid.NewGuid().ToString();
+        var headerKey = Request.Headers.TryGetValue("Idempotency-Key", out var keys) ? keys.ToString() : null;
+        if (!string.IsNullOrWhiteSpace(headerKey) && !string.IsNullOrWhiteSpace(request.IdempotencyKey) && headerKey != request.IdempotencyKey)
+            return BadRequest(new { message = "Chaves de idempotência divergentes." });
+        var idempotencyKey = headerKey ?? request.IdempotencyKey;
+        if (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > 128)
+            return BadRequest(new { message = "Chave de idempotência obrigatória e limitada a 128 caracteres." });
 
         var dto = new OticaSaas.Application.Modules.Sales.DTOs.CompleteSaleDto
         {
@@ -464,5 +469,6 @@ public record AddSalePaymentRequest(
 );
 
 public record CompleteSaleRequest(
-    string? SaleNumber
+    string? SaleNumber,
+    string? IdempotencyKey = null
 );

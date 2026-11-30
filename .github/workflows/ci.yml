@@ -105,6 +105,7 @@ jobs:
       - name: Async request API migration candidate
         run: |
           npx --yes @next/codemod@16.4.6 next-async-request-api app components lib --force
+          node scripts/migrations/next16-finalize.cjs
           npm pkg set 'scripts.build=next build --webpack' 'scripts.dev=next dev --webpack' 'scripts.lint=eslint .'
           git diff --stat
           git diff --binary > /tmp/next-lts-candidate.patch

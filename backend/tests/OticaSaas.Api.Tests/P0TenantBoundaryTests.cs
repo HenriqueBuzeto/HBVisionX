@@ -86,9 +86,10 @@ public sealed class P0SalesDatabaseBoundaryTests : IClassFixture<PostgresTestBas
         }
         finally
         {
-            await migrator.MigrateAsync(target);
+            await migrator.MigrateAsync();
         }
         Assert.Contains(target, await db.Database.GetAppliedMigrationsAsync());
+        Assert.Contains("20261130132000_P0RefreshCredentialHash", await db.Database.GetAppliedMigrationsAsync());
         var validated = await db.Database.SqlQueryRaw<int>(
             "SELECT count(*)::int AS \"Value\" FROM pg_constraint WHERE conname LIKE 'fk_p0_%' AND contype = 'f' AND convalidated").SingleAsync();
         Assert.Equal(14, validated);
