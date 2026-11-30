@@ -66,7 +66,7 @@ public sealed class ExecutiveDashboardController(AppDbContext db, IBranchAccessS
             case "estoque":
                 if(!await Can(Permissions.Stock.View)) return Forbid();
                 Add("physical","Quantidade física",await stock.SumAsync(s=>s.PhysicalQuantity,ct),"number","Saldo físico atual de depósitos e variantes.");
-                Add("available","Quantidade disponível",await stock.SumAsync(s=>s.PhysicalQuantity-s.ReservedQuantity-s.BlockedQuantity-s.QuarantineQuantity,ct),"number","Físico menos reservas, bloqueios e quarentena.");
+                Add("available","Quantidade disponível",await stock.SumAsync(s=>s.PhysicalQuantity-s.ReservedQuantity-s.BlockedQuantity-s.QuarantineQuantity-s.LegacyInTransferQuantity-s.LegacyInConditionalQuantity,ct),"number","Físico menos reservas, bloqueios, quarentena, transferência e condicional legados.");
                 Add("reserved","Quantidade reservada",await stock.SumAsync(s=>s.ReservedQuantity,ct),"number","Saldo reservado atual.");
                 if(await Can(Permissions.Stock.CostView)&&await Can(Permissions.Dashboard.KpiStockValueView))
                 {
@@ -142,7 +142,7 @@ public sealed class ExecutiveDashboardController(AppDbContext db, IBranchAccessS
                 break;
             case "alertas":
                 if(await Can(Permissions.OS.View)) Add("os-alert","Ordens atrasadas",await openOrders.CountAsync(o=>o.ExpectedDeliveryAt<DateTimeOffset.UtcNow,ct),"number","Ordens em aberto com prazo vencido.");
-                if(await Can(Permissions.Stock.AlertsView)) Add("stock-alert","Saldos sem disponibilidade",await stock.CountAsync(s=>s.PhysicalQuantity-s.ReservedQuantity-s.BlockedQuantity-s.QuarantineQuantity<=0,ct),"number","Saldos ativos com disponibilidade não positiva.");
+                if(await Can(Permissions.Stock.AlertsView)) Add("stock-alert","Saldos sem disponibilidade",await stock.CountAsync(s=>s.PhysicalQuantity-s.ReservedQuantity-s.BlockedQuantity-s.QuarantineQuantity-s.LegacyInTransferQuantity-s.LegacyInConditionalQuantity<=0,ct),"number","Saldos ativos com disponibilidade não positiva.");
                 if(await Can(Permissions.Finance.ReceivablesView)) Add("rec-alert","Títulos a receber vencidos",await receivables.CountAsync(r=>r.DueDate<today,ct),"number","Títulos abertos com vencimento anterior à data atual.");
                 break;
             default: return NotFound();
