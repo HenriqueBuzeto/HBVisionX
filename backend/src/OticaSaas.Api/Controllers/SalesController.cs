@@ -193,14 +193,9 @@ public sealed class SalesController : ControllerBase
     public async Task<ActionResult<Sale>> CreateDraft([FromBody] CreateDraftRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
-        var userId = User.FindFirst("sub")?.Value;
+        var userId = TenantUserResolver.GetUserId(User);
 
-        if (string.IsNullOrEmpty(userId))
-        {
-            return Unauthorized();
-        }
-
-        if (!await _branchAccess.IsBranchAllowedAsync(tenantId, Guid.Parse(userId), request.BranchId, cancellationToken)) return Forbid();
+        if (!await _branchAccess.IsBranchAllowedAsync(tenantId, userId, request.BranchId, cancellationToken)) return Forbid();
         if (request.CustomerId.HasValue && !await _dbContext.Customers.AnyAsync(x => x.Id == request.CustomerId.Value && x.TenantId == tenantId && x.DeletedAt == null, cancellationToken))
             return BadRequest(new { message = "Cliente inválido." });
         if (request.DoctorId.HasValue && !await _dbContext.Doctors.AnyAsync(x => x.Id == request.DoctorId.Value && x.TenantId == tenantId && x.DeletedAt == null, cancellationToken))
@@ -217,7 +212,7 @@ public sealed class SalesController : ControllerBase
             BranchId = request.BranchId,
             CustomerId = request.CustomerId,
             DoctorId = request.DoctorId,
-            SellerUserId = Guid.Parse(userId),
+            SellerUserId = userId,
             SellerProfileId = request.SellerProfileId,
             CashSessionId = request.CashSessionId,
             SaleNumber = null,
@@ -292,8 +287,13 @@ public sealed class SalesController : ControllerBase
             return BadRequest(new { message = "Produto não encontrado." });
         }
 
-        var lineTotal = request.Quantity * request.UnitPrice;
-        var discountValue = lineTotal * (request.DiscountPercentage / 100);
+        if (request.Quantity <= 0 || request.UnitPrice < 0 || request.DiscountPercentage < 0 || request.DiscountPercentage > 100)
+            return BadRequest(new { message = "Quantidade, preço ou desconto inválido." });
+        // Client-provided approval identifiers are not evidence of approval.
+        if (request.DiscountApprovedByUserId.HasValue || request.DiscountPercentage > 0 || request.DiscountRuleId.HasValue)
+            return BadRequest(new { message = "Use o fluxo oficial de aprovação e cálculo de descontos do PDV." });
+        var lineTotal = decimal.Round(request.Quantity * request.UnitPrice, 2, MidpointRounding.AwayFromZero);
+        var discountValue = 0m;
 
         var saleItem = new SaleItem
         {
@@ -319,8 +319,9 @@ public sealed class SalesController : ControllerBase
 
         // Atualizar totais da venda
         var allItems = await _dbContext.SaleItems
-            .Where(si => si.SaleId == id && si.TenantId == tenantId)
+            .Where(si => si.SaleId == id && si.TenantId == tenantId && si.DeletedAt == null)
             .ToListAsync(cancellationToken);
+        allItems.Add(saleItem);
 
         sale.SubtotalAmount = allItems.Sum(si => si.LineTotal + si.DiscountValue);
         sale.DiscountAmount = allItems.Sum(si => si.DiscountValue);
@@ -338,12 +339,7 @@ public sealed class SalesController : ControllerBase
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
         if (!await CanAccessSaleAsync(tenantId, id, cancellationToken)) return NotFound(new { message = "Venda não encontrada." });
-        var userId = User.FindFirst("sub")?.Value;
-
-        if (string.IsNullOrEmpty(userId))
-        {
-            return Unauthorized();
-        }
+        var userId = TenantUserResolver.GetUserId(User);
 
         var sale = await _dbContext.Sales
             .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == tenantId, cancellationToken);
@@ -362,6 +358,10 @@ public sealed class SalesController : ControllerBase
         if (cashSessionId.HasValue && !await _dbContext.CashSessions.AnyAsync(x => x.Id == cashSessionId.Value && x.TenantId == tenantId && x.BranchId == sale.BranchId, cancellationToken))
             return BadRequest(new { message = "Sessão de caixa inválida." });
 
+        if (request.Amount <= 0 || request.Method is not ("pix" or "cash" or "card" or "transfer" or "boleto" or "other"))
+            return BadRequest(new { message = "Pagamento inválido." });
+        if (cashSessionId != sale.CashSessionId) return BadRequest(new { message = "Pagamento deve pertencer à sessão de caixa da venda." });
+
         var payment = new SalePayment
         {
             Id = Guid.NewGuid(),
@@ -375,7 +375,7 @@ public sealed class SalesController : ControllerBase
             ProviderRef = request.ProviderRef,
             Notes = request.Notes,
             CreatedAt = DateTimeOffset.UtcNow,
-            CreatedBy = Guid.Parse(userId)
+            CreatedBy = userId
         };
 
         _dbContext.SalePayments.Add(payment);
@@ -390,12 +390,7 @@ public sealed class SalesController : ControllerBase
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
         if (!await CanAccessSaleAsync(tenantId, id, cancellationToken)) return NotFound(new { message = "Venda não encontrada." });
-        var userId = User.FindFirst("sub")?.Value;
-
-        if (string.IsNullOrEmpty(userId))
-        {
-            return Unauthorized();
-        }
+        var userId = TenantUserResolver.GetUserId(User);
         
         var idempotencyKey = Request.Headers.TryGetValue("Idempotency-Key", out var keys) ? keys.ToString() : Guid.NewGuid().ToString();
 

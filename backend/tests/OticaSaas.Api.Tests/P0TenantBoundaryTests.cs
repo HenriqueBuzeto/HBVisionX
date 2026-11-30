@@ -1,5 +1,9 @@
 using System;
 using System.Security.Claims;
+using System.Linq;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
@@ -65,4 +69,29 @@ public sealed class P0SalesDatabaseBoundaryTests : IClassFixture<PostgresTestBas
         Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, pg.SqlState);
         Assert.Equal("fk_p0_sales_branch", pg.ConstraintName);
     }
+    [Fact]
+    public async Task Migration_RollbackAndReapply_ValidatesAllFourteenConstraints()
+    {
+        using var db = _fixture.CreateContext();
+        var migrator = db.GetService<IMigrator>();
+        const string previous = "20261002173142_HardenDreEconomicFoundationsIntegrity";
+        const string target = "20261130130000_P0SalesTenantBoundary";
+        await migrator.MigrateAsync(previous);
+        try
+        {
+            Assert.DoesNotContain(target, await db.Database.GetAppliedMigrationsAsync());
+            var removed = await db.Database.SqlQueryRaw<int>(
+                "SELECT count(*)::int AS \"Value\" FROM pg_constraint WHERE conname LIKE 'fk_p0_%'").SingleAsync();
+            Assert.Equal(0, removed);
+        }
+        finally
+        {
+            await migrator.MigrateAsync(target);
+        }
+        Assert.Contains(target, await db.Database.GetAppliedMigrationsAsync());
+        var validated = await db.Database.SqlQueryRaw<int>(
+            "SELECT count(*)::int AS \"Value\" FROM pg_constraint WHERE conname LIKE 'fk_p0_%' AND contype = 'f' AND convalidated").SingleAsync();
+        Assert.Equal(14, validated);
+    }
+
 }

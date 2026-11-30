@@ -1,6 +1,6 @@
 namespace OticaSaas.Domain.Entities;
 
-public class CashSession : BaseEntity
+public class CashSession : BaseEntity, OticaSaas.Domain.Common.ITenantScopedEntity
 {
     public Guid TenantId { get; set; }
     public Guid BranchId { get; set; }

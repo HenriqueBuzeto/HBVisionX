@@ -112,7 +112,7 @@ public sealed class Sprint22Tests
             .AddScoped<EscPosDocumentRenderer>()
             .BuildServiceProvider();
 
-        var controller = new SalesController(db, new Mock<ISender>().Object);
+        var controller = new SalesController(db, new Mock<ISender>().Object, new OticaSaas.Api.Security.Scopes.BranchAccessService(db));
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext { User = CreateUserPrincipal(userId, "Vendedor", tenantId) }
@@ -139,7 +139,7 @@ public sealed class Sprint22Tests
         using var db = CreateContext();
         var tenantId = Guid.NewGuid();
         var userId = Guid.NewGuid();
-        var controller = new SalesController(db, new Mock<ISender>().Object);
+        var controller = new SalesController(db, new Mock<ISender>().Object, new OticaSaas.Api.Security.Scopes.BranchAccessService(db));
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext { User = CreateUserPrincipal(userId, "Vendedor", tenantId) }
@@ -237,7 +237,7 @@ public sealed class Sprint22Tests
     {
         using var db = CreateContext();
         var tenantId = Guid.NewGuid();
-        var controller = new SalesController(db, new Mock<ISender>().Object);
+        var controller = new SalesController(db, new Mock<ISender>().Object, new OticaSaas.Api.Security.Scopes.BranchAccessService(db));
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext { User = CreateUserPrincipal(Guid.NewGuid(), "Vendedor", tenantId) }
