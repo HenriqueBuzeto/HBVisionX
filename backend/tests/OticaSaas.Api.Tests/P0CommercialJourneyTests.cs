@@ -1,0 +1,126 @@
+using System;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using OticaSaas.Domain.Entities;
+using OticaSaas.Infrastructure.Persistence;
+using Xunit;
+
+namespace OticaSaas.Api.Tests;
+
+// Real HTTP pipeline and JWT authentication; no fake authentication or EF InMemory.
+public sealed class P0CommercialJourneyTests : PostgresTestBase
+{
+    private static async Task<JsonElement> ReadSuccessAsync(HttpResponseMessage response, string operation)
+    {
+        Assert.True(response.IsSuccessStatusCode, $"{operation}: HTTP {(int)response.StatusCode}");
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.Clone();
+    }
+
+    [Fact]
+    public async Task Signup_Login_Refresh_TenantIsolation_Sale_Complete_Cancel()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.UseSetting("SkipMigrations", "true");
+            builder.UseSetting("DemoData:Enabled", "false");
+            builder.UseSetting("Security:EnforcementMode", "Enforced");
+            builder.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString);
+            builder.UseSetting("Jwt:SigningKey", "p0-integration-test-only-signing-key-never-production-2026");
+            builder.UseSetting("Jwt:Issuer", "P0Integration");
+            builder.UseSetting("Jwt:Audience", "P0Integration");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<AppDbContext>>();
+                services.AddDbContext<AppDbContext>(options => options.UseNpgsql(ConnectionString)
+                    .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning)));
+                services.RemoveAll<IHostedService>();
+            });
+        });
+        using var client = factory.CreateClient();
+        var slug = "p0-" + Guid.NewGuid().ToString("N");
+        const string password = "Test-only!P0-2026";
+        var signup = await ReadSuccessAsync(await client.PostAsJsonAsync("/auth/signup-v2", new
+        {
+            tradeName = "P0 Test", legalName = "P0 Test Ltda", cnpj = "11222333000181",
+            domainSlug = slug, firstName = "P0", lastName = "Operator",
+            secondaryEmail = slug + "@example.invalid", password, planCode = "starter", acceptTerms = true
+        }), "signup");
+        var identity = signup.GetProperty("data").GetProperty("auth").GetProperty("user");
+        var tenantId = identity.GetProperty("tenantId").GetGuid();
+        var branchId = identity.GetProperty("branchId").GetGuid();
+        var userId = identity.GetProperty("id").GetGuid();
+        var email = identity.GetProperty("email").GetString();
+
+        var login = (await ReadSuccessAsync(await client.PostAsJsonAsync("/auth/login",
+            new { email, password, tenantId }), "login")).GetProperty("data");
+        var refresh = login.GetProperty("refreshToken").GetString();
+        using (var db = CreateContext())
+        {
+            Assert.False(await db.RefreshTokens.AnyAsync(t => t.TokenHash == refresh));
+        }
+        var rotated = (await ReadSuccessAsync(await client.PostAsJsonAsync("/auth/refresh",
+            new { refreshToken = refresh }), "refresh")).GetProperty("data");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/auth/refresh",
+            new { refreshToken = refresh })).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", rotated.GetProperty("accessToken").GetString());
+        await ReadSuccessAsync(await client.GetAsync("/auth/me"), "identity");
+
+        var otherTenant = Guid.NewGuid();
+        var otherBranch = Guid.NewGuid();
+        var warehouseId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        using (var db = CreateContext())
+        {
+            db.Tenants.Add(new Tenant { Id = otherTenant, Name = "Foreign tenant", Status = "active" });
+            db.Branches.Add(new Branch { Id = otherBranch, TenantId = otherTenant, Name = "Foreign branch" });
+            db.Warehouses.Add(new Warehouse { Id = warehouseId, TenantId = tenantId, BranchId = branchId, Name = "P0 warehouse" });
+            db.Products.Add(new Product { Id = productId, TenantId = tenantId, Name = "P0 product", Sku = slug, ProductType = "accessory" });
+            db.StockBalances.Add(new StockBalance { Id = Guid.NewGuid(), TenantId = tenantId, BranchId = branchId,
+                WarehouseId = warehouseId, ProductId = productId, PhysicalQuantity = 10, AverageCost = 25, CostStatus = "FINAL" });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/sales/draft", new { branchId = otherBranch })).StatusCode);
+        var cash = await ReadSuccessAsync(await client.PostAsJsonAsync("/finance/cash-sessions",
+            new { branchId, cashId = slug, openedBy = userId, openingAmount = 0 }), "open cash");
+        var cashSessionId = cash.GetProperty("id").GetGuid();
+        var sale = await ReadSuccessAsync(await client.PostAsJsonAsync("/sales/draft",
+            new { branchId, cashSessionId }), "draft");
+        var saleId = sale.GetProperty("id").GetGuid();
+        await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/items",
+            new { productId, quantity = 1, unitPrice = 100, discountPercentage = 0 }), "add item");
+        await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/payments",
+            new { cashSessionId, method = "cash", amount = 100 }), "payment");
+        var key = Guid.NewGuid().ToString("N");
+        await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/complete",
+            new { idempotencyKey = key }), "complete");
+        await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/complete",
+            new { idempotencyKey = key }), "repeat complete");
+        using (var db = CreateContext())
+        {
+            Assert.Equal("completed", (await db.Sales.SingleAsync(s => s.Id == saleId)).Status);
+            Assert.Equal(9m, (await db.StockBalances.SingleAsync(s => s.ProductId == productId && s.WarehouseId == warehouseId)).PhysicalQuantity);
+        }
+        await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/cancel",
+            new { reason = "P0 integration test" }), "cancel");
+        using (var db = CreateContext())
+        {
+            Assert.Equal("cancelled", (await db.Sales.SingleAsync(s => s.Id == saleId)).Status);
+            Assert.Equal(10m, (await db.StockBalances.SingleAsync(s => s.ProductId == productId && s.WarehouseId == warehouseId)).PhysicalQuantity);
+        }
+    }
+}
