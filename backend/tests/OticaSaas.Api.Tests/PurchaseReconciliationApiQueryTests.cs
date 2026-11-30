@@ -219,6 +219,7 @@ public class PurchaseReconciliationApiQueryTests
         var userId = Guid.NewGuid();
         var client = CreateClient(tenantId, userId, "purchases.reconciliation.view", "purchases.reconciliation.view_all_branches");
 
+        using (var db = _fixture.CreateContext()) await PostgresTestBase.SeedRequiredRelationsAsync(db,tenantId,Guid.NewGuid());
         var response = await client.GetAsync($"/api/purchase-reconciliations?pageSize=500");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
@@ -246,6 +247,7 @@ public class PurchaseReconciliationApiQueryTests
         var tenantId = Guid.NewGuid();
         var otherTenantId = Guid.NewGuid();
         var userId = Guid.NewGuid();
+        using (var db = _fixture.CreateContext()) await PostgresTestBase.SeedRequiredRelationsAsync(db,otherTenantId,Guid.NewGuid());
         var client = CreateClient(otherTenantId, userId, "purchases.reconciliation.view");
 
         var data = await SeedDataAsync(tenantId);

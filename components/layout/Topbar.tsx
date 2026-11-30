@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { Menu, Moon, Sun, Clock3, Search, LogOut } from "lucide-react";
+import { Menu, Moon, Sun, Clock3, Search, LogOut, ShieldCheck } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/utils/cn";
@@ -315,6 +315,8 @@ function AppTopbar({ pathname }: { pathname: string }) {
             {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           </button>
 
+          <Button type="button" variant="ghost" onClick={()=>window.location.assign("/settings/security/mfa")} className="h-9 w-9 rounded-full" aria-label="Segurança da minha conta"><ShieldCheck className="h-4 w-4"/></Button>
+
           <Button
             type="button"
             variant="ghost"
@@ -447,6 +449,8 @@ function PdvTopbar() {
           >
             {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           </button>
+
+          <Button type="button" variant="ghost" onClick={()=>window.location.assign("/settings/security/mfa")} className="h-9 w-9 rounded-full" aria-label="Segurança da minha conta"><ShieldCheck className="h-4 w-4"/></Button>
 
           <Button
             type="button"

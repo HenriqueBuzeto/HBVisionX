@@ -222,7 +222,9 @@ public class PurchaseReceiptApiIntegrationTests
         // Arrange
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("TestScheme");
-        client.DefaultRequestHeaders.Add("X-Tenant-Id", Guid.NewGuid().ToString());
+        var tenant = Guid.NewGuid();
+        using (var db = _fixture.CreateContext()) await PostgresTestBase.SeedRequiredRelationsAsync(db,tenant,Guid.NewGuid());
+        client.DefaultRequestHeaders.Add("X-Tenant-Id", tenant.ToString());
         client.DefaultRequestHeaders.Add("X-Permissions", "purchases.receipt.create");
 
         // Act - Sending invalid body (null DTO)
