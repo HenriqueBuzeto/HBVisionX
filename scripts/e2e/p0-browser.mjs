@@ -14,12 +14,12 @@ try{
   const page=await context.newPage();
   await page.goto(web+"/dashboard");
   await page.waitForURL(/\/login(?:[/?]|$)/);
-  await page.locator('input[type=email]').fill(identity.email);
-  await page.locator('input[type=password]').fill("Incorrect-CI-password!");
+  await page.locator('input[type=email]:visible').fill(identity.email);
+  await page.locator('input[type=password]:visible').fill("Incorrect-CI-password!");
   const wrong=page.waitForResponse(r=>r.url().endsWith("/api/auth/login"));
   await page.getByRole("button",{name:"Entrar",exact:true}).click();
   assert.equal((await wrong).status(),401);
-  await page.locator('input[type=password]').fill(password);
+  await page.locator('input[type=password]:visible').fill(password);
   const login=page.waitForResponse(r=>r.url().endsWith("/api/auth/login"));
   await page.getByRole("button",{name:"Entrar",exact:true}).click();
   assert.equal((await login).status(),200);
