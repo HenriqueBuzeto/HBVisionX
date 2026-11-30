@@ -106,8 +106,8 @@ FOR UPDATE")
             .ToListAsync(cancellationToken);
 
         var paid = payments.Sum(x => x.Amount);
-        if (Math.Round(paid, 2) < Math.Round(sale.TotalAmount, 2))
-            throw new InvalidOperationException("Pagamento incompleto para finalizar a venda.");
+        if (Math.Round(paid, 2) != Math.Round(sale.TotalAmount, 2))
+            throw new InvalidOperationException("Pagamento líquido deve coincidir com o total da venda.");
 
         var change = Math.Max(0m, paid - sale.TotalAmount);
 
@@ -384,10 +384,6 @@ FOR UPDATE")
                 .Select(w => w.Id).ToListAsync(cancellationToken);
             var balance = balances.FirstOrDefault(b => b.WarehouseId.HasValue && activeWarehouses.Contains(b.WarehouseId.Value) &&
                 b.AvailableQuantity - b.LegacyInTransferQuantity - b.LegacyInConditionalQuantity >= lineQty);
-            // A legacy balance without warehouse is usable only if it is the sole
-            // matching balance. Its exact identity is preserved in the ledger.
-            if (balance == null && balances.Count == 1 && !balances[0].WarehouseId.HasValue)
-                balance = balances[0];
             if (balance is null)
                 throw new InvalidOperationException("Nenhum depósito elegível possui saldo suficiente para o produto e variante.");
 
