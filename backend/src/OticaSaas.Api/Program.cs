@@ -80,6 +80,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 });
 
 builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.AddScoped<StaffMfaService>();
 
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<SignupRateLimiter>();
@@ -324,9 +325,21 @@ builder.Services
             {
                 return Task.CompletedTask;
             },
-            OnTokenValidated = context =>
+            OnTokenValidated = async context =>
             {
-                return Task.CompletedTask;
+                var principal = context.Principal;
+                if (principal == null) { context.Fail("Missing identity."); return; }
+                // Customer and platform administrator identities use their own authorization boundaries.
+                if (principal.HasClaim("admin","true") || principal.HasClaim("role","customer") ||
+                    principal.HasClaim(System.Security.Claims.ClaimTypes.Role,"customer")) return;
+                if (!Guid.TryParse(principal.FindFirst("tenant_id")?.Value,out var tenantId))
+                { context.Fail("Missing tenant."); return; }
+                var subject = principal.FindFirst("sub")?.Value ?? principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!Guid.TryParse(subject,out var userId)) { context.Fail("Missing subject."); return; }
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u=>u.Id==userId && u.TenantId==tenantId && u.DeletedAt==null,context.HttpContext.RequestAborted);
+                if (user == null || user.IsLocked || user.Status != "active" ||
+                    (user.MfaEnabled && !principal.HasClaim("mfa_verified","true"))) context.Fail("Invalid staff session.");
             },
             OnMessageReceived = context =>
             {

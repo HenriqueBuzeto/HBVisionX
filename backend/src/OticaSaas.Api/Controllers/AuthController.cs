@@ -122,8 +122,17 @@ public sealed class AuthController : ControllerBase
         }
 
         if (user.MfaEnabled)
-            return StatusCode(403, new { code = "MFA_VERIFICATION_REQUIRED", message = "A autenticação multifator requer verificação. Procure o suporte se o método não estiver disponível." });
+        {
+            var challenge = await _serviceProvider.GetRequiredService<StaffMfaService>().ChallengeAsync(user,cancellationToken);
+            if (challenge == null) return StatusCode(403,new { code = "MFA_RECOVERY_REQUIRED", message = "MFA temporariamente bloqueado ou não configurado. Procure o suporte." });
+            return Ok(new { requiresMfa = true, mfaToken = challenge });
+        }
 
+        return await IssueSessionAsync(user,false,cancellationToken);
+    }
+
+    private async Task<IActionResult> IssueSessionAsync(User user, bool mfaVerified, CancellationToken cancellationToken)
+    {
         // Buscar perfis do usuário para determinar role
         var userProfiles = await _dbContext.UserProfiles
             .Include(up => up.Profile)
@@ -133,7 +142,7 @@ public sealed class AuthController : ControllerBase
         // Determinar role canônica baseado nos perfis
         string role = DetermineRole(user, userProfiles);
 
-        var (accessToken, expiresAt) = _jwtTokenService.CreateAccessToken(user.Id, user.TenantId, user.Email, role);
+        var (accessToken, expiresAt) = _jwtTokenService.CreateAccessToken(user.Id, user.TenantId, user.Email, role, mfaVerified);
         var refreshToken = JwtTokenService.CreateRefreshToken();
 
         var refreshTokenEntity = new RefreshToken
@@ -148,6 +157,7 @@ public sealed class AuthController : ControllerBase
 
         _dbContext.RefreshTokens.Add(refreshTokenEntity);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        if (mfaVerified) await _serviceProvider.GetRequiredService<StaffMfaService>().MarkVerifiedAsync(refreshTokenEntity,cancellationToken);
 
         return Ok(new
         {
@@ -168,6 +178,56 @@ public sealed class AuthController : ControllerBase
                 }
             }
         });
+    }
+
+    [HttpPost("mfa/enroll")]
+    [Authorize]
+    public async Task<IActionResult> EnrollMfa([FromBody] MfaEnrollmentRequest request,CancellationToken ct)
+    {
+        var tenant = TenantUserResolver.GetTenantId(User,Request.Headers);
+        var actor = TenantUserResolver.GetUserId(User);
+        var user = await _dbContext.Users.SingleOrDefaultAsync(u=>u.Id==actor && u.TenantId==tenant && u.DeletedAt==null,ct);
+        if (user == null || user.MfaEnabled || user.IsLocked || user.Status != "active" || !PasswordHasher.Verify(request.Password,user.PasswordHash)) return Forbid();
+        var secret = await _serviceProvider.GetRequiredService<StaffMfaService>().BeginEnrollmentAsync(user,ct);
+        if (secret == null) return Conflict(new { message = "Cadastro MFA indisponível." });
+        Response.Headers.CacheControl = "no-store";
+        return Ok(new { secret, issuer = "HBVisionX", account = user.Email });
+    }
+
+    [HttpPost("mfa/confirm")]
+    [Authorize]
+    public async Task<IActionResult> ConfirmMfa([FromBody] MfaConfirmRequest request,CancellationToken ct)
+    {
+        var tenant = TenantUserResolver.GetTenantId(User,Request.Headers);
+        var actor = TenantUserResolver.GetUserId(User);
+        await using var tx = await _dbContext.Database.BeginTransactionAsync(ct);
+        var user = await _dbContext.Users.SingleOrDefaultAsync(u=>u.Id==actor && u.TenantId==tenant && u.DeletedAt==null,ct);
+        if (user == null || user.MfaEnabled || user.IsLocked || user.Status != "active") return Forbid();
+        var verified = await _serviceProvider.GetRequiredService<StaffMfaService>().ConfirmEnrollmentAsync(user,request.TotpCode,ct);
+        if (!verified) { await tx.CommitAsync(ct); return BadRequest(new { message = "Código inválido, expirado ou bloqueado." }); }
+        user.MfaEnabled = true;
+        user.AuthRevision++;
+        await _dbContext.RefreshTokens.Where(t=>t.TenantId==tenant && t.UserId==actor && t.RevokedAt==null)
+            .ExecuteUpdateAsync(s=>s.SetProperty(t=>t.RevokedAt,(DateTimeOffset?)DateTimeOffset.UtcNow),ct);
+        await _dbContext.SaveChangesAsync(ct);
+        var result = await IssueSessionAsync(user,true,ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    [HttpPost("mfa/verify")]
+    [AllowAnonymous]
+    public async Task<IActionResult> VerifyMfa([FromBody] MfaVerifyRequest request,CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.MfaToken) || request.MfaToken.Length != 64) return Unauthorized();
+        await using var tx = await _dbContext.Database.BeginTransactionAsync(ct);
+        var state = await _serviceProvider.GetRequiredService<StaffMfaService>().VerifyChallengeAsync(request.MfaToken,request.TotpCode,ct);
+        if (state == null) { await tx.CommitAsync(ct); return Unauthorized(new { message = "Código MFA inválido ou expirado." }); }
+        var user = await _dbContext.Users.SingleOrDefaultAsync(u=>u.Id==state.UserId && u.TenantId==state.TenantId && u.DeletedAt==null,ct);
+        if (user == null || !user.MfaEnabled || user.IsLocked || user.Status != "active") return Unauthorized();
+        var result = await IssueSessionAsync(user,true,ct);
+        await tx.CommitAsync(ct);
+        return result;
     }
 
     [HttpPost("refresh")]
@@ -196,8 +256,11 @@ public sealed class AuthController : ControllerBase
         if (refreshToken == null || refreshToken.RevokedAt.HasValue || refreshToken.ExpiresAt <= now)
             return Unauthorized(new { message = "Sessão inválida ou expirada." });
         var user = refreshToken.User;
-        if (user == null || user.TenantId != refreshToken.TenantId || user.DeletedAt != null || user.IsLocked || user.MfaEnabled || !string.Equals(user.Status, "active", StringComparison.OrdinalIgnoreCase))
+        if (user == null || user.TenantId != refreshToken.TenantId || user.DeletedAt != null || user.IsLocked || !string.Equals(user.Status, "active", StringComparison.OrdinalIgnoreCase))
             return Unauthorized(new { message = "Sessão inválida." });
+        var mfa = _serviceProvider.GetRequiredService<StaffMfaService>();
+        var mfaVerified = user.MfaEnabled && await mfa.IsVerifiedSessionAsync(refreshToken,cancellationToken);
+        if (user.MfaEnabled && !mfaVerified) return Unauthorized(new { message = "Nova autenticação MFA necessária." });
         // Atomic compare-and-set: only one concurrent request can consume a refresh credential.
         var consumed = await _dbContext.RefreshTokens
             .Where(rt => rt.Id == refreshToken.Id && rt.TenantId == refreshToken.TenantId && rt.RevokedAt == null && rt.ExpiresAt > now)
@@ -227,6 +290,7 @@ public sealed class AuthController : ControllerBase
 
         _dbContext.RefreshTokens.Add(nextRefreshTokenEntity);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        if (mfaVerified) await mfa.MarkVerifiedAsync(nextRefreshTokenEntity,cancellationToken);
 
         await tx.CommitAsync(cancellationToken);
 
@@ -234,7 +298,7 @@ public sealed class AuthController : ControllerBase
             refreshToken.UserId,
             refreshToken.TenantId,
             user.Email,
-            role);
+            role, mfaVerified);
 
         return Ok(new
         {
@@ -666,3 +730,7 @@ public record SignupV2Request(
     string PlanCode,
     bool AcceptTerms
 );
+
+public record MfaEnrollmentRequest(string Password);
+public record MfaConfirmRequest(string TotpCode);
+public record MfaVerifyRequest(string MfaToken,string TotpCode);

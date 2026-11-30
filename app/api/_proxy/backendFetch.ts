@@ -187,14 +187,14 @@ async function tryRefreshTokens(requestHeaders?: Headers): Promise<string | null
 }
 
 export async function fetchBackendJson(input: FetchBackendJsonInput) {
-  const anonymousAuth = ["/auth/login", "/auth/refresh", "/auth/signup", "/auth/signup-v2", "/auth/mfa-verify"].includes(input.path);
+  const anonymousAuth = ["/auth/login", "/auth/refresh", "/auth/signup", "/auth/signup-v2", "/auth/mfa-verify", "/auth/mfa/verify"].includes(input.path);
   const clientAuth = anonymousAuth ? null : input.requestHeaders?.get("authorization");
   const cookieToken = getAccessTokenFromCookies();
   let token = anonymousAuth ? null : (clientAuth ? clientAuth.replace(/^Bearer\s+/i, "") : getAccessTokenFromCookies(input.requestHeaders));
   const mayRefresh = !clientAuth || token === cookieToken;
   
   // Se não temos accessToken mas temos refreshToken, tenta renovar antes da primeira requisição
-  const isAuthRoute = ["/auth/login", "/auth/refresh", "/auth/logout", "/auth/signup", "/auth/signup-v2", "/auth/mfa-verify"].includes(input.path);
+  const isAuthRoute = ["/auth/login", "/auth/refresh", "/auth/logout", "/auth/signup", "/auth/signup-v2", "/auth/mfa-verify", "/auth/mfa/verify"].includes(input.path);
   if (!token && !isAuthRoute && mayRefresh) {
     token = await tryRefreshTokens(input.requestHeaders);
   }

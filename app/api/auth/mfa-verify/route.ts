@@ -53,9 +53,9 @@ export async function POST(request: Request) {
     // Buscar permissões do usuário e salvar em cookie
     try {
       const permsRes = await fetchBackendJson({
-        path: "/permissions/my",
+        path: "/auth/permissions/my",
         method: "GET",
-        requestHeaders: request.headers
+        requestHeaders: new Headers({ Authorization: `Bearer ${accessToken}` })
       });
 
       if (permsRes.res.ok && permsRes.payload?.data?.permissions) {
