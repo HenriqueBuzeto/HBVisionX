@@ -52,10 +52,9 @@ public sealed class TenantAccessValidationMiddleware
 
                 // AUDITORIA E SEGURANÇA MULTI-TENANT: Detectar incompatibilidade entre X-Tenant-Id header e o JWT
                 const string tenantHeaderName = "X-Tenant-Id";
-                if (context.Request.Headers.TryGetValue(tenantHeaderName, out var headerVals) &&
-                    Guid.TryParse(headerVals.FirstOrDefault(), out var headerTenantId))
+                if (context.Request.Headers.TryGetValue(tenantHeaderName, out var headerVals))
                 {
-                    if (headerTenantId != tenantId)
+                    if (headerVals.Count != 1 || !Guid.TryParse(headerVals.FirstOrDefault(), out var headerTenantId) || headerTenantId != tenantId)
                     {
                         context.Response.StatusCode = StatusCodes.Status403Forbidden;
                         context.Response.ContentType = "application/json";
@@ -72,11 +71,17 @@ public sealed class TenantAccessValidationMiddleware
         }
         catch
         {
-            // Se o tenant não puder ser resolvido em rota protegida, prossegue para os filtros de autorização padrão
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
         }
 
         if (tenantId == null || tenantId == Guid.Empty)
         {
+            if (context.User?.Identity?.IsAuthenticated == true)
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
             await _next(context);
             return;
         }
@@ -105,7 +110,7 @@ public sealed class TenantAccessValidationMiddleware
                 }
                 else
                 {
-                    accessInfo = new TenantAccessInfo { Status = "not_found", SubscriptionStatus = "not_found", AccessRestrictionMode = "FullAccess" };
+                    accessInfo = new TenantAccessInfo { Status = "not_found", SubscriptionStatus = "not_found", AccessRestrictionMode = "blocked" };
                 }
 
                 _cache.Set(cacheKey, accessInfo, TimeSpan.FromMinutes(5));

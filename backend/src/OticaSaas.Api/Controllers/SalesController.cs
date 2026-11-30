@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OticaSaas.Api.Attributes;
 using OticaSaas.Api.Security;
+using OticaSaas.Api.Security.Scopes;
 using OticaSaas.Domain.Entities;
 using OticaSaas.Infrastructure.Persistence;
 using MediatR;
@@ -20,11 +21,23 @@ public sealed class SalesController : ControllerBase
 {
     private readonly AppDbContext _dbContext;
     private readonly ISender _mediator;
+    private readonly IBranchAccessService _branchAccess;
 
-    public SalesController(AppDbContext dbContext, ISender mediator)
+    public SalesController(AppDbContext dbContext, ISender mediator, IBranchAccessService branchAccess)
     {
         _dbContext = dbContext;
         _mediator = mediator;
+        _branchAccess = branchAccess;
+    }
+
+    private Task<IReadOnlyList<Guid>> AllowedBranchesAsync(Guid tenantId, CancellationToken cancellationToken)
+        => _branchAccess.GetAllowedBranchIdsAsync(tenantId, TenantUserResolver.GetUserId(User), cancellationToken);
+
+    private async Task<bool> CanAccessSaleAsync(Guid tenantId, Guid saleId, CancellationToken cancellationToken)
+    {
+        var branches = await AllowedBranchesAsync(tenantId, cancellationToken);
+        return await _dbContext.Sales.AsNoTracking().AnyAsync(
+            s => s.Id == saleId && s.TenantId == tenantId && s.DeletedAt == null && branches.Contains(s.BranchId), cancellationToken);
     }
 
     [HttpGet]
@@ -41,6 +54,9 @@ public sealed class SalesController : ControllerBase
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
 
+        var allowedBranches = await AllowedBranchesAsync(tenantId, cancellationToken);
+        if (branchId.HasValue && !allowedBranches.Contains(branchId.Value)) return Forbid();
+
         page = page < 1 ? 1 : page;
         pageSize = pageSize < 1 ? 50 : (pageSize > 200 ? 200 : pageSize);
 
@@ -49,7 +65,7 @@ public sealed class SalesController : ControllerBase
             .Include(s => s.Customer)
             .Include(s => s.SellerUser)
             .Include(s => s.SellerProfile).ThenInclude(sp => sp!.User)
-            .Where(s => s.TenantId == tenantId && s.DeletedAt == null);
+            .Where(s => s.TenantId == tenantId && s.DeletedAt == null && allowedBranches.Contains(s.BranchId));
 
         if (!string.IsNullOrWhiteSpace(status) && !status.Equals("all", StringComparison.OrdinalIgnoreCase))
         {
@@ -104,9 +120,10 @@ public sealed class SalesController : ControllerBase
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
 
+        var allowedBranches = await AllowedBranchesAsync(tenantId, cancellationToken);
         var lastSaleNumber = await _dbContext.Sales
             .AsNoTracking()
-            .Where(s => s.TenantId == tenantId && s.SaleNumber != null)
+            .Where(s => s.TenantId == tenantId && s.SaleNumber != null && s.DeletedAt == null && allowedBranches.Contains(s.BranchId))
             .OrderByDescending(s => s.CreatedAt)
             .Select(s => s.SaleNumber)
             .FirstOrDefaultAsync(cancellationToken);
@@ -133,6 +150,7 @@ public sealed class SalesController : ControllerBase
     public async Task<ActionResult<Sale>> Get(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (!await CanAccessSaleAsync(tenantId, id, cancellationToken)) return NotFound(new { message = "Venda não encontrada." });
 
         var sale = await _dbContext.Sales
             .AsNoTracking()
@@ -142,7 +160,7 @@ public sealed class SalesController : ControllerBase
             .Include(s => s.SellerUser)
             .Include(s => s.SellerProfile)
             .Include(s => s.Items)
-            .FirstOrDefaultAsync(s => s.Id == id && s.Branch.TenantId == tenantId, cancellationToken);
+            .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == tenantId && s.Branch.TenantId == tenantId && s.DeletedAt == null, cancellationToken);
 
         if (sale == null)
         {
@@ -160,6 +178,7 @@ public sealed class SalesController : ControllerBase
         CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (!await CanAccessSaleAsync(tenantId, id, cancellationToken)) return NotFound(new { message = "Venda não encontrada." });
         var details = await maintenanceService.GetSaleDetailsAsync(tenantId, id, cancellationToken);
         if (details == null)
         {
@@ -180,6 +199,16 @@ public sealed class SalesController : ControllerBase
         {
             return Unauthorized();
         }
+
+        if (!await _branchAccess.IsBranchAllowedAsync(tenantId, Guid.Parse(userId), request.BranchId, cancellationToken)) return Forbid();
+        if (request.CustomerId.HasValue && !await _dbContext.Customers.AnyAsync(x => x.Id == request.CustomerId.Value && x.TenantId == tenantId && x.DeletedAt == null, cancellationToken))
+            return BadRequest(new { message = "Cliente inválido." });
+        if (request.DoctorId.HasValue && !await _dbContext.Doctors.AnyAsync(x => x.Id == request.DoctorId.Value && x.TenantId == tenantId && x.DeletedAt == null, cancellationToken))
+            return BadRequest(new { message = "Médico inválido." });
+        if (request.SellerProfileId.HasValue && !await _dbContext.SellerProfiles.AnyAsync(x => x.Id == request.SellerProfileId.Value && x.TenantId == tenantId, cancellationToken))
+            return BadRequest(new { message = "Perfil de vendedor inválido." });
+        if (request.CashSessionId.HasValue && !await _dbContext.CashSessions.AnyAsync(x => x.Id == request.CashSessionId.Value && x.TenantId == tenantId && x.BranchId == request.BranchId, cancellationToken))
+            return BadRequest(new { message = "Sessão de caixa inválida." });
 
         var sale = new Sale
         {
@@ -214,6 +243,7 @@ public sealed class SalesController : ControllerBase
     public async Task<ActionResult<IEnumerable<SaleItem>>> GetItems(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (!await CanAccessSaleAsync(tenantId, id, cancellationToken)) return NotFound(new { message = "Venda não encontrada." });
 
         var sale = await _dbContext.Sales
             .AsNoTracking()
@@ -227,7 +257,7 @@ public sealed class SalesController : ControllerBase
         var items = await _dbContext.SaleItems
             .AsNoTracking()
             .Include(si => si.Product)
-            .Where(si => si.SaleId == id)
+            .Where(si => si.SaleId == id && si.TenantId == tenantId)
             .ToListAsync(cancellationToken);
 
         return Ok(items);
@@ -238,6 +268,7 @@ public sealed class SalesController : ControllerBase
     public async Task<ActionResult<SaleItem>> AddItem(Guid id, [FromBody] AddSaleItemRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (!await CanAccessSaleAsync(tenantId, id, cancellationToken)) return NotFound(new { message = "Venda não encontrada." });
 
         var sale = await _dbContext.Sales
             .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == tenantId, cancellationToken);
@@ -288,7 +319,7 @@ public sealed class SalesController : ControllerBase
 
         // Atualizar totais da venda
         var allItems = await _dbContext.SaleItems
-            .Where(si => si.SaleId == id)
+            .Where(si => si.SaleId == id && si.TenantId == tenantId)
             .ToListAsync(cancellationToken);
 
         sale.SubtotalAmount = allItems.Sum(si => si.LineTotal + si.DiscountValue);
@@ -306,6 +337,7 @@ public sealed class SalesController : ControllerBase
     public async Task<ActionResult<SalePayment>> AddPayment(Guid id, [FromBody] AddSalePaymentRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (!await CanAccessSaleAsync(tenantId, id, cancellationToken)) return NotFound(new { message = "Venda não encontrada." });
         var userId = User.FindFirst("sub")?.Value;
 
         if (string.IsNullOrEmpty(userId))
@@ -325,6 +357,10 @@ public sealed class SalesController : ControllerBase
         {
             return BadRequest(new { message = "Apenas vendas em rascunho podem ter pagamentos adicionados." });
         }
+
+        var cashSessionId = request.CashSessionId ?? sale.CashSessionId;
+        if (cashSessionId.HasValue && !await _dbContext.CashSessions.AnyAsync(x => x.Id == cashSessionId.Value && x.TenantId == tenantId && x.BranchId == sale.BranchId, cancellationToken))
+            return BadRequest(new { message = "Sessão de caixa inválida." });
 
         var payment = new SalePayment
         {
@@ -353,6 +389,7 @@ public sealed class SalesController : ControllerBase
     public async Task<ActionResult<Sale>> Complete(Guid id, [FromBody] CompleteSaleRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (!await CanAccessSaleAsync(tenantId, id, cancellationToken)) return NotFound(new { message = "Venda não encontrada." });
         var userId = User.FindFirst("sub")?.Value;
 
         if (string.IsNullOrEmpty(userId))
@@ -376,9 +413,9 @@ public sealed class SalesController : ControllerBase
             return BadRequest(new { message = result.Error });
         }
 
+        if (!await CanAccessSaleAsync(tenantId, result.Value, cancellationToken)) return NotFound(new { message = "Venda não encontrada." });
         var sale = await _dbContext.Sales
             .Include(s => s.Items)
-            .Include(s => s.Payments)
             .AsNoTracking()
             .FirstOrDefaultAsync(s => s.Id == result.Value && s.TenantId == tenantId, cancellationToken);
 
@@ -390,6 +427,7 @@ public sealed class SalesController : ControllerBase
     public async Task<ActionResult> Cancel(Guid id, [FromBody] OticaSaas.Application.Modules.Sales.DTOs.CancelSaleDto request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (!await CanAccessSaleAsync(tenantId, id, cancellationToken)) return NotFound(new { message = "Venda não encontrada." });
         var command = new OticaSaas.Application.Modules.Sales.Commands.CancelSaleCommand(id, request);
         var result = await _mediator.Send(command, cancellationToken);
 
