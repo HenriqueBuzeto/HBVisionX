@@ -87,6 +87,11 @@ public sealed class JwtTokenService
 
     public static string CreateRefreshToken()
     {
-        return Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+        return Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+    }
+
+    public static string HashRefreshToken(string token)
+    {
+        return "sha256:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(token))).ToLowerInvariant();
     }
 }

@@ -32,7 +32,7 @@ public sealed class SaleCancellationService
             throw new InvalidOperationException("Venda já finalizada não pode ser cancelada aqui.");
 
         var fromStatus = sale.Status;
-        sale.Status = SaleStatus.Cancelled.ToString();
+        sale.Status = "cancelled";
         sale.UpdatedAt = DateTimeOffset.UtcNow;
         sale.UpdatedBy = userId;
 
@@ -43,7 +43,7 @@ public sealed class SaleCancellationService
             BranchId = sale.BranchId,
             SaleId = sale.Id,
             FromStatus = fromStatus,
-            ToStatus = SaleStatus.Cancelled.ToString(),
+            ToStatus = "cancelled",
             Reason = "cancelled",
             ChangedAt = DateTimeOffset.UtcNow,
             ChangedBy = userId,

@@ -187,9 +187,10 @@ async function tryRefreshTokens(requestHeaders?: Headers): Promise<string | null
 }
 
 export async function fetchBackendJson(input: FetchBackendJsonInput) {
-  const clientAuth = input.requestHeaders?.get("authorization");
+  const anonymousAuth = ["/auth/login", "/auth/refresh", "/auth/signup", "/auth/signup-v2", "/auth/mfa-verify"].includes(input.path);
+  const clientAuth = anonymousAuth ? null : input.requestHeaders?.get("authorization");
   const cookieToken = getAccessTokenFromCookies();
-  let token = clientAuth ? clientAuth.replace(/^Bearer\s+/i, "") : getAccessTokenFromCookies(input.requestHeaders);
+  let token = anonymousAuth ? null : (clientAuth ? clientAuth.replace(/^Bearer\s+/i, "") : getAccessTokenFromCookies(input.requestHeaders));
   const mayRefresh = !clientAuth || token === cookieToken;
   
   // Se não temos accessToken mas temos refreshToken, tenta renovar antes da primeira requisição
@@ -198,8 +199,8 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
     token = await tryRefreshTokens(input.requestHeaders);
   }
 
-  const tenantId = getTenantId(input.requestHeaders, token);
-  const branchId = getBranchId(input.requestHeaders, token);
+  const tenantId = anonymousAuth ? "" : getTenantId(input.requestHeaders, token);
+  const branchId = anonymousAuth ? "" : getBranchId(input.requestHeaders, token);
   const url = buildUrl(input.path, input.query);
 
   const correlationId = input.requestHeaders?.get("x-correlation-id") || 

@@ -211,7 +211,7 @@ FOR UPDATE")
 
         // Mark sale completed + assign number
         var fromStatus = sale.Status;
-        sale.Status = SaleStatus.Completed.ToString();
+        sale.Status = "completed";
         sale.SoldAt = DateTimeOffset.UtcNow;
         sale.UpdatedAt = DateTimeOffset.UtcNow;
         sale.UpdatedBy = userId;
@@ -243,7 +243,7 @@ FOR UPDATE")
             BranchId = sale.BranchId,
             SaleId = sale.Id,
             FromStatus = fromStatus,
-            ToStatus = SaleStatus.Completed.ToString(),
+            ToStatus = "completed",
             Reason = "completed",
             ChangedAt = DateTimeOffset.UtcNow,
             ChangedBy = userId,

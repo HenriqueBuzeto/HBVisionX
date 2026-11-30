@@ -17,7 +17,9 @@ public class CurrentUserService : ICurrentUserService
     {
         get
         {
-            var userIdStr = _httpContextAccessor.HttpContext?.User?.FindFirst("sub")?.Value;
+            var principal = _httpContextAccessor.HttpContext?.User;
+            if (principal?.Identity?.IsAuthenticated != true) return Guid.Empty;
+            var userIdStr = principal.FindFirst("sub")?.Value ?? principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (Guid.TryParse(userIdStr, out var userId))
             {
                 return userId;

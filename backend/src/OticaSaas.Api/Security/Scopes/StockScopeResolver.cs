@@ -20,19 +20,17 @@ public sealed class StockScopeResolver : IDataScopeResolver<StockBalance>
         DataScopeType requestedScope,
         CancellationToken cancellationToken = default)
     {
+        var allowedBranches = await _branchAccessService.GetAllowedBranchIdsAsync(tenantId, userId, cancellationToken);
         switch (requestedScope)
         {
             case DataScopeType.Branch:
                 var branchId = currentBranchId ?? Guid.Empty;
-                return item => item.TenantId == tenantId && item.BranchId == branchId;
-
+                return item => item.TenantId == tenantId && allowedBranches.Contains(item.BranchId) && item.BranchId == branchId;
             case DataScopeType.MultiBranch:
-                var allowedBranches = await _branchAccessService.GetAllowedBranchIdsAsync(tenantId, userId, cancellationToken);
-                return item => item.TenantId == tenantId && allowedBranches.Contains(item.BranchId);
-
             case DataScopeType.Tenant:
+                return item => item.TenantId == tenantId && allowedBranches.Contains(item.BranchId);
             default:
-                return item => item.TenantId == tenantId;
+                return item => false;
         }
     }
 
