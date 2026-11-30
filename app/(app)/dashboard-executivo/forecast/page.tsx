@@ -1,5 +1,2 @@
-import { ExecutiveDataUnavailable } from "@/components/financial/ExecutiveDataUnavailable";
-
-export default function ExecutivePage() {
-  return <ExecutiveDataUnavailable title="Simulador de Forecast Executivo" pageKey="executivo-forecast" />;
-}
+import { ExecutiveDashboard } from "@/components/financial/ExecutiveDashboard";
+export default function ExecutivePage(){return <ExecutiveDashboard title="Fluxo Previsto Executivo" pageKey="executivo-forecast" section="forecast"/>;}

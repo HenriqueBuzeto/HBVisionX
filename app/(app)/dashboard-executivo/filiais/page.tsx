@@ -1,5 +1,2 @@
-import { ExecutiveDataUnavailable } from "@/components/financial/ExecutiveDataUnavailable";
-
-export default function ExecutivePage() {
-  return <ExecutiveDataUnavailable title="Comparativo de Filiais" pageKey="executivo-filiais" />;
-}
+import { ExecutiveDashboard } from "@/components/financial/ExecutiveDashboard";
+export default function ExecutivePage(){return <ExecutiveDashboard title="Comparativo de Filiais" pageKey="executivo-filiais" section="filiais"/>;}

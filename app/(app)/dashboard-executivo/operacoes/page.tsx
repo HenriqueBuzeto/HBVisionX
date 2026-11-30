@@ -1,5 +1,2 @@
-import { ExecutiveDataUnavailable } from "@/components/financial/ExecutiveDataUnavailable";
-
-export default function ExecutivePage() {
-  return <ExecutiveDataUnavailable title="Operações & Tempo de Ciclo Integrado" pageKey="executivo-operacoes" />;
-}
+import { ExecutiveDashboard } from "@/components/financial/ExecutiveDashboard";
+export default function ExecutivePage(){return <ExecutiveDashboard title="Operações & Tempo de Ciclo" pageKey="executivo-operacoes" section="operacoes"/>;}

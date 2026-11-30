@@ -1,5 +1,2 @@
-import { ExecutiveDataUnavailable } from "@/components/financial/ExecutiveDataUnavailable";
-
-export default function ExecutivePage() {
-  return <ExecutiveDataUnavailable title="Planejamento de Metas Executivas" pageKey="executivo-metas" />;
-}
+import { ExecutiveDashboard } from "@/components/financial/ExecutiveDashboard";
+export default function ExecutivePage(){return <ExecutiveDashboard title="Planejamento de Metas Executivas" pageKey="executivo-metas" section="metas"/>;}

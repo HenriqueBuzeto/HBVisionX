@@ -1,5 +1,2 @@
-import { ExecutiveDataUnavailable } from "@/components/financial/ExecutiveDataUnavailable";
-
-export default function ExecutivePage() {
-  return <ExecutiveDataUnavailable title="DRE & Fluxo de Caixa Executivo" pageKey="executivo-financeiro" />;
-}
+import { ExecutiveDashboard } from "@/components/financial/ExecutiveDashboard";
+export default function ExecutivePage(){return <ExecutiveDashboard title="Financeiro Executivo" pageKey="executivo-financeiro" section="financeiro"/>;}
