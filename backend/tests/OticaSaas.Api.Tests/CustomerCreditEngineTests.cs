@@ -339,4 +339,35 @@ public class CustomerCreditEngineTests
         Assert.Equal(100m, exposure.CurrentExposure);
         Assert.Equal(0m, exposure.ReservedExposure);
     }
+
+    [Fact]
+    public async Task ConvertReservation_RejectsUnrelatedOrIncorrectReceivable()
+    {
+        using var db = CreateDbContext(Guid.NewGuid().ToString());
+        var tenant = Guid.NewGuid();
+        var customer = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        db.CustomerCreditProfiles.Add(new CustomerCreditProfile {
+            Id = Guid.NewGuid(), TenantId = tenant, CustomerId = customer,
+            ApprovedCreditLimit = 1000m, Status = CreditStatus.ACTIVE
+        });
+        await db.SaveChangesAsync();
+        var engine = new CustomerCreditEngineService(db, NullLogger<CustomerCreditEngineService>.Instance);
+        var reservation = await engine.CreateReservationAsync(
+            new CreditReservationRequestDto(tenant, customer, branch, 100m, "DRAFT", "KEY"));
+        var wrong = new[] {
+            new FinancialReceivable { Id = Guid.NewGuid(), TenantId = tenant, CustomerId = Guid.NewGuid(), BranchId = branch, Amount = 100m },
+            new FinancialReceivable { Id = Guid.NewGuid(), TenantId = tenant, CustomerId = customer, BranchId = Guid.NewGuid(), Amount = 100m },
+            new FinancialReceivable { Id = Guid.NewGuid(), TenantId = tenant, CustomerId = customer, BranchId = branch, Amount = 99m },
+            new FinancialReceivable { Id = Guid.NewGuid(), TenantId = tenant, CustomerId = customer, BranchId = branch, Amount = 100m, Status = "CANCELED" }
+        };
+        db.FinancialReceivables.AddRange(wrong);
+        await db.SaveChangesAsync();
+        foreach (var title in wrong)
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                engine.ConvertReservationAsync(tenant, reservation.ReservationId, title.Id));
+        var stored = await db.CustomerCreditReservations.SingleAsync();
+        Assert.Equal(CreditReservationStatus.ACTIVE, stored.Status);
+        Assert.Null(stored.ConvertedReceivableId);
+    }
 }
