@@ -39,8 +39,8 @@ public sealed class ExecutiveDashboardController(AppDbContext db, IBranchAccessS
         var sales = db.Sales.AsNoTracking().Where(s=>s.TenantId==tenant && branches.Contains(s.BranchId) && s.DeletedAt==null && s.Status=="completed" && s.SoldAt>=from && s.SoldAt<until);
         var orders = db.OpticalServiceOrders.AsNoTracking().Where(s=>s.TenantId==tenant && branches.Contains(s.BranchId) && s.DeletedAt==null);
         var stock = db.StockBalances.AsNoTracking().Where(s=>s.TenantId==tenant && branches.Contains(s.BranchId) && s.DeletedAt==null && s.Status=="active");
-        var receivables=db.FinancialReceivables.AsNoTracking().Where(r=>r.TenantId==tenant && branches.Contains(r.BranchId) && r.DeletedAt==null && (r.Status=="OPEN" || r.Status=="open" || r.Status=="PARTIALLY_PAID" || r.Status=="partially_paid"));
-        var payables=db.FinancialPayables.AsNoTracking().Where(r=>r.TenantId==tenant && branches.Contains(r.BranchId) && r.DeletedAt==null && (r.Status=="OPEN" || r.Status=="open" || r.Status=="PARTIALLY_PAID" || r.Status=="partially_paid"));
+        var receivables=db.FinancialReceivables.AsNoTracking().Where(r=>r.TenantId==tenant && branches.Contains(r.BranchId) && r.DeletedAt==null && (r.Status=="OPEN" || r.Status=="open" || r.Status=="PARTIALLY_PAID" || r.Status=="partially_paid" || r.Status=="OVERDUE" || r.Status=="overdue"));
+        var payables=db.FinancialPayables.AsNoTracking().Where(r=>r.TenantId==tenant && branches.Contains(r.BranchId) && r.DeletedAt==null && (r.Status=="OPEN" || r.Status=="open" || r.Status=="PARTIALLY_PAID" || r.Status=="partially_paid" || r.Status=="OVERDUE" || r.Status=="overdue"));
         var openOrders=orders.Where(o=>o.Status!=ServiceOrderStatus.DELIVERED && o.Status!=ServiceOrderStatus.CANCELED);
         switch(section)
         {
@@ -77,15 +77,40 @@ public sealed class ExecutiveDashboardController(AppDbContext db, IBranchAccessS
             case "financeiro":
             case "forecast":
                 if(!await Can(Permissions.Finance.DashboardView)||!await Can(Permissions.Finance.ReceivablesView)||!await Can(Permissions.Finance.PayablesView)) return Forbid();
-                // Canonical entity balance includes payments, discounts and reversals.
-                var rec=await receivables.Include(r=>r.Payments).Include(r=>r.Reversals)
-                    .Where(r=>section=="financeiro" || (r.DueDate>=today && r.DueDate<=today.AddDays(30))).AsSplitQuery().ToListAsync(ct);
-                var pay=await payables.Include(r=>r.Payments).Include(r=>r.Reversals)
-                    .Where(r=>section=="financeiro" || (r.DueDate>=today && r.DueDate<=today.AddDays(30))).AsSplitQuery().ToListAsync(ct);
-                Add("receivable",section=="forecast"?"Recebimentos previstos em 30 dias":"Recebíveis em aberto",rec.Sum(r=>r.RemainingAmount),"currency","Saldo de títulos existentes; não é previsão estatística.");
-                Add("payable",section=="forecast"?"Pagamentos previstos em 30 dias":"Pagáveis em aberto",pay.Sum(r=>r.RemainingAmount),"currency","Saldo de títulos existentes.");
-                if(section=="forecast") Add("net","Fluxo previsto líquido",rec.Sum(r=>r.RemainingAmount)-pay.Sum(r=>r.RemainingAmount),"currency","Entradas menos saídas programadas; não representa saldo bancário.");
-                else { Add("overdue-rec","Recebíveis vencidos",rec.Where(r=>r.DueDate<today).Sum(r=>r.RemainingAmount),"currency","Títulos vencidos ainda em aberto."); Add("overdue-pay","Pagáveis vencidos",pay.Where(r=>r.DueDate<today).Sum(r=>r.RemainingAmount),"currency","Títulos vencidos ainda em aberto."); }
+                // Read explicitly scoped ledger rows. Legacy payables have no mapped
+                // PaidAmount, so a partial title without payment evidence is unknown.
+                var rec=await receivables.Where(r=>section=="financeiro" || (r.DueDate>=today && r.DueDate<=today.AddDays(30)))
+                    .Select(r=>new {r.Id,r.BranchId,r.DueDate,r.Amount,r.PaidAmount,r.DiscountAmount,r.InterestAmount,r.PenaltyAmount}).ToListAsync(ct);
+                var pay=await payables.Where(r=>section=="financeiro" || (r.DueDate>=today && r.DueDate<=today.AddDays(30)))
+                    .Select(r=>new {r.Id,r.BranchId,r.DueDate,r.Amount,r.Status}).ToListAsync(ct);
+                var recIds=rec.Select(r=>r.Id).ToArray();
+                var payIds=pay.Select(r=>r.Id).ToArray();
+                var rp=await db.FinancialReceivablePayments.AsNoTracking().Where(p=>p.TenantId==tenant && branches.Contains(p.BranchId) && p.DeletedAt==null && recIds.Contains(p.FinancialReceivableId)).ToListAsync(ct);
+                var rr=await db.FinancialReceivablePaymentReversals.AsNoTracking().Where(p=>p.TenantId==tenant && branches.Contains(p.BranchId) && p.DeletedAt==null && recIds.Contains(p.FinancialReceivableId)).ToListAsync(ct);
+                var pp=await db.FinancialPayablePayments.AsNoTracking().Where(p=>p.TenantId==tenant && branches.Contains(p.BranchId) && p.DeletedAt==null && payIds.Contains(p.FinancialPayableId)).ToListAsync(ct);
+                var pr=await db.FinancialPayablePaymentReversals.AsNoTracking().Where(p=>p.TenantId==tenant && branches.Contains(p.BranchId) && p.DeletedAt==null && payIds.Contains(p.FinancialPayableId)).ToListAsync(ct);
+                var recBalances=rec.Select(r=>{
+                    var payments=rp.Where(p=>p.FinancialReceivableId==r.Id && p.BranchId==r.BranchId).ToArray();
+                    var reversed=rr.Where(p=>p.FinancialReceivableId==r.Id && p.BranchId==r.BranchId && payments.Any(x=>x.Id==p.FinancialReceivablePaymentId)).Sum(p=>p.RevertedAmount);
+                    var balance=payments.Length>0
+                        ?r.Amount+payments.Sum(p=>p.InterestAmount+p.PenaltyAmount-p.DiscountAmount)-Math.Max(0m,payments.Sum(p=>p.Amount)-reversed)
+                        :r.Amount+(r.InterestAmount??0)+(r.PenaltyAmount??0)-(r.DiscountAmount??0)-r.PaidAmount;
+                    return new {r.DueDate,Balance=(decimal?)Math.Max(0m,balance)};
+                }).ToArray();
+                var payBalances=pay.Select(r=>{
+                    var payments=pp.Where(p=>p.FinancialPayableId==r.Id && p.BranchId==r.BranchId).ToArray();
+                    var reversed=pr.Where(p=>p.FinancialPayableId==r.Id && p.BranchId==r.BranchId && payments.Any(x=>x.Id==p.FinancialPayablePaymentId)).Sum(p=>p.RevertedAmount);
+                    decimal? balance=payments.Length==0 && !string.Equals(r.Status,"open",StringComparison.OrdinalIgnoreCase)
+                        ?null:Math.Max(0m,r.Amount+payments.Sum(p=>p.InterestAmount+p.PenaltyAmount-p.DiscountAmount)-Math.Max(0m,payments.Sum(p=>p.Amount)-reversed));
+                    return new {r.DueDate,Balance=balance};
+                }).ToArray();
+                decimal? Total(IEnumerable<decimal?> amounts) {var values=amounts.ToArray();return values.Any(v=>!v.HasValue)?null:values.Sum();}
+                var recTotal=Total(recBalances.Select(r=>r.Balance));
+                var payTotal=Total(payBalances.Select(r=>r.Balance));
+                Add("receivable",section=="forecast"?"Recebimentos previstos em 30 dias":"Recebíveis em aberto",recTotal,"currency","Saldo dos títulos e pagamentos registrados; não é previsão estatística.");
+                Add("payable",section=="forecast"?"Pagamentos previstos em 30 dias":"Pagáveis em aberto",payTotal,"currency","Saldo dos títulos; indisponível se faltar evidência de pagamentos históricos.");
+                if(section=="forecast") Add("net","Fluxo previsto líquido",recTotal-payTotal,"currency","Entradas menos saídas programadas; não representa saldo bancário.");
+                else { Add("overdue-rec","Recebíveis vencidos",Total(recBalances.Where(r=>r.DueDate<today).Select(r=>r.Balance)),"currency","Títulos vencidos ainda em aberto."); Add("overdue-pay","Pagáveis vencidos",Total(payBalances.Where(r=>r.DueDate<today).Select(r=>r.Balance)),"currency","Títulos vencidos ainda em aberto."); }
                 break;
             case "laboratorio":
             case "operacoes":

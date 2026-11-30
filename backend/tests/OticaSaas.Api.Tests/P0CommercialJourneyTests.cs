@@ -126,6 +126,16 @@ public sealed class P0CommercialJourneyTests : PostgresTestBase
             Assert.Equal(60m,(await db.SaleItems.SingleAsync(i=>i.SaleId==saleId)).TotalCostSnapshot);
             Assert.Equal(2,await db.StockMovements.CountAsync(m=>m.ReferenceId==saleId && m.PhysicalDelta<0));
         }
+        foreach(var section in new[]{"visao-geral","comercial","filiais","estoque","financeiro","forecast","laboratorio","operacoes","clientes","metas","alertas"})
+        {
+            var dashboard=await ReadSuccessAsync(await client.GetAsync($"/dashboard/executive/{section}?branchId={branchId}"),"dashboard "+section);
+            Assert.Equal(section,dashboard.GetProperty("section").GetString());
+            Assert.Equal(1,dashboard.GetProperty("branchCount").GetInt32());
+            Assert.NotEmpty(dashboard.GetProperty("metrics").EnumerateArray());
+            if(section=="comercial")
+                Assert.Equal(180m,dashboard.GetProperty("metrics").EnumerateArray().Single(m=>m.GetProperty("key").GetString()=="revenue").GetProperty("value").GetDecimal());
+            Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync($"/dashboard/executive/{section}?branchId={otherBranch}")).StatusCode);
+        }
         await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/cancel",
             new { reason = "P0 integration test" }), "cancel");
         using (var db = CreateContext())
