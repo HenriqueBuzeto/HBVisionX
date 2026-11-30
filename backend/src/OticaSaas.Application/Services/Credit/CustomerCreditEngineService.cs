@@ -45,7 +45,7 @@ public class CustomerCreditEngineService
 
         // 1. Recebíveis próprios em aberto (a vencer ou vencidos)
         var openReceivables = await _context.FinancialReceivables
-            .Where(r => r.TenantId == tenantId && r.CustomerId == customerId && r.DeletedAt == null && r.Status != "CANCELLED" && r.Status != "PAID")
+            .Where(r => r.TenantId == tenantId && r.CustomerId == customerId && r.DeletedAt == null && r.Status.ToUpper() != "CANCELLED" && r.Status.ToUpper() != "CANCELED" && r.Status.ToUpper() != "PAID")
             .SumAsync(r => (decimal?)(r.Amount - r.PaidAmount), cancellationToken) ?? 0m;
 
         // 2. Reservas de crédito transacionais em status ACTIVE e válidas
@@ -74,7 +74,7 @@ public class CustomerCreditEngineService
     {
         var profile = await GetOrCreateProfileAsync(tenantId, customerId, cancellationToken);
         var receivables = await _context.FinancialReceivables
-            .Where(r => r.TenantId == tenantId && r.CustomerId == customerId && r.DeletedAt == null && r.Status != "CANCELLED")
+            .Where(r => r.TenantId == tenantId && r.CustomerId == customerId && r.DeletedAt == null && r.Status.ToUpper() != "CANCELLED" && r.Status.ToUpper() != "CANCELED")
             .ToListAsync(cancellationToken);
 
         int baseScore = 600;
@@ -82,19 +82,19 @@ public class CustomerCreditEngineService
         var negativeFactors = new List<string>();
 
         decimal totalAmount = receivables.Sum(r => r.Amount);
-        decimal paidOnTime = receivables.Where(r => r.Status == "PAID" && r.PaidDate.HasValue && r.PaidDate.Value <= r.DueDate).Sum(r => r.Amount);
+        decimal paidOnTime = receivables.Where(r => r.Status.ToUpper() == "PAID" && r.PaidDate.HasValue && r.PaidDate.Value <= r.DueDate).Sum(r => r.Amount);
         decimal onTimeRate = totalAmount > 0 ? (paidOnTime / totalAmount) : 1.0m;
 
-        var overdueReceivables = receivables.Where(r => r.Status != "PAID" && r.DueDate < DateOnly.FromDateTime(DateTime.UtcNow)).ToList();
+        var overdueReceivables = receivables.Where(r => r.Status.ToUpper() != "PAID" && r.DueDate < DateOnly.FromDateTime(DateTime.UtcNow)).ToList();
         decimal overdueAmount = overdueReceivables.Sum(r => r.Amount - r.PaidAmount);
 
         decimal averageDelayDays = 0m;
         decimal maxDelayDays = 0m;
 
-        if (receivables.Any(r => r.Status == "PAID" && r.PaidDate.HasValue))
+        if (receivables.Any(r => r.Status.ToUpper() == "PAID" && r.PaidDate.HasValue))
         {
             var delays = receivables
-                .Where(r => r.Status == "PAID" && r.PaidDate.HasValue)
+                .Where(r => r.Status.ToUpper() == "PAID" && r.PaidDate.HasValue)
                 .Select(r => (r.PaidDate!.Value.ToDateTime(TimeOnly.MinValue) - r.DueDate.ToDateTime(TimeOnly.MinValue)).Days)
                 .Where(d => d > 0)
                 .ToList();
@@ -221,7 +221,7 @@ public class CustomerCreditEngineService
 
         // Regra 2: Inadimplência Crítica pela Política
         var overdueReceivables = await _context.FinancialReceivables
-            .Where(r => r.TenantId == req.TenantId && r.CustomerId == req.CustomerId && r.DeletedAt == null && r.Status != "CANCELLED" && r.Status != "PAID" && r.DueDate < DateOnly.FromDateTime(DateTime.UtcNow))
+            .Where(r => r.TenantId == req.TenantId && r.CustomerId == req.CustomerId && r.DeletedAt == null && r.Status.ToUpper() != "CANCELLED" && r.Status.ToUpper() != "CANCELED" && r.Status.ToUpper() != "PAID" && r.DueDate < DateOnly.FromDateTime(DateTime.UtcNow))
             .ToListAsync(cancellationToken);
 
         if (overdueReceivables.Any())
@@ -460,7 +460,7 @@ public class CustomerCreditEngineService
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 CustomerId = customerId,
-                ApprovedCreditLimit = 1000.00m,
+                ApprovedCreditLimit = 0m, // Credit requires an explicit authorized grant.
                 Score = 600,
                 ModelVersion = "v1.0",
                 RiskClass = CreditRiskClass.MEDIUM,
@@ -488,7 +488,7 @@ public class CustomerCreditEngineService
             if (branchPolicy != null) return branchPolicy;
         }
 
-        return policies.FirstOrDefault() ?? new CustomerCreditPolicy
+        return policies.FirstOrDefault(p => p.BranchId == null) ?? new CustomerCreditPolicy
         {
             TenantId = tenantId,
             PolicyVersion = "1.0-DEFAULT",
