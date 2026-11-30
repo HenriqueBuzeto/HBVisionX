@@ -3,7 +3,8 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
 export const runtime = "nodejs";
 
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const body = await request.json();
     const { res, payload } = await fetchBackendJson({
@@ -18,7 +19,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const { res, payload } = await fetchBackendJson({
       path: `/financial/suppliers/${params.id}`,

@@ -54,7 +54,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "Resposta inválida do servidor de autenticação." }, { status: 502 });
     }
 
-    setAuthCookies({
+    await setAuthCookies({
       accessToken,
       refreshToken,
       accessMaxAgeSeconds: accessExp,
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
     });
 
     const csrf = generateCsrfToken();
-    setCsrfCookie(csrf, refreshExp);
+    await setCsrfCookie(csrf, refreshExp);
 
     return NextResponse.json(
       {

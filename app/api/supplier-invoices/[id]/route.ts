@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const { res, payload } = await fetchBackendJson({
       path: `/api/supplier-invoices/${encodeURIComponent(params.id)}`,

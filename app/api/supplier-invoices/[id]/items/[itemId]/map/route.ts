@@ -3,8 +3,9 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string; itemId: string } }
+  props: { params: Promise<{ id: string; itemId: string }> }
 ) {
+  const params = await props.params;
   try {
     const body = await request.json();
 

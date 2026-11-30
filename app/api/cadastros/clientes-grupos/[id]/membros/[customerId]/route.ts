@@ -3,8 +3,9 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string; customerId: string } }
+  props: { params: Promise<{ id: string; customerId: string }> }
 ) {
+  const params = await props.params;
   const { res, payload } = await fetchBackendJson({
     path: `/customer-groups/${params.id}/members/${params.customerId}`,
     method: "POST",
@@ -16,8 +17,9 @@ export async function POST(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string; customerId: string } }
+  props: { params: Promise<{ id: string; customerId: string }> }
 ) {
+  const params = await props.params;
   const { res, payload } = await fetchBackendJson({
     path: `/customer-groups/${params.id}/members/${params.customerId}`,
     method: "DELETE",

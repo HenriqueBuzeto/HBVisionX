@@ -2,10 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000';
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { branchId: string } }
-) {
+export async function GET(request: NextRequest, props: { params: Promise<{ branchId: string }> }) {
+  const params = await props.params;
   const authHeader = request.headers.get('authorization');
 
   try {

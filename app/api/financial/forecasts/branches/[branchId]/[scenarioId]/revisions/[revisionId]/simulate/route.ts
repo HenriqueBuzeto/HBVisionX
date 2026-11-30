@@ -5,8 +5,9 @@ export const runtime = "nodejs";
 
 export async function POST(
   request: Request,
-  { params }: { params: { branchId: string; scenarioId: string; revisionId: string } }
+  props: { params: Promise<{ branchId: string; scenarioId: string; revisionId: string }> }
 ) {
+  const params = await props.params;
   try {
     const body = await request.json();
     const { searchParams } = new URL(request.url);

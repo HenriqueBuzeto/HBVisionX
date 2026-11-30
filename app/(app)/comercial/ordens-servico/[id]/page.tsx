@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, use } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/apiFetch";
 import { toast } from "sonner";
@@ -43,7 +43,8 @@ function formatDate(dateStr?: string | null) {
   return new Date(dateStr).toLocaleDateString("pt-BR");
 }
 
-export default function OpticalServiceOrderDetailPage({ params }: { params: { id: string } }) {
+export default function OpticalServiceOrderDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params);
   const [activeTab, setActiveTab] = useState("overview");
   const branchId = "00000000-0000-0000-0000-000000000000";
 

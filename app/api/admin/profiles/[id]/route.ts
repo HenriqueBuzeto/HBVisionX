@@ -4,7 +4,8 @@ import { enrichAuthWithAccess } from "@/app/api/_access/enrichAuth";
 import { getProfile, patchProfile, writeAuditEvent } from "@/app/api/_access/storage";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     try {
       const { res, payload } = await fetchBackendJson({
@@ -54,7 +55,8 @@ export async function GET(request: Request, { params }: { params: { id: string }
   }
 }
 
-export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+export async function PATCH(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
     try {
@@ -145,7 +147,8 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     try {
       const { res, payload } = await fetchBackendJson({

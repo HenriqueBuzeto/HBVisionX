@@ -3,7 +3,8 @@ import { parseAuthFromHeaders, requirePermission } from "@/app/api/_registry/aut
 import { enrichAuthWithAccess } from "@/app/api/_access/enrichAuth";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function POST(request: Request, { params }: { params: { userId: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
     try {

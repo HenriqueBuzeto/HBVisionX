@@ -53,9 +53,9 @@ function parseJwt(token: string) {
   }
 }
 
-function getTenantId(requestHeaders?: Headers, resolvedToken?: string | null) {
+async function getTenantId(requestHeaders?: Headers, resolvedToken?: string | null) {
   // 1. A fonte primária de verdade soberana é o token JWT da identidade autenticada
-  const token = resolvedToken === undefined ? getAccessTokenFromCookies(requestHeaders) : resolvedToken;
+  const token = resolvedToken === undefined ? await getAccessTokenFromCookies(requestHeaders) : resolvedToken;
   if (token) return String(parseJwt(token)?.tenant_id ?? "");
 
   // 2. Se não autenticado, aceita identificador explícito do cliente (ex: subdomínio/cabeçalho de roteamento)
@@ -68,8 +68,8 @@ function getTenantId(requestHeaders?: Headers, resolvedToken?: string | null) {
   return "";
 }
 
-function getBranchId(requestHeaders?: Headers, resolvedToken?: string | null) {
-  const token = resolvedToken === undefined ? getAccessTokenFromCookies(requestHeaders) : resolvedToken;
+async function getBranchId(requestHeaders?: Headers, resolvedToken?: string | null) {
+  const token = resolvedToken === undefined ? await getAccessTokenFromCookies(requestHeaders) : resolvedToken;
   if (token) {
     const payload = parseJwt(token);
     if (payload?.branch_id) {
@@ -142,7 +142,7 @@ const refreshCoordinator = new SessionRefreshCoordinator<RefreshedSession | null
 async function tryRefreshTokens(requestHeaders?: Headers): Promise<string | null> {
   let refreshToken: string | null = null;
   try {
-    const jar = cookies();
+    const jar = await cookies();
     const names = getAuthCookieNames();
     refreshToken = jar.get(names.refreshToken)?.value ?? null;
   } catch {}
@@ -182,15 +182,15 @@ async function tryRefreshTokens(requestHeaders?: Headers): Promise<string | null
   if (!session) return null;
   // Each caller must update its own response cookies, not the initiating
   // request's cookie context.
-  try { setAuthCookies(session); } catch { return null; }
+  try { await setAuthCookies(session); } catch { return null; }
   return session.accessToken;
 }
 
 export async function fetchBackendJson(input: FetchBackendJsonInput) {
   const anonymousAuth = ["/auth/login", "/auth/refresh", "/auth/signup", "/auth/signup-v2", "/auth/mfa-verify", "/auth/mfa/verify"].includes(input.path);
   const clientAuth = anonymousAuth ? null : input.requestHeaders?.get("authorization");
-  const cookieToken = getAccessTokenFromCookies();
-  let token = anonymousAuth ? null : (clientAuth ? clientAuth.replace(/^Bearer\s+/i, "") : getAccessTokenFromCookies(input.requestHeaders));
+  const cookieToken = await getAccessTokenFromCookies();
+  let token = anonymousAuth ? null : (clientAuth ? clientAuth.replace(/^Bearer\s+/i, "") : await getAccessTokenFromCookies(input.requestHeaders));
   const mayRefresh = !clientAuth || token === cookieToken;
   
   // Se não temos accessToken mas temos refreshToken, tenta renovar antes da primeira requisição
@@ -199,8 +199,8 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
     token = await tryRefreshTokens(input.requestHeaders);
   }
 
-  const tenantId = anonymousAuth ? "" : getTenantId(input.requestHeaders, token);
-  const branchId = anonymousAuth ? "" : getBranchId(input.requestHeaders, token);
+  const tenantId = anonymousAuth ? "" : await getTenantId(input.requestHeaders, token);
+  const branchId = anonymousAuth ? "" : await getBranchId(input.requestHeaders, token);
   const url = buildUrl(input.path, input.query);
 
   const correlationId = input.requestHeaders?.get("x-correlation-id") || 
@@ -249,8 +249,8 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
         retryHeaders.set("Authorization", `Bearer ${nextAccessToken}`);
         retryHeaders.delete("X-Tenant-Id");
         retryHeaders.delete("X-Branch-Id");
-        const refreshedTenant = getTenantId(undefined, nextAccessToken);
-        const refreshedBranch = getBranchId(undefined, nextAccessToken);
+        const refreshedTenant = await getTenantId(undefined, nextAccessToken);
+        const refreshedBranch = await getBranchId(undefined, nextAccessToken);
         if (refreshedTenant) retryHeaders.set("X-Tenant-Id", refreshedTenant);
         if (refreshedBranch) retryHeaders.set("X-Branch-Id", refreshedBranch);
         res = await fetch(url.toString(), {
@@ -292,8 +292,8 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
 }
 
 export async function fetchBackendRaw(input: FetchBackendRawInput) {
-  const token = getAccessTokenFromCookies();
-  const tenantId = getTenantId(input.requestHeaders);
+  const token = await getAccessTokenFromCookies();
+  const tenantId = await getTenantId(input.requestHeaders);
   const url = buildUrl(input.path, input.query);
 
   const correlationId = input.requestHeaders?.get("x-correlation-id") || 

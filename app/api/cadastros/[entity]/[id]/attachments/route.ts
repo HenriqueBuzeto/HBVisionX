@@ -14,8 +14,9 @@ import {
 
 export async function POST(
   request: Request,
-  { params }: { params: { entity: string; id: string } }
+  props: { params: Promise<{ entity: string; id: string }> }
 ) {
+  const params = await props.params;
   try {
     const entity = sanitizeEntity(params.entity);
 

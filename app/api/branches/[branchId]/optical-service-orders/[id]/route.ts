@@ -4,8 +4,9 @@ const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:500
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { branchId: string; id: string } }
+  props: { params: Promise<{ branchId: string; id: string }> }
 ) {
+  const params = await props.params;
   const authHeader = request.headers.get('authorization');
 
   try {
@@ -31,8 +32,9 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { branchId: string; id: string } }
+  props: { params: Promise<{ branchId: string; id: string }> }
 ) {
+  const params = await props.params;
   const authHeader = request.headers.get('authorization');
   const body = await request.json();
 

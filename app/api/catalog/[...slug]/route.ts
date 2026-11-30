@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { slug: string[] } }
-) {
+export async function GET(request: NextRequest, props: { params: Promise<{ slug: string[] }> }) {
+  const params = await props.params;
   try {
     const slugPath = (params.slug || []).join("/");
     const backendPath = `/catalog/${slugPath}`;
@@ -28,10 +26,8 @@ export async function GET(
   }
 }
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { slug: string[] } }
-) {
+export async function POST(request: NextRequest, props: { params: Promise<{ slug: string[] }> }) {
+  const params = await props.params;
   try {
     const slugPath = (params.slug || []).join("/");
     const backendPath = `/catalog/${slugPath}`;
@@ -54,10 +50,8 @@ export async function POST(
   }
 }
 
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: { slug: string[] } }
-) {
+export async function PUT(request: NextRequest, props: { params: Promise<{ slug: string[] }> }) {
+  const params = await props.params;
   try {
     const slugPath = (params.slug || []).join("/");
     const backendPath = `/catalog/${slugPath}`;
@@ -80,10 +74,8 @@ export async function PUT(
   }
 }
 
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { slug: string[] } }
-) {
+export async function DELETE(request: NextRequest, props: { params: Promise<{ slug: string[] }> }) {
+  const params = await props.params;
   try {
     const slugPath = (params.slug || []).join("/");
     const backendPath = `/catalog/${slugPath}`;

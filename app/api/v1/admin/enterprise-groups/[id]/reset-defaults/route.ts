@@ -1,7 +1,8 @@
 import { jsonAction, jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const { res, payload } = await fetchBackendJson({
       path: `/api/v1/admin/enterprise-groups/${encodeURIComponent(params.id)}/reset-defaults`,

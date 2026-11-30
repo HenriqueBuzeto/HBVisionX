@@ -3,7 +3,11 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request, { params }: { params: { branchId: string; id: string } }) {
+export async function POST(
+  request: Request,
+  props: { params: Promise<{ branchId: string; id: string }> }
+) {
+  const params = await props.params;
   try {
     const body = await request.json();
     const { res, payload } = await fetchBackendJson({

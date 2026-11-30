@@ -8,10 +8,8 @@ import {
 import { mapCadastroEntityToBackendPath } from "@/app/api/_proxy/entityBackendMap";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { entity: string } }
-) {
+export async function GET(request: NextRequest, props: { params: Promise<{ entity: string }> }) {
+  const params = await props.params;
   try {
     const entity = sanitizeEntity(params.entity);
 
@@ -154,10 +152,8 @@ export async function GET(
   }
 }
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { entity: string } }
-) {
+export async function POST(request: NextRequest, props: { params: Promise<{ entity: string }> }) {
+  const params = await props.params;
   try {
     const entity = sanitizeEntity(params.entity);
 

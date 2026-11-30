@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
 import { getAuthCookieNames } from "@/lib/auth/sessionCookies";
 
-export function getAccessTokenFromCookies(requestHeaders?: Headers): string | null {
+export async function getAccessTokenFromCookies(requestHeaders?: Headers): Promise<string | null> {
   try {
-    const jar = cookies();
+    const jar = await cookies();
     const names = getAuthCookieNames();
     const token = jar.get(names.accessToken)?.value ?? jar.get("access_token")?.value ?? jar.get("__Host-access_token")?.value ?? jar.get("token")?.value ?? jar.get("auth_token")?.value;
     if (token) return token;

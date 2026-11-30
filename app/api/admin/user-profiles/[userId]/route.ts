@@ -4,7 +4,8 @@ import { enrichAuthWithAccess } from "@/app/api/_access/enrichAuth";
 import { getUserProfiles, setUserProfiles, writeAuditEvent } from "@/app/api/_access/storage";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: Request, { params }: { params: { userId: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     try {
       const { res, payload } = await fetchBackendJson({
@@ -60,7 +61,8 @@ export async function GET(request: Request, { params }: { params: { userId: stri
   }
 }
 
-export async function PUT(request: Request, { params }: { params: { userId: string } }) {
+export async function PUT(request: Request, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
     try {

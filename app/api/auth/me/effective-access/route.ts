@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   try {
-    const jar = cookies();
+    const jar = await cookies();
     const names = getAuthCookieNames();
     const accessToken = jar.get(names.accessToken)?.value;
     const refreshToken = jar.get(names.refreshToken)?.value;

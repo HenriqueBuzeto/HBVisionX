@@ -3,8 +3,9 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string; ruleId: string } }
+  props: { params: Promise<{ id: string; ruleId: string }> }
 ) {
+  const params = await props.params;
   const body = await request.json().catch(() => ({}));
 
   const { res, payload } = await fetchBackendJson({
@@ -19,8 +20,9 @@ export async function PUT(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string; ruleId: string } }
+  props: { params: Promise<{ id: string; ruleId: string }> }
 ) {
+  const params = await props.params;
   const { res, payload } = await fetchBackendJson({
     path: `/discount-tables/${params.id}/rules/${params.ruleId}`,
     method: "DELETE",
