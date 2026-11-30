@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import type { AuthUserContext, UserRole, BranchScopeMode, PermissionKey } from "@/features/registry/security/permissions";
 import { debugRedirect } from "@/lib/debugRedirect";
 
@@ -16,18 +16,20 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUserContext | null>(null);
   const [loading, setLoading] = useState(true);
-  const router = useRouter();
   const pathname = usePathname();
 
   const isAuthRoute = pathname?.startsWith("/access") || pathname?.startsWith("/login") || pathname?.startsWith("/signup");
 
   useEffect(() => {
     if (isAuthRoute) {
+      setUser(null);
       setLoading(false);
       return;
     }
 
     let cancelled = false;
+    setLoading(true);
+    setUser(null);
 
     async function loadUser() {
       try {
@@ -38,24 +40,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const body = await res.json();
           const userData = body?.data ?? body;
 
-          // LEGACY_RBAC - Desativado em 26/05/2026: não carrega permissões do backend
-          // let permissions: PermissionKey[] = [];
-          // try {
-          //   const permsRes = await fetch("/api/permissions/my", { method: "GET" });
-          //   if (permsRes.ok) {
-          //     const permsBody = await permsRes.json();
-          //     const permsData = permsBody?.data ?? permsBody;
-          //     permissions = (Array.isArray(permsData) ? permsData : []) as PermissionKey[];
-          //     const permissionMap: Record<string, boolean> = {};
-          //     permissions.forEach((perm) => {
-          //       permissionMap[String(perm)] = true;
-          //     });
-          //     document.cookie = `user_permissions=${encodeURIComponent(JSON.stringify(permissionMap))}; path=/; max-age=86400`;
-          //   }
-          // } catch (permsErr) {
-          //   console.error("Erro ao carregar permissões:", permsErr);
-          // }
-
+          if (!userData?.id) throw new Error("Sessão inválida.");
+          const accessRes = await fetch("/api/auth/me/effective-access", { cache: "no-store" });
+          const accessBody = accessRes.ok ? await accessRes.json() : null;
+          const access = accessBody?.data;
+          if (cancelled) return;
+          const snapshot = access?.user?.id === userData.id ? access : null;
+          const permissions = Object.entries(snapshot?.permissions ?? {}) as [PermissionKey, boolean][];
           setUser({
             userId: userData?.id ?? "",
             name: userData?.name ?? "",
@@ -63,12 +54,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             groupName: userData?.groupName ?? userData?.jobTitle ?? "Atendimento",
             jobTitle: userData?.jobTitle ?? "",
             isTenantDirector: userData?.isTenantDirector ?? false,
-            branchId: userData?.branchId ?? "Matriz",
+            branchId: snapshot?.user?.primaryBranchId ?? userData?.branchId ?? "",
             branchScopeMode: (userData?.branchScopeMode ?? "local") as BranchScopeMode,
-            allowedBranchIds: userData?.allowedBranchIds ?? ["Matriz"],
+            allowedBranchIds: snapshot?.branches?.map((branch: { id: string }) => branch.id) ?? [],
             isPortalOwner: userData?.isPortalOwner ?? false,
-            extraPermissions: [], // LEGACY_RBAC - Vazio, não carrega permissões
-            deniedPermissions: []
+            extraPermissions: permissions.filter(([, allowed]) => allowed === true).map(([key]) => key),
+            deniedPermissions: permissions.filter(([, allowed]) => allowed !== true).map(([key]) => key)
           });
         } else {
           setUser(null);

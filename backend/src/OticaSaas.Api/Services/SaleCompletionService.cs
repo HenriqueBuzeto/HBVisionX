@@ -57,6 +57,7 @@ public sealed class SaleCompletionService : ISaleCompletionService
 
         if (existing is not null)
         {
+            if (existing.SaleId != saleId) throw new InvalidOperationException("Chave de idempotência pertence a outra venda.");
             var already = await _dbContext.Sales
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.Id == existing.SaleId && x.DeletedAt == null, cancellationToken);
@@ -270,6 +271,7 @@ FOR UPDATE")
 
             if (winner is not null)
             {
+                if (winner.SaleId != saleId) throw new InvalidOperationException("Chave de idempotência pertence a outra venda.");
                 var already = await _dbContext.Sales
                     .AsNoTracking()
                     .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.Id == winner.SaleId && x.DeletedAt == null, cancellationToken);

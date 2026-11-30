@@ -27,16 +27,16 @@ public sealed class TenantAccessValidationMiddleware
         var path = context.Request.Path.Value ?? string.Empty;
 
         // 1. Bypass check for administrative, documentation, and webhook paths
-        if (path.StartsWith("/admin-saas", StringComparison.OrdinalIgnoreCase) ||
-            path.StartsWith("/api/admin-saas", StringComparison.OrdinalIgnoreCase) ||
-            path.StartsWith("/swagger", StringComparison.OrdinalIgnoreCase))
+        if (context.Request.Path.StartsWithSegments("/admin-saas", StringComparison.OrdinalIgnoreCase) ||
+            context.Request.Path.StartsWithSegments("/api/admin-saas", StringComparison.OrdinalIgnoreCase) ||
+            context.Request.Path.StartsWithSegments("/swagger", StringComparison.OrdinalIgnoreCase))
         {
             await _next(context);
             return;
         }
 
         // 2. Bypass check for essential routes (Auth, Payment Webhooks, Block Info)
-        if (IsBypassedRoute(path))
+        if (IsBypassedRoute(path, context.Request.Method))
         {
             await _next(context);
             return;
@@ -180,17 +180,21 @@ public sealed class TenantAccessValidationMiddleware
         await _next(context);
     }
 
-    private static bool IsBypassedRoute(string path)
+    private static bool IsBypassedRoute(string path, string method)
     {
-        var normalized = path.ToLowerInvariant();
-        return normalized.Contains("/auth/login") ||
-               normalized.Contains("/auth/logout") ||
-               normalized.Contains("/auth/refresh") ||
-               normalized.Contains("/tenants/block-info") ||
-               normalized.Contains("/payments/webhook") ||
-               normalized.Contains("/payments/callback") ||
-               normalized.Contains("/webhooks/");
+        var normalized = path.TrimEnd('/').ToLowerInvariant();
+        // Identity and payment recovery endpoints keep their own authorization.
+        if (HttpMethods.IsGet(method))
+            return normalized is "/auth/me" or "/auth/me/effective-access"
+                or "/api/tenants/block-info" or "/finance/subscriptions"
+                or "/finance/subscription-invoices"
+                || normalized.StartsWith("/finance/subscription-invoices/", StringComparison.Ordinal);
+        if (HttpMethods.IsPost(method))
+            return normalized is "/auth/login" or "/auth/logout" or "/auth/refresh"
+                or "/auth/signup-v2" or "/payments/webhook" or "/payments/callback";
+        return false;
     }
+
 }
 
 public sealed class TenantAccessInfo

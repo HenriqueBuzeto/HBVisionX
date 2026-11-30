@@ -8,7 +8,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { can } from "@/features/registry/security/policyEngine";
+import { useSecurity } from "@/components/providers/SecurityProvider";
 import { toast } from "sonner";
 import { BillingSuspensionGuard } from "@/components/billing/BillingSuspensionGuard";
 import { CompanyOnboardingGuard } from "@/components/onboarding/CompanyOnboardingGuard";
@@ -17,6 +17,8 @@ export function AppShellProviders({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const auth = useAuth();
+  const security = useSecurity();
+  const adminRoute = (pathname ?? "").startsWith("/administracao");
   const safePathname = pathname ?? "";
   const isPdv = safePathname.startsWith("/pdv");
   const isUpgradeLanding = safePathname.startsWith("/upgrade-plano");
@@ -44,18 +46,12 @@ export function AppShellProviders({ children }: { children: React.ReactNode }) {
   }, [isPdv]);
 
   useEffect(() => {
-    if (isUpgradeLanding) return;
-    if (!safePathname.startsWith("/administracao")) return;
-    if (!auth.user) return; // Só verifica permissões se estiver autenticado
-    const decision = can(auth.user, "admin.access");
-    if (decision.allowed) return;
-
-    toast.error("Acesso restrito", {
-      description: decision.reason ?? "Você não tem permissão para acessar Administração."
-    });
-    // Não redirecionar para evitar erro de RedirectErrorBoundary
-    // router.replace("/dashboard");
-  }, [auth, isUpgradeLanding, safePathname, router]);
+    if (!auth.loading && !auth.authenticated) {
+      router.replace("/login");
+    } else if (adminRoute && security.isLoaded && !security.can("admin.access")) {
+      router.replace("/sem-permissao");
+    }
+  }, [auth.loading, auth.authenticated, adminRoute, security.isLoaded, security.can, router]);
 
   useEffect(() => {
     const handlePermissionDenied = (event: CustomEvent<{ code: string; message: string }>) => {
@@ -67,6 +63,10 @@ export function AppShellProviders({ children }: { children: React.ReactNode }) {
     window.addEventListener("permission_denied", handlePermissionDenied as EventListener);
     return () => window.removeEventListener("permission_denied", handlePermissionDenied as EventListener);
   }, []);
+
+  if (auth.loading || !auth.authenticated || (adminRoute && (!security.isLoaded || !security.can("admin.access")))) {
+    return <div role="status" className="p-6 text-sm text-muted-foreground">Verificando acesso…</div>;
+  }
 
   const isTvMode = safePathname.includes("/montagem/tv") || safePathname.startsWith("/tv/");
 
@@ -82,9 +82,8 @@ export function AppShellProviders({ children }: { children: React.ReactNode }) {
 
   const content = (
     <>
-      {/* Desabilitar guards temporariamente para evitar erro de RedirectErrorBoundary */}
-      {/* <BillingSuspensionGuard /> */}
-      {/* <CompanyOnboardingGuard /> */}
+      <BillingSuspensionGuard />
+      <CompanyOnboardingGuard />
       {showTopbar ? <Topbar /> : null}
       <Sidebar />
       <div

@@ -88,6 +88,7 @@ builder.Services.AddSingleton<IWelcomeEmailSender, NoopWelcomeEmailSender>();
 
 // Application Layer DI
 builder.Services.AddScoped<ICurrentTenant, CurrentTenant>();
+builder.Services.AddScoped<OticaSaas.Domain.Common.ICurrentTenantContext>(sp => sp.GetRequiredService<ICurrentTenant>());
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<ICommandDispatcher, CommandDispatcher>();
@@ -865,24 +866,6 @@ END $$;
     }
 }
 
-app.Use(async (context, next) =>
-{
-    var sanitizedHeaders = context.Request.Headers.Select(h =>
-    {
-        if (string.Equals(h.Key, "Authorization", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(h.Key, "Cookie", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(h.Key, "Set-Cookie", StringComparison.OrdinalIgnoreCase))
-        {
-            return $"{h.Key}=[REDACTED]";
-        }
-        return $"{h.Key}={h.Value}";
-    });
-
-    Console.WriteLine($"[Request Logging] {context.Request.Method} {context.Request.Path} {context.Request.QueryString}");
-    Console.WriteLine($"[Request Logging] Headers: {string.Join(", ", sanitizedHeaders)}");
-    Console.WriteLine($"[Request Logging] Remote IP: {context.Connection.RemoteIpAddress}");
-    await next();
-});
 app.UseCors("AllowNextJS");
 if (app.Environment.IsDevelopment())
 {
@@ -896,8 +879,7 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
 app.UseAuthentication();
-// app.UseMiddleware<PermissionMiddleware>();
-// app.UseMiddleware<SubscriptionEnforcementMiddleware>();
+app.UseMiddleware<TenantAccessValidationMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 

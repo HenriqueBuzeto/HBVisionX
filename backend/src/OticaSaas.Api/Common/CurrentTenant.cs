@@ -9,10 +9,14 @@ public class CurrentTenant(IHttpContextAccessor httpContextAccessor) : ICurrentT
     {
         get
         {
-            var tenantIdHeader = httpContextAccessor.HttpContext?.Request.Headers["X-Tenant-Id"].FirstOrDefault();
-            return Guid.TryParse(tenantIdHeader, out var tenantId) ? tenantId : null;
+            var user = httpContextAccessor.HttpContext?.User;
+            if (user?.Identity?.IsAuthenticated != true) return null;
+            return Guid.TryParse(user.FindFirst("tenant_id")?.Value, out var tenantId) && tenantId != Guid.Empty
+                ? tenantId : null;
         }
     }
 
+    // Platform identities and anonymous provisioning do not have a tenant context.
+    // Tenant HTTP authorization must reject missing tenant claims independently.
     public bool IsAuthenticated => TenantId.HasValue;
 }

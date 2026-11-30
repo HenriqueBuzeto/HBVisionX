@@ -37,8 +37,7 @@ export function CompanyOnboardingGuard() {
 
         const status = String(res?.status ?? "");
         if (status === "pending") {
-          // Não redirecionar para evitar erro de RedirectErrorBoundary
-          // router.replace(ONBOARDING_PATH);
+          router.replace(ONBOARDING_PATH);
         }
       } catch {
         if (cancelled) return;

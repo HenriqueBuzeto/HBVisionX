@@ -89,10 +89,12 @@ public sealed class BranchScopeResolver
     {
         const string branchIdHeader = "X-Branch-Id";
 
-        if (headers.TryGetValue(branchIdHeader, out var headerValue) &&
-            Guid.TryParse(headerValue.FirstOrDefault(), out var branchId))
+        if (headers.TryGetValue(branchIdHeader, out var headerValue))
         {
-            return (branchId, "header");
+            if (headerValue.Count == 1 && Guid.TryParse(headerValue.FirstOrDefault(), out var branchId) &&
+                await new OticaSaas.Api.Security.Scopes.BranchAccessService(_dbContext).IsBranchAllowedAsync(tenantId, userId, branchId, cancellationToken))
+                return (branchId, "header");
+            return (null, "denied_header");
         }
 
         var primaryBranchId = await _dbContext.Users
