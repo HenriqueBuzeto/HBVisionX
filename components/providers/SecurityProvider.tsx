@@ -77,11 +77,13 @@ export function SecurityProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(true);
       setError(null);
       const res = await apiFetch<any>("/api/auth/me/effective-access");
-      if (res) {
-        setData(res.data ? res.data : res);
+      const snapshot = res?.data ?? res;
+      if (!snapshot?.user?.id || !snapshot.permissions || !Array.isArray(snapshot.branches)) {
+        throw new Error("Snapshot de permissões inválido.");
       }
+      setData(snapshot);
     } catch (err: any) {
-      console.error("[SecurityProvider] Failed to fetch effective access:", err);
+      setData(null);
       setError(err instanceof Error ? err : new Error(String(err)));
     } finally {
       setIsLoading(false);
@@ -94,11 +96,11 @@ export function SecurityProvider({ children }: { children: React.ReactNode }) {
 
   const can = useCallback(
     (permissionCode: string): boolean => {
-      if (!data) return false;
+      if (isLoading || error || !data) return false;
       if (data.user.isTenantDirector) return true;
       return Boolean(data.permissions[permissionCode]);
     },
-    [data]
+    [data, isLoading, error]
   );
 
   const cannot = useCallback(
@@ -113,7 +115,7 @@ export function SecurityProvider({ children }: { children: React.ReactNode }) {
       if (!data) return null;
       return data.policies[policyKey] ?? null;
     },
-    [data]
+    [data, isLoading, error]
   );
 
   const getScope = useCallback(
@@ -121,7 +123,7 @@ export function SecurityProvider({ children }: { children: React.ReactNode }) {
       if (!data) return null;
       return data.scopes[permissionCode] ?? { type: data.user.isTenantDirector ? "TENANT" : "BRANCH", branchIds: [] };
     },
-    [data]
+    [data, isLoading, error]
   );
 
   const getAllowedBranches = useCallback((): EffectiveBranch[] => {
@@ -131,12 +133,12 @@ export function SecurityProvider({ children }: { children: React.ReactNode }) {
 
   const canGrant = useCallback(
     (permissionCode: string): boolean => {
-      if (!data) return false;
+      if (isLoading || error || !data) return false;
       if (data.user.isTenantDirector) return true;
       if (!data.delegation.canManagePermissions) return false;
       return Boolean(data.permissions[permissionCode]);
     },
-    [data]
+    [data, isLoading, error]
   );
 
   const value = useMemo<SecurityContextValue>(
@@ -174,8 +176,8 @@ export function useSecurity(): SecurityContextValue {
       isTenantDirector: false,
       authRevision: 0,
       branches: [],
-      can: () => true, // Fallback transitório
-      cannot: () => false,
+      can: () => false,
+      cannot: () => true,
       getPolicy: () => null,
       getScope: () => null,
       getAllowedBranches: () => [],

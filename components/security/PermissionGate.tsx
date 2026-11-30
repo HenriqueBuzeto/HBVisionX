@@ -23,7 +23,7 @@ export function PermissionGate({
 
   // Enquanto carrega o snapshot inicial, não pisca elementos
   if (!isLoaded) {
-    return <>{children}</>;
+    return <>{fallback}</>;
   }
 
   const hasAccess = can(permission);
