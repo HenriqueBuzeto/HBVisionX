@@ -97,12 +97,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.x'
+      - name: Check migration state
+        id: migration
+        run: echo "needed=$(node -p 'require(\"./package.json\").dependencies.next.startsWith(\"14.\")')" >> "$GITHUB_OUTPUT"
       - name: Resolve and generate real lockfile
+        if: steps.migration.outputs.needed == 'true'
         run: |
           npm install --package-lock-only --ignore-scripts --save-exact next@16.4.6 react@19 react-dom@19 @sentry/nextjs@10
           npm install --package-lock-only --ignore-scripts --save-dev --save-exact @types/react@19 @types/react-dom@19 eslint@9 eslint-config-next@16.4.6
           npm ci
       - name: Async request API migration candidate
+        if: steps.migration.outputs.needed == 'true'
         run: |
           npx --yes @next/codemod@16.4.6 next-async-request-api app components lib --force
           node scripts/migrations/next16-finalize.cjs
@@ -110,7 +115,7 @@ jobs:
           git diff --stat
           git diff --binary > /tmp/next-lts-candidate.patch
       - name: Preserve reviewable candidate, not a production change
-        if: always()
+        if: steps.migration.outputs.needed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: next-lts-candidate
@@ -119,6 +124,11 @@ jobs:
             package-lock.json
             /tmp/next-lts-candidate.patch
           retention-days: 7
+      - name: Install promoted lockfile
+        if: steps.migration.outputs.needed != 'true'
+        run: |
+          node -e 'if(require("./package.json").dependencies.next!=="16.4.6") process.exit(1)'
+          npm ci
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
@@ -126,3 +136,62 @@ jobs:
           NODE_OPTIONS: '--max-old-space-size=4096'
           NEXT_PUBLIC_APP_ENV: HOMOLOGAÇÃO
           NEXT_PUBLIC_API_URL: http://localhost:7000
+
+  browser-e2e:
+    name: P0 browser login and tenant session (real PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: otica
+          POSTGRES_DB: otica_browser_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://127.0.0.1:7000
+      ConnectionStrings__DefaultConnection: Host=127.0.0.1;Port=5432;Database=otica_browser_ci;Username=postgres;Password=otica
+      Jwt__SigningKey: browser-ci-only-ephemeral-key-not-for-production-2026
+      Jwt__Issuer: BrowserCI
+      Jwt__Audience: BrowserCI
+      DemoData__Enabled: "false"
+      Security__EnforcementMode: Enforced
+      BACKEND_API_URL: http://127.0.0.1:7000
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:7000
+      NEXT_PUBLIC_APP_ENV: HOMOLOGAÇÃO
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+      - run: npm ci
+      - run: dotnet build backend/OticaSaas.sln --configuration Release
+      - run: npm run build
+      - name: Install pinned browser tooling in isolated runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Start real servers
+        run: |
+          dotnet run --project backend/src/OticaSaas.Api --configuration Release --no-build --no-launch-profile > /tmp/p0-api.log 2>&1 &
+          npm run start -- --hostname 127.0.0.1 > /tmp/p0-web.log 2>&1 &
+          for i in $(seq 1 120); do
+            if curl -fsS http://127.0.0.1:7000/auth/test >/dev/null && curl -fsS http://localhost:3000/login >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          echo "Servers did not become ready"; exit 1
+      - name: Exercise real browser
+        run: node scripts/e2e/p0-browser.mjs

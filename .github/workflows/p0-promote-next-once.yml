@@ -1,0 +1,49 @@
+name: P0 one-time verified Next migration promotion
+on:
+  pull_request:
+    branches: [develop]
+    types: [synchronize]
+permissions:
+  contents: read
+jobs:
+  promote:
+    if: github.event.pull_request.head.repo.full_name == 'HenriqueBuzeto/HBVisionX' && github.head_ref == 'fix/enterprise-audit-p0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+      - name: Confirm exact one-shot promotion parent
+        id: eligible
+        run: |
+          if [ "$(git rev-parse HEAD^)" = "2f96bdcceb98ab2b10cf54017aa8f68e2a70f39a" ] && [ "$(node -p 'require("./package.json").dependencies.next')" = "14.2.0" ]; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "yes=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.eligible.outputs.yes == 'true'
+        with:
+          name: next-lts-candidate
+          run-id: 46433227987
+          github-token: ${{ github.token }}
+          path: /tmp/p0-next-verified
+      - name: Apply only the previously validated patch
+        if: steps.eligible.outputs.yes == 'true'
+        run: |
+          set -euo pipefail
+          patch=/tmp/p0-next-verified/tmp/next-lts-candidate.patch
+          printf '%s  %s\n' 76184572a38c64d85df9a057df92c7e7c127d870cfe8cff536ea35dbc07287ee "$patch" | sha256sum --check
+          git apply --check "$patch"
+          git apply "$patch"
+          git diff --name-only | while IFS= read -r path; do
+            case "$path" in app/*|components/*|features/*|lib/*|package.json|package-lock.json) ;; *) echo "Unexpected path: $path"; exit 1;; esac
+          done
+          node -e 'if(require("./package.json").dependencies.next!=="16.4.6" || require("./package-lock.json").packages["node_modules/next"].version!=="16.4.6")process.exit(1)'
+          git add -u
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore(p0): promote verified Next 16.4.6 source and lockfile"
+          git push origin HEAD:refs/heads/fix/enterprise-audit-p0
