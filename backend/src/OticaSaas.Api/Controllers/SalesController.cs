@@ -206,9 +206,20 @@ public sealed class SalesController : ControllerBase
         if (request.CashSessionId.HasValue && !await _dbContext.CashSessions.AnyAsync(x => x.Id == request.CashSessionId.Value && x.TenantId == tenantId && x.BranchId == request.BranchId, cancellationToken))
             return BadRequest(new { message = "Sessão de caixa inválida." });
 
+        if (request.DraftId == Guid.Empty) return BadRequest(new { message = "Identificador inválido." });
+        if (request.DraftId.HasValue)
+        {
+            var existing = await _dbContext.Sales.AsNoTracking().FirstOrDefaultAsync(s => s.Id == request.DraftId.Value && s.TenantId == tenantId && s.BranchId == request.BranchId && s.DeletedAt == null, cancellationToken);
+            if (existing != null)
+            {
+                if (existing.SellerUserId != userId || existing.CustomerId != request.CustomerId || existing.DoctorId != request.DoctorId || existing.CashSessionId != request.CashSessionId || existing.SellerProfileId != request.SellerProfileId || existing.Notes != request.Notes || existing.Status is not ("draft" or "completed"))
+                    return Conflict(new { message = "O rascunho já existe com outro contexto." });
+                return Ok(existing);
+            }
+        }
         var sale = new Sale
         {
-            Id = Guid.NewGuid(),
+            Id = request.DraftId ?? Guid.NewGuid(),
             TenantId = tenantId,
             BranchId = request.BranchId,
             CustomerId = request.CustomerId,
@@ -229,7 +240,8 @@ public sealed class SalesController : ControllerBase
         };
 
         _dbContext.Sales.Add(sale);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try { await _dbContext.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateException) when (request.DraftId.HasValue) { return Conflict(new { message = "Não foi possível reservar o rascunho. Tente novamente." }); }
 
         return CreatedAtAction(nameof(Get), new { id = sale.Id }, sale);
     }
@@ -266,8 +278,9 @@ public sealed class SalesController : ControllerBase
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
         if (!await CanAccessSaleAsync(tenantId, id, cancellationToken)) return NotFound(new { message = "Venda não encontrada." });
 
-        var sale = await _dbContext.Sales
-            .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == tenantId, cancellationToken);
+        await using var ownTransaction = _dbContext.Database.CurrentTransaction == null
+            ? await _dbContext.Database.BeginTransactionAsync(cancellationToken) : null;
+        var sale = await LockSaleAsync(tenantId, id, cancellationToken);
 
         if (sale == null)
         {
@@ -350,6 +363,7 @@ public sealed class SalesController : ControllerBase
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
+        if (ownTransaction != null) await ownTransaction.CommitAsync(cancellationToken);
         return CreatedAtAction(nameof(GetItems), new { id = sale.Id }, saleItem);
     }
 
@@ -361,8 +375,9 @@ public sealed class SalesController : ControllerBase
         if (!await CanAccessSaleAsync(tenantId, id, cancellationToken)) return NotFound(new { message = "Venda não encontrada." });
         var userId = TenantUserResolver.GetUserId(User);
 
-        var sale = await _dbContext.Sales
-            .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == tenantId, cancellationToken);
+        await using var ownTransaction = _dbContext.Database.CurrentTransaction == null
+            ? await _dbContext.Database.BeginTransactionAsync(cancellationToken) : null;
+        var sale = await LockSaleAsync(tenantId, id, cancellationToken);
 
         if (sale == null)
         {
@@ -401,7 +416,61 @@ public sealed class SalesController : ControllerBase
         _dbContext.SalePayments.Add(payment);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
+        if (ownTransaction != null) await ownTransaction.CommitAsync(cancellationToken);
         return CreatedAtAction(nameof(Get), new { id = sale.Id }, payment);
+    }
+
+    private async Task<Sale?> LockSaleAsync(Guid tenantId, Guid id, CancellationToken ct)
+    {
+        var rows = await _dbContext.Sales.FromSqlInterpolated($"SELECT * FROM sales WHERE id = {id} AND tenant_id = {tenantId} AND deleted_at IS NULL FOR UPDATE").ToListAsync(ct);
+        return rows.SingleOrDefault();
+    }
+
+    [HttpPost("{id:guid}/items/set")]
+    [RequirePermission(Permissions.Sales.Create)]
+    public async Task<ActionResult> SetItems(Guid id, [FromBody] SetSaleItemsRequest request, CancellationToken ct)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (!await CanAccessSaleAsync(tenantId, id, ct)) return NotFound();
+        if (request.Items == null || request.Items.Count == 0 || request.Items.Count > 500 || request.Items.Any(x => x == null)) return BadRequest(new { message = "Itens inválidos." });
+        await using var tx = await _dbContext.Database.BeginTransactionAsync(ct);
+        var sale = await LockSaleAsync(tenantId, id, ct);
+        if (sale == null || sale.Status != "draft") return Conflict(new { message = "Venda não está em rascunho." });
+        var items = await _dbContext.SaleItems.Where(x => x.TenantId == tenantId && x.SaleId == id && x.DeletedAt == null).ToListAsync(ct);
+        _dbContext.SaleItems.RemoveRange(items);
+        await _dbContext.SaveChangesAsync(ct);
+        foreach (var item in request.Items)
+        {
+            var result = await AddItem(id, item, ct);
+            if (result.Result is not CreatedAtActionResult)
+                return result.Result ?? BadRequest(new { message = "Item inválido." });
+        }
+        await tx.CommitAsync(ct);
+        return Ok(new { saleId = id, totalAmount = sale.TotalAmount });
+    }
+
+    [HttpPost("{id:guid}/payments/set")]
+    [RequirePermission(Permissions.Sales.Create)]
+    public async Task<ActionResult> SetPayments(Guid id, [FromBody] SetSalePaymentsRequest request, CancellationToken ct)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (!await CanAccessSaleAsync(tenantId, id, ct)) return NotFound();
+        if (request.Payments == null || request.Payments.Count == 0 || request.Payments.Count > 50 || request.Payments.Any(x => x == null)) return BadRequest(new { message = "Pagamentos inválidos." });
+        await using var tx = await _dbContext.Database.BeginTransactionAsync(ct);
+        var sale = await LockSaleAsync(tenantId, id, ct);
+        if (sale == null || sale.Status != "draft") return Conflict(new { message = "Venda não está em rascunho." });
+        if (request.Payments.Sum(p => p.Amount) != sale.TotalAmount) return BadRequest(new { message = "O valor recebido deve coincidir com o total da venda." });
+        var payments = await _dbContext.SalePayments.Where(x => x.TenantId == tenantId && x.SaleId == id).ToListAsync(ct);
+        _dbContext.SalePayments.RemoveRange(payments);
+        await _dbContext.SaveChangesAsync(ct);
+        foreach (var payment in request.Payments)
+        {
+            var result = await AddPayment(id, payment, ct);
+            if (result.Result is not CreatedAtActionResult)
+                return result.Result ?? BadRequest(new { message = "Pagamento inválido." });
+        }
+        await tx.CommitAsync(ct);
+        return Ok(new { saleId = id, paidAmount = sale.TotalAmount });
     }
 
     [HttpPost("{id:guid}/complete")]
@@ -466,7 +535,8 @@ public record CreateDraftRequest(
     Guid? DoctorId,
     Guid? SellerProfileId,
     Guid? CashSessionId,
-    string? Notes
+    string? Notes,
+    Guid? DraftId = null
 );
 
 public record AddSaleItemRequest(
@@ -493,3 +563,6 @@ public record CompleteSaleRequest(
     string? SaleNumber,
     string? IdempotencyKey = null
 );
+
+public record SetSaleItemsRequest(IReadOnlyList<AddSaleItemRequest> Items);
+public record SetSalePaymentsRequest(IReadOnlyList<AddSalePaymentRequest> Payments);

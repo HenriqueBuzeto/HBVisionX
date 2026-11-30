@@ -679,9 +679,7 @@ export function PdvWorkspace({
       cpfCnpj: digitsOnly(customerCpfCnpj).trim() || undefined
     };
 
-    const draftPayments: NfcePayment[] = selectedPayments.length
-      ? selectedPayments.map((p) => ({ id: p.id, method: p.method, amount: p.amount }))
-      : [{ id: "p1", method: "pix", amount: orderTotals.total }];
+    const draftPayments: NfcePayment[] = selectedPayments.map((p) => ({ id: p.id, method: p.method, amount: p.amount }));
 
     safeSetJSON(storageKeys.nfceCheckoutDraft, {
       consumer,
@@ -699,17 +697,24 @@ export function PdvWorkspace({
       if (!cashSessionId) throw new Error("Abra o caixa antes de finalizar vendas.");
       if (!bId) throw new Error("Filial não encontrada para o usuário atual.");
 
-      const idempotencyKey = state.backend.idempotencyKey ?? `pdv_${crypto.randomUUID()}`;
+      if (draftPayments.length === 0) throw new Error("Informe o pagamento efetivamente recebido.");
+      if (draftPayments.some(p => p.method === "store_credit")) throw new Error("Crediário requer integração financeira específica.");
+      if (orderTotals.discount > 0) throw new Error("Desconto global ainda não possui validação no servidor. Utilize desconto autorizado por item.");
+      const draftId = state.backend.saleId ?? crypto.randomUUID();
+      const idempotencyKey = state.backend.idempotencyKey ?? `pdv_${draftId}`;
+      setState(prev => ({ ...prev, backend: { ...prev.backend, saleId: draftId, idempotencyKey } }));
+      const validId = (value?: string | null) => value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : null;
 
       const draftRes = await fetch("/api/sales/draft", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          draftId,
           branchId: bId,
           cashSessionId,
-          customerId: state.customer?.id ? state.customer.id : null,
+          customerId: validId(state.customer?.id),
           sellerUserId: state.operator?.id ? state.operator.id : null,
-          sellerProfileId: state.operator?.sellerProfileId ? state.operator.sellerProfileId : null,
+          sellerProfileId: validId(state.operator?.sellerProfileId),
           type: "sale",
           notes: customerNotes
         })
@@ -719,32 +724,28 @@ export function PdvWorkspace({
       const saleId = String(draftPayload?.id ?? draftPayload?.saleId ?? "");
       if (!saleId) throw new Error("Backend não retornou saleId.");
 
-      for (const it of state.items) {
-        const productId = it.productCode;
-        const res = await fetch(`/api/sales/${saleId}/items`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            productId,
-            quantity: it.qty,
-            unitPrice: it.unitPrice,
-            description: it.description,
-            discountValue: it.discountValue,
-            discountPercent: it.discountPercent,
-            discountSource: it.discountSource,
-            discountRuleId: it.discountRuleId,
-            discountApprovedByUserId: it.discountApprovedByUserId
-          })
-        });
-        const payload = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(payload?.message ?? payload?.error?.message ?? "Falha ao adicionar item");
-      }
-
+      if (draftPayload?.status !== "completed") {
+      const res = await fetch(`/api/sales/${saleId}/items/set`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ items: state.items.map(it => ({
+          productId: it.productCode,
+          quantity: it.qty,
+          unitPrice: it.unitPrice,
+          description: it.description,
+          discountPercentage: it.discountPercent || (it.qty * it.unitPrice > 0 ? (it.discountValue || 0) * 100 / (it.qty * it.unitPrice) : 0),
+          discountSource: it.discountSource,
+          discountRuleId: it.discountRuleId,
+          discountApprovedByUserId: it.discountApprovedByUserId
+        })) })
+      });
+      const itemPayload = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(itemPayload?.message ?? "Falha ao registrar itens");
       const payRes = await fetch(`/api/sales/${saleId}/payments/set`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          payments: draftPayments.map((p) => ({ method: p.method, amount: p.amount }))
+          payments: draftPayments.map((p) => ({ method: p.method === "debit" || p.method === "credit" ? "card" : p.method, amount: p.amount }))
         })
       });
       const payPayload = await payRes.json().catch(() => null);
@@ -758,6 +759,7 @@ export function PdvWorkspace({
       const completePayload = await completeRes.json().catch(() => null);
       if (!completeRes.ok)
         throw new Error(completePayload?.message ?? completePayload?.error?.message ?? "Falha ao finalizar venda");
+      }
 
       setState((prev) => ({
         ...prev,
