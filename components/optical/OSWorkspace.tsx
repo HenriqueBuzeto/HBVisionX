@@ -14,7 +14,7 @@ import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { OSSchema, OSFormValues } from "./schemas/osSchema";
 import { toast } from "sonner"; // Assuming sonner is the toast library as seen in package.json
-import { v4 as uuidv4 } from "uuid";
+
 import { Controller } from "react-hook-form";
 import { mapDetailToForm, mapFormToCreate, mapFormToUpdate } from "./mappers";
 
@@ -100,13 +100,13 @@ export default function OSWorkspace({ id }: { id: string }) {
         let keyToUse = attemptState?.key;
         
         if (!attemptState || attemptState.payloadHash !== currentPayloadHash) {
-          keyToUse = uuidv4();
+          keyToUse = crypto.randomUUID();
           setAttemptState({ key: keyToUse, payloadHash: currentPayloadHash });
         }
 
         const result = await createMutation.mutateAsync({
           req: mapFormToCreate(data),
-          idempotencyKey: keyToUse || uuidv4()
+          idempotencyKey: keyToUse || crypto.randomUUID()
         });
         
         setAttemptState(null); // clear on success
