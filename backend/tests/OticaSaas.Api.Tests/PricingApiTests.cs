@@ -1,3 +1,7 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using System.Security.Claims;
+using OticaSaas.Api.Security.Scopes;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -24,6 +28,19 @@ public class PricingApiTests
         return new TestAppDbContext(options);
     }
 
+    private static async Task<Guid> BindIdentityAsync(CommercialPricingController controller, AppDbContext db, Guid tenantId, Guid branchId)
+    {
+        var actor = Guid.NewGuid();
+        db.Branches.Add(new Branch { Id=branchId,TenantId=tenantId,Name="Pricing test" });
+        db.Users.Add(new User { Id=actor,TenantId=tenantId,PrimaryBranchId=branchId,Name="Pricing actor",Email=actor+"@example.invalid",PasswordHash="test",Status="active" });
+        await db.SaveChangesAsync();
+        var services=new ServiceCollection().AddSingleton<IBranchAccessService>(new BranchAccessService(db)).BuildServiceProvider();
+        controller.ControllerContext=new ControllerContext { HttpContext=new DefaultHttpContext {
+            RequestServices=services, User=new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim("sub",actor.ToString()),new Claim("tenant_id",tenantId.ToString())},"Test"))
+        }};
+        return actor;
+    }
+
     [Fact]
     public async Task SimulatePrice_IsEphemeralAndDoesNotPersistInDatabase()
     {
@@ -36,6 +53,7 @@ public class PricingApiTests
         {
             var pricingEngine = new PricingEngineService(db, NullLogger<PricingEngineService>.Instance);
             var controller = new CommercialPricingController(db, pricingEngine);
+            var actor = await BindIdentityAsync(controller,db,tenantId,branchId);
 
             var req = new PricingSimulationRequestDto(
                 TenantId: tenantId,
@@ -50,6 +68,8 @@ public class PricingApiTests
                 OrderDiscount: 150.00m
             );
 
+            Assert.IsType<ForbidResult>(await controller.SimulatePrice(branchId,Guid.NewGuid(),req,default));
+            Assert.IsType<ForbidResult>(await controller.SimulatePrice(Guid.NewGuid(),tenantId,req,default));
             var actionResult = await controller.SimulatePrice(branchId, tenantId, req, default);
             var okResult = Assert.IsType<OkObjectResult>(actionResult);
             Assert.NotNull(okResult.Value);
@@ -72,6 +92,7 @@ public class PricingApiTests
         {
             var pricingEngine = new PricingEngineService(db, NullLogger<PricingEngineService>.Instance);
             var controller = new CommercialPricingController(db, pricingEngine);
+            var actor = await BindIdentityAsync(controller,db,tenantId,branchId);
 
             // Desconto excessivo de R$ 900 num item de R$ 1.000 com custo R$ 400 (Viola margem e gera abaixo do custo)
             var req = new PricingSimulationRequestDto(
@@ -94,6 +115,7 @@ public class PricingApiTests
             var approvalReq = await db.Set<FinancialApprovalRequest>().FirstOrDefaultAsync(r => r.TenantId == tenantId);
             Assert.NotNull(approvalReq);
             Assert.Equal("PRICING_DISCOUNT_EXCEPTION", approvalReq.SourceEntityType);
+            Assert.Equal(actor.ToString(),approvalReq.RequestedByUserId);
 
             // Garante que o snapshot auditável de decisão foi gravado
             var snapshot = await db.PricingDecisionSnapshots.FirstOrDefaultAsync(s => s.TenantId == tenantId);

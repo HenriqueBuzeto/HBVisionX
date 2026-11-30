@@ -83,14 +83,17 @@ public sealed class P0CommercialJourneyTests : PostgresTestBase
         var otherBranch = Guid.NewGuid();
         var warehouseId = Guid.NewGuid();
         var productId = Guid.NewGuid();
+        var secondWarehouseId=Guid.NewGuid();
         using (var db = CreateContext())
         {
             db.Tenants.Add(new Tenant { Id = otherTenant, Name = "Foreign tenant", Status = "active" });
             db.Branches.Add(new Branch { Id = otherBranch, TenantId = otherTenant, Name = "Foreign branch" });
             db.Warehouses.Add(new Warehouse { Id = warehouseId, TenantId = tenantId, BranchId = branchId, Name = "P0 warehouse" });
+            db.Warehouses.Add(new Warehouse { Id=secondWarehouseId,TenantId=tenantId,BranchId=branchId,Name="P0 second warehouse" });
             db.Products.Add(new Product { Id = productId, TenantId = tenantId, Name = "P0 product", Sku = slug, ProductType = "accessory", Price = 100m });
             db.StockBalances.Add(new StockBalance { Id = Guid.NewGuid(), TenantId = tenantId, BranchId = branchId,
-                WarehouseId = warehouseId, ProductId = productId, PhysicalQuantity = 10, AverageCost = 25, CostStatus = "FINAL" });
+                WarehouseId = warehouseId, ProductId = productId, PhysicalQuantity = 1, AverageCost = 25, CostStatus = "FINAL" });
+            db.StockBalances.Add(new StockBalance { Id=Guid.NewGuid(),TenantId=tenantId,BranchId=branchId,WarehouseId=secondWarehouseId,ProductId=productId,PhysicalQuantity=1,AverageCost=35,CostStatus="FINAL" });
             await db.SaveChangesAsync();
         }
 
@@ -102,9 +105,9 @@ public sealed class P0CommercialJourneyTests : PostgresTestBase
             new { branchId, cashSessionId }), "draft");
         var saleId = sale.GetProperty("id").GetGuid();
         await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/items",
-            new { productId, quantity = 1, unitPrice = 100, discountPercentage = 0 }), "add item");
+            new { productId, quantity = 2, unitPrice = 100, discountPercentage = 0 }), "add item");
         await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/payments",
-            new { cashSessionId, method = "cash", amount = 100 }), "payment");
+            new { cashSessionId, method = "cash", amount = 200 }), "payment");
         var key = Guid.NewGuid().ToString("N");
         await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/complete",
             new { idempotencyKey = key }), "complete");
@@ -113,14 +116,18 @@ public sealed class P0CommercialJourneyTests : PostgresTestBase
         using (var db = CreateContext())
         {
             Assert.Equal("completed", (await db.Sales.SingleAsync(s => s.Id == saleId)).Status);
-            Assert.Equal(9m, (await db.StockBalances.SingleAsync(s => s.ProductId == productId && s.WarehouseId == warehouseId)).PhysicalQuantity);
+            Assert.Equal(0m,await db.StockBalances.Where(s=>s.ProductId==productId).SumAsync(s=>s.PhysicalQuantity));
+            Assert.Equal(60m,(await db.SaleItems.SingleAsync(i=>i.SaleId==saleId)).TotalCostSnapshot);
+            Assert.Equal(2,await db.StockMovements.CountAsync(m=>m.ReferenceId==saleId && m.PhysicalDelta<0));
         }
         await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/cancel",
             new { reason = "P0 integration test" }), "cancel");
         using (var db = CreateContext())
         {
             Assert.Equal("cancelled", (await db.Sales.SingleAsync(s => s.Id == saleId)).Status);
-            Assert.Equal(10m, (await db.StockBalances.SingleAsync(s => s.ProductId == productId && s.WarehouseId == warehouseId)).PhysicalQuantity);
+            Assert.Equal(1m,(await db.StockBalances.SingleAsync(s=>s.ProductId==productId&&s.WarehouseId==warehouseId)).PhysicalQuantity);
+            Assert.Equal(1m,(await db.StockBalances.SingleAsync(s=>s.ProductId==productId&&s.WarehouseId==secondWarehouseId)).PhysicalQuantity);
+            Assert.Equal(2,await db.StockMovements.CountAsync(m=>m.ReferenceId==saleId&&m.ReversalOfMovementId!=null));
         }
     }
 }

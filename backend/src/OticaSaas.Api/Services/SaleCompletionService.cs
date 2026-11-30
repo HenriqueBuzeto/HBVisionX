@@ -382,90 +382,80 @@ FOR UPDATE")
             var activeWarehouses = await _dbContext.Warehouses.AsNoTracking()
                 .Where(w => w.TenantId == tenantId && w.BranchId == sale.BranchId && w.DeletedAt == null && w.IsActive && w.Type == "STANDARD" && warehouseIds.Contains(w.Id))
                 .Select(w => w.Id).ToListAsync(cancellationToken);
-            var balance = balances.FirstOrDefault(b => b.WarehouseId.HasValue && activeWarehouses.Contains(b.WarehouseId.Value) &&
-                b.AvailableQuantity - b.LegacyInTransferQuantity - b.LegacyInConditionalQuantity >= lineQty);
-            if (balance is null)
-                throw new InvalidOperationException("Nenhum depósito elegível possui saldo suficiente para o produto e variante.");
-
-            var available = balance.PhysicalQuantity
-                - balance.ReservedQuantity
-                - balance.LegacyInTransferQuantity
-                - balance.LegacyInConditionalQuantity
-                - balance.BlockedQuantity - balance.QuarantineQuantity;
-
-            if (available < lineQty)
-                throw new InvalidOperationException("Estoque insuficiente para finalizar a venda.");
-
-            var before = balance.PhysicalQuantity;
-            var after = before - lineQty;
-
-            balance.PhysicalQuantity = after;
-            balance.UpdatedAt = DateTimeOffset.UtcNow;
-            balance.UpdatedBy = userId;
-
-            decimal? unitCost = balance.AverageCost;
-            decimal? totalValueDelta = unitCost.HasValue ? Math.Round(lineQty * unitCost.Value, 4) : null;
-            string costStatus = unitCost.HasValue ? "FINAL" : "UNAVAILABLE";
-            string costSource = unitCost.HasValue ? "INVENTORY_WEIGHTED_AVERAGE" : "UNAVAILABLE";
-
-            // Snapshots nos itens da venda (TotalCostSnapshot é a verdade monetária histórica; UnitCostSnapshot é a média unitária)
-            foreach (var item in group)
+            decimal Available(StockBalance b) => Math.Max(0,b.AvailableQuantity-b.LegacyInTransferQuantity-b.LegacyInConditionalQuantity);
+            var eligible=balances.Where(b=>b.WarehouseId.HasValue && activeWarehouses.Contains(b.WarehouseId.Value)).ToList();
+            if(eligible.Sum(Available)<lineQty) throw new InvalidOperationException("Estoque insuficiente nos depósitos elegíveis.");
+            var remaining=lineQty;
+            var totalCost=0m;
+            var costKnown=true;
+            foreach(var balance in eligible)
             {
-                if (unitCost.HasValue)
+                var take=Math.Min(remaining,Available(balance));
+                if(take<=0) continue;
+                var before=balance.PhysicalQuantity;
+                var after=before-take;
+                balance.PhysicalQuantity=after;
+                balance.UpdatedAt=DateTimeOffset.UtcNow;
+                balance.UpdatedBy=userId;
+                var unitCost=balance.AverageCost;
+                decimal? totalValueDelta=unitCost.HasValue?Math.Round(take*unitCost.Value,4):null;
+                if(totalValueDelta.HasValue)totalCost+=totalValueDelta.Value;else costKnown=false;
+                var costStatus=unitCost.HasValue?"FINAL":"UNAVAILABLE";
+                var costSource=unitCost.HasValue?"INVENTORY_WEIGHTED_AVERAGE":"UNAVAILABLE";
+                _dbContext.StockMovements.Add(new StockMovement
                 {
-                    item.UnitCostSnapshot = unitCost.Value;
-                    item.TotalCostSnapshot = Math.Round(item.Quantity * unitCost.Value, 4);
-                    item.CostSource = "INVENTORY_WEIGHTED_AVERAGE";
-                    item.CostStatus = "FINAL";
-                    item.CostCapturedAt = DateTimeOffset.UtcNow;
-                }
-                else
-                {
-                    item.UnitCostSnapshot = null;
-                    item.TotalCostSnapshot = null;
-                    item.CostSource = "UNAVAILABLE";
-                    item.CostStatus = "UNAVAILABLE";
-                    item.CostCapturedAt = DateTimeOffset.UtcNow;
-                }
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    BranchId = sale.BranchId,
+                    ProductId = productId,
+                    ProductVariantId = variantId,
+                    WarehouseId = balance.WarehouseId,
+                    ReservedBefore = balance.ReservedQuantity,
+                    ReservedAfter = balance.ReservedQuantity,
+                    BlockedBefore = balance.BlockedQuantity,
+                    BlockedAfter = balance.BlockedQuantity,
+                    QuarantineBefore = balance.QuarantineQuantity,
+                    QuarantineAfter = balance.QuarantineQuantity,
+                    PostingId = $"sale_{sale.Id}_{balance.Id}",
+                    SourceModule = "pdv",
+                    PhysicalDelta = -take,
+                    PhysicalBefore = before,
+                    PhysicalAfter = after,
+                    AverageCostBefore = balance.AverageCost,
+                    AverageCostAfter = balance.AverageCost,
+                    UnitCost = unitCost,
+                    ValueDelta = totalValueDelta,
+                    CostStatus = costStatus,
+                    ValuationSource = costSource,
+                    MovementType = OticaSaas.Domain.Constants.StockMovementTypes.Sale,
+                    ReferenceType = "sale",
+                    ReferenceId = sale.Id,
+                    Reason = "sale_completed",
+                    Notes = null,
+                    UserId = userId,
+                    Status = "posted",
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    UpdatedAt = DateTimeOffset.UtcNow,
+                    CreatedBy = userId,
+                    UpdatedBy = userId,
+                });
+                remaining-=take;
+                if(remaining==0)break;
             }
-
-            _dbContext.StockMovements.Add(new StockMovement
+            // Allocate the exact recorded total across item snapshots; assign rounding remainder to the last.
+            var lines=group.OrderBy(i=>i.Id).ToList();
+            decimal assigned=0;
+            for(int n=0;n<lines.Count;n++)
             {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                BranchId = sale.BranchId,
-                ProductId = productId,
-                ProductVariantId = variantId,
-                WarehouseId = balance.WarehouseId,
-                ReservedBefore = balance.ReservedQuantity,
-                ReservedAfter = balance.ReservedQuantity,
-                BlockedBefore = balance.BlockedQuantity,
-                BlockedAfter = balance.BlockedQuantity,
-                QuarantineBefore = balance.QuarantineQuantity,
-                QuarantineAfter = balance.QuarantineQuantity,
-                PostingId = $"sale_{sale.Id}_{balance.Id}",
-                SourceModule = "pdv",
-                PhysicalDelta = -lineQty,
-                PhysicalBefore = before,
-                PhysicalAfter = after,
-                AverageCostBefore = balance.AverageCost,
-                AverageCostAfter = balance.AverageCost,
-                UnitCost = unitCost,
-                ValueDelta = totalValueDelta,
-                CostStatus = costStatus,
-                ValuationSource = costSource,
-                MovementType = OticaSaas.Domain.Constants.StockMovementTypes.Sale,
-                ReferenceType = "sale",
-                ReferenceId = sale.Id,
-                Reason = "sale_completed",
-                Notes = null,
-                UserId = userId,
-                Status = "posted",
-                CreatedAt = DateTimeOffset.UtcNow,
-                UpdatedAt = DateTimeOffset.UtcNow,
-                CreatedBy = userId,
-                UpdatedBy = userId,
-            });
+                var item=lines[n];
+                var cost=costKnown?(n==lines.Count-1?totalCost-assigned:Math.Round(totalCost*item.Quantity/lineQty,4)): (decimal?)null;
+                item.TotalCostSnapshot=cost;
+                item.UnitCostSnapshot=cost.HasValue?Math.Round(cost.Value/item.Quantity,4):null;
+                item.CostSource=costKnown?"INVENTORY_WEIGHTED_AVERAGE":"UNAVAILABLE";
+                item.CostStatus=costKnown?"FINAL":"UNAVAILABLE";
+                item.CostCapturedAt=DateTimeOffset.UtcNow;
+                assigned+=cost??0;
+            }
         }
     }
 

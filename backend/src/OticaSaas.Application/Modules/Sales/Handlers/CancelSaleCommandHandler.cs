@@ -227,10 +227,14 @@ public class CancelSaleCommandHandler : IRequestHandler<CancelSaleCommand, Resul
     {
         var originals = await _dbContext.StockMovements.AsNoTracking()
             .Where(m => m.TenantId == tenantId && m.BranchId == sale.BranchId && m.ReferenceId == sale.Id &&
-                m.ReferenceType == "sale" && (m.MovementType == "SALE" || m.MovementType == "sale") && m.PhysicalDelta < 0 && m.DeletedAt == null)
+                (m.ReferenceType == "sale" || m.ReferenceType == "SALE") && (m.MovementType == "SALE" || m.MovementType == "sale" || m.MovementType == "OUT") && m.PhysicalDelta < 0 && m.DeletedAt == null)
             .OrderBy(m => m.ProductId).ThenBy(m => m.WarehouseId).ThenBy(m => m.Id).ToListAsync(cancellationToken);
         if (sale.Items.Any(x => x.ProductId.HasValue) && originals.Count == 0)
             throw new InvalidOperationException("Venda sem baixa de estoque rastreável. Conciliação necessária.");
+        var expected=sale.Items.Where(i=>i.ProductId.HasValue).GroupBy(i=>new{i.ProductId,i.ProductVariantId}).ToDictionary(g=>g.Key,g=>g.Sum(i=>i.Quantity));
+        var recorded=originals.GroupBy(m=>new{ProductId=(Guid?)m.ProductId,m.ProductVariantId}).ToDictionary(g=>g.Key,g=>-g.Sum(m=>m.PhysicalDelta));
+        if(expected.Count!=recorded.Count || expected.Any(pair=>!recorded.TryGetValue(pair.Key,out var qty)||qty!=pair.Value))
+            throw new InvalidOperationException("Baixas históricas divergentes dos itens da venda. Conciliação necessária.");
         foreach (var original in originals)
         {
             if (!original.WarehouseId.HasValue)

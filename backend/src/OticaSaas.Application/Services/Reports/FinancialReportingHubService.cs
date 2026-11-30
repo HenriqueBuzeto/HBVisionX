@@ -609,7 +609,7 @@ public sealed class FinancialReportingHubService
         var salesList = await salesQuery.ToListAsync(cancellationToken);
 
         var groupedBySeller = salesList
-            .GroupBy(s => s.SellerId)
+            .GroupBy(s => s.SellerUserId)
             .Select(g => new
             {
                 SellerId = g.Key,
@@ -622,7 +622,7 @@ public sealed class FinancialReportingHubService
         var sellerGuids = groupedBySeller.Where(g => g.SellerId.HasValue).Select(g => g.SellerId!.Value).Distinct().ToList();
         var sellers = await _context.Users
             .AsNoTracking()
-            .Where(u => sellerGuids.Contains(u.Id))
+            .Where(u => u.TenantId==filter.TenantId && sellerGuids.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.Name ?? u.Email, cancellationToken);
 
         var commissions = await _context.CommissionEntries
@@ -632,6 +632,13 @@ public sealed class FinancialReportingHubService
             .Select(g => new { SellerId = g.Key, TotalCommission = g.Sum(c => c.NetCommissionAmount) })
             .ToDictionaryAsync(x => x.SellerId, x => x.TotalCommission, cancellationToken);
 
+        var goalQuery=_context.SalesGoals.AsNoTracking().Where(g=>g.TenantId==filter.TenantId && g.SellerId.HasValue && sellerGuids.Contains(g.SellerId.Value) && g.DeletedAt==null && g.Status!="CANCELED");
+        if(filter.BranchId.HasValue) goalQuery=goalQuery.Where(g=>g.BranchId==filter.BranchId.Value);
+        var monthStart=filter.StartDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var monthEnd=filter.EndDate ?? monthStart;
+        var periods=new List<string>();
+        for(var month=new DateOnly(monthStart.Year,monthStart.Month,1);month<=monthEnd;month=month.AddMonths(1)) {periods.Add($"{month.Year:D4}-{month.Month:D2}");if(periods.Count>=120)break;}
+        var goals=await goalQuery.Where(g=>periods.Contains(g.CompetencyPeriod)).GroupBy(g=>g.SellerId!.Value).Select(g=>new{SellerId=g.Key,Target=g.Sum(x=>x.TargetAmount)}).ToDictionaryAsync(g=>g.SellerId,g=>g.Target,cancellationToken);
         var list = new List<CommercialProductivityItemDto>();
 
         foreach (var g in groupedBySeller)
@@ -639,7 +646,8 @@ public sealed class FinancialReportingHubService
             var sellerId = g.SellerId ?? Guid.Empty;
             var sellerName = sellers.TryGetValue(sellerId, out var name) ? name : "Vendedor Indefinido";
             var avgTicket = g.SalesCount > 0 ? g.TotalAmount / g.SalesCount : 0m;
-            var comm = commissions.TryGetValue(sellerId, out var cVal) ? cVal : g.TotalAmount * 0.03m;
+            var comm = commissions.TryGetValue(sellerId, out var cVal) ? cVal : 0m;
+            var target=goals.TryGetValue(sellerId,out var configuredTarget)?configuredTarget:0m;
 
             list.Add(new CommercialProductivityItemDto(
                 sellerId,
@@ -647,10 +655,10 @@ public sealed class FinancialReportingHubService
                 g.SalesCount,
                 g.TotalAmount,
                 avgTicket,
-                10000m,
-                g.TotalAmount > 0 ? Math.Min(100m, (g.TotalAmount / 10000m) * 100m) : 0m,
+                target,
+                target > 0 ? (g.TotalAmount / target) * 100m : 0m,
                 comm,
-                "CALCULATED",
+                target>0 ? "CALCULATED" : "NO_GOAL",
                 g.BranchId,
                 g.BranchName
             ));
