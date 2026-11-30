@@ -15,10 +15,6 @@ export async function GET(request: Request) {
     const requestHeaders = new Headers(request.headers);
     const token = getAccessTokenFromCookies(requestHeaders);
 
-    if (token && !requestHeaders.has("authorization")) {
-      requestHeaders.set("authorization", `Bearer ${token}`);
-    }
-
     // Se não há accessToken, nem header authorization e nem refreshToken, é 401 direto sem chamar o backend
     if (!token && !requestHeaders.has("authorization") && !refreshToken) {
       return NextResponse.json(

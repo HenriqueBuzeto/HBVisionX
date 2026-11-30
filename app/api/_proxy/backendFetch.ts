@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAccessTokenFromCookies } from "@/app/api/_proxy/backendAuth";
 import { cookies } from "next/headers";
 import { getAuthCookieNames, setAuthCookies } from "@/lib/auth/sessionCookies";
+import { SessionRefreshCoordinator } from "@/lib/auth/sessionRefreshCoordinator";
 // Increase undici client timeouts for large migrations
 try {
   const { Agent, setGlobalDispatcher } = require("undici");
@@ -52,15 +53,10 @@ function parseJwt(token: string) {
   }
 }
 
-function getTenantId(requestHeaders?: Headers) {
+function getTenantId(requestHeaders?: Headers, resolvedToken?: string | null) {
   // 1. A fonte primária de verdade soberana é o token JWT da identidade autenticada
-  const token = getAccessTokenFromCookies(requestHeaders);
-  if (token) {
-    const payload = parseJwt(token);
-    if (payload?.tenant_id) {
-      return String(payload.tenant_id);
-    }
-  }
+  const token = resolvedToken === undefined ? getAccessTokenFromCookies(requestHeaders) : resolvedToken;
+  if (token) return String(parseJwt(token)?.tenant_id ?? "");
 
   // 2. Se não autenticado, aceita identificador explícito do cliente (ex: subdomínio/cabeçalho de roteamento)
   const headerTenant = requestHeaders?.get("x-tenant-id") || requestHeaders?.get("X-Tenant-Id");
@@ -72,8 +68,8 @@ function getTenantId(requestHeaders?: Headers) {
   return "";
 }
 
-function getBranchId(requestHeaders?: Headers) {
-  const token = getAccessTokenFromCookies(requestHeaders);
+function getBranchId(requestHeaders?: Headers, resolvedToken?: string | null) {
+  const token = resolvedToken === undefined ? getAccessTokenFromCookies(requestHeaders) : resolvedToken;
   if (token) {
     const payload = parseJwt(token);
     if (payload?.branch_id) {
@@ -140,89 +136,70 @@ function buildUrl(path: string, query?: URLSearchParams) {
   return url;
 }
 
-let activeRefreshPromise: Promise<string | null> | null = null;
+type RefreshedSession = Parameters<typeof setAuthCookies>[0];
+const refreshCoordinator = new SessionRefreshCoordinator<RefreshedSession | null>();
 
 async function tryRefreshTokens(requestHeaders?: Headers): Promise<string | null> {
-  if (activeRefreshPromise) {
-    return activeRefreshPromise;
-  }
+  let refreshToken: string | null = null;
+  try {
+    const jar = cookies();
+    const names = getAuthCookieNames();
+    refreshToken = jar.get(names.refreshToken)?.value ?? null;
+  } catch {}
 
-  activeRefreshPromise = (async () => {
-    try {
-      let refreshToken: string | null = null;
-      try {
-        const jar = cookies();
-        const names = getAuthCookieNames();
-        refreshToken = jar.get(names.refreshToken)?.value ?? jar.get("refresh_token")?.value ?? jar.get("__Host-refresh_token")?.value ?? null;
-      } catch {}
-
-      if (!refreshToken && requestHeaders) {
-        const rawCookie = requestHeaders.get("cookie") ?? "";
-        const match = rawCookie.match(/(?:refresh_token|refreshToken|__Host-refresh_token)=([^;]+)/);
-        if (match) refreshToken = decodeURIComponent(match[1]);
-      }
-
-      // Se não existe refresh token, não há sessão recuperável
-      if (!refreshToken) return null;
-
-      const url = buildUrl("/auth/refresh");
-
-      const res = await fetch(url.toString(), {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ refreshToken }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(30000),
-      });
-
-      if (!res.ok) return null;
-
-      const contentType = res.headers.get("content-type") ?? "";
-      const payload = contentType.includes("application/json")
-        ? await res.json().catch(() => null)
-        : await res.text().catch(() => null);
-
-      const data = (payload as any)?.data ?? payload;
-      const accessToken = String((data as any)?.accessToken ?? "");
-      const nextRefreshToken = String((data as any)?.refreshToken ?? "");
-      const accessExp = Number((data as any)?.accessTokenExpiresInSeconds ?? 900);
-      const refreshExp = Number((data as any)?.refreshTokenExpiresInSeconds ?? 1209600);
-
-      if (!accessToken || !nextRefreshToken) return null;
-
-      try {
-        setAuthCookies({
-          accessToken,
-          refreshToken: nextRefreshToken,
-          accessMaxAgeSeconds: accessExp,
-          refreshMaxAgeSeconds: refreshExp,
-        });
-      } catch {}
-
-      return accessToken;
-    } finally {
-      activeRefreshPromise = null;
+  if (!refreshToken && requestHeaders) {
+    const name = getAuthCookieNames().refreshToken;
+    const entry = (requestHeaders.get("cookie") ?? "").split(";").map(value => value.trim()).find(value => value.startsWith(name + "="));
+    if (entry) {
+      try { refreshToken = decodeURIComponent(entry.slice(name.length + 1)); } catch { return null; }
     }
-  })();
+  }
+  if (!refreshToken) return null;
 
-  return activeRefreshPromise;
+  const credential = refreshToken;
+  const session = await refreshCoordinator.run(credential, async () => {
+    const res = await fetch(buildUrl("/auth/refresh").toString(), {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken: credential }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!res.ok) return null;
+    const payload = await res.json().catch(() => null);
+    const data = payload?.data ?? payload;
+    const accessToken = String(data?.accessToken ?? "");
+    const nextRefreshToken = String(data?.refreshToken ?? "");
+    if (!accessToken || !nextRefreshToken) return null;
+    return {
+      accessToken,
+      refreshToken: nextRefreshToken,
+      accessMaxAgeSeconds: Number(data?.accessTokenExpiresInSeconds ?? 900),
+      refreshMaxAgeSeconds: Number(data?.refreshTokenExpiresInSeconds ?? 1209600),
+    };
+  }).catch(() => null);
+
+  if (!session) return null;
+  // Each caller must update its own response cookies, not the initiating
+  // request's cookie context.
+  try { setAuthCookies(session); } catch { return null; }
+  return session.accessToken;
 }
 
-
 export async function fetchBackendJson(input: FetchBackendJsonInput) {
-  let token = getAccessTokenFromCookies(input.requestHeaders);
+  const clientAuth = input.requestHeaders?.get("authorization");
+  const cookieToken = getAccessTokenFromCookies();
+  let token = clientAuth ? clientAuth.replace(/^Bearer\s+/i, "") : getAccessTokenFromCookies(input.requestHeaders);
+  const mayRefresh = !clientAuth || token === cookieToken;
   
   // Se não temos accessToken mas temos refreshToken, tenta renovar antes da primeira requisição
-  const isAuthRoute = input.path.includes("/auth/login") || input.path.includes("/auth/refresh") || input.path.includes("/auth/logout");
-  if (!token && !isAuthRoute) {
+  const isAuthRoute = ["/auth/login", "/auth/refresh", "/auth/logout", "/auth/signup", "/auth/signup-v2", "/auth/mfa-verify"].includes(input.path);
+  if (!token && !isAuthRoute && mayRefresh) {
     token = await tryRefreshTokens(input.requestHeaders);
   }
 
-  const tenantId = getTenantId(input.requestHeaders);
-  const branchId = getBranchId(input.requestHeaders);
+  const tenantId = getTenantId(input.requestHeaders, token);
+  const branchId = getBranchId(input.requestHeaders, token);
   const url = buildUrl(input.path, input.query);
 
   const correlationId = input.requestHeaders?.get("x-correlation-id") || 
@@ -243,7 +220,6 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
   }
 
   // Use Authorization header from client request if available, otherwise use cookie token
-  const clientAuth = input.requestHeaders?.get("authorization");
   if (clientAuth) {
     headers.set("Authorization", clientAuth);
   } else if (token) {
@@ -262,12 +238,18 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
       signal: AbortSignal.timeout(15 * 60 * 1000),
     });
 
-    if (res.status === 401 && !isAuthRoute) {
+    if (res.status === 401 && !isAuthRoute && mayRefresh) {
       attemptedRefresh = true;
       const nextAccessToken = await tryRefreshTokens(input.requestHeaders);
       if (nextAccessToken) {
         const retryHeaders = new Headers(headers);
         retryHeaders.set("Authorization", `Bearer ${nextAccessToken}`);
+        retryHeaders.delete("X-Tenant-Id");
+        retryHeaders.delete("X-Branch-Id");
+        const refreshedTenant = getTenantId(undefined, nextAccessToken);
+        const refreshedBranch = getBranchId(undefined, nextAccessToken);
+        if (refreshedTenant) retryHeaders.set("X-Tenant-Id", refreshedTenant);
+        if (refreshedBranch) retryHeaders.set("X-Branch-Id", refreshedBranch);
         res = await fetch(url.toString(), {
           method: input.method,
           headers: retryHeaders,
@@ -378,8 +360,7 @@ export function handleProxyError(res: Response, payload: unknown, defaultMessage
   console.error("[Proxy Error]", {
     status: res.status,
     statusText: res.statusText,
-    message: errorMessage,
-    payload,
+    // Do not log raw response bodies: they can contain sensitive data.
   });
 
   return NextResponse.json(

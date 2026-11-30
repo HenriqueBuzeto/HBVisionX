@@ -10,13 +10,10 @@ export async function GET(request: Request) {
     const jar = cookies();
     const names = getAuthCookieNames();
     const accessToken = jar.get(names.accessToken)?.value;
+    const refreshToken = jar.get(names.refreshToken)?.value;
 
     const requestHeaders = new Headers(request.headers);
-    if (accessToken && !requestHeaders.has("authorization")) {
-      requestHeaders.set("authorization", `Bearer ${accessToken}`);
-    }
-
-    if (!accessToken && !requestHeaders.has("authorization")) {
+    if (!accessToken && !refreshToken && !requestHeaders.has("authorization")) {
       return NextResponse.json(
         { code: "UNAUTHORIZED", message: "Sessão não autenticada." },
         { status: 401 }

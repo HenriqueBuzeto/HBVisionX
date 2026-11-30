@@ -86,36 +86,20 @@ public sealed class TenantAccessValidationMiddleware
             return;
         }
 
-        // 4. Retrieve Tenant status with caching (5 minutes lifespan)
-        var cacheKey = $"tenant-access-{tenantId}";
-        if (!_cache.TryGetValue(cacheKey, out TenantAccessInfo? accessInfo))
-        {
-            using (var scope = context.RequestServices.CreateScope())
+        // Authorization must observe tenant suspension immediately; do not reuse
+        // a potentially stale in-process authorization snapshot.
+        using var scope = context.RequestServices.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var accessInfo = await dbContext.Tenants.AsNoTracking()
+            .Where(t => t.Id == tenantId)
+            .Select(t => new TenantAccessInfo
             {
-                var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                var tenant = await dbContext.Tenants
-                    .AsNoTracking()
-                    .Where(t => t.Id == tenantId)
-                    .Select(t => new TenantAccessInfo 
-                    { 
-                        Status = t.Status, 
-                        SubscriptionStatus = t.SubscriptionStatus,
-                        AccessRestrictionMode = t.AccessRestrictionMode
-                    })
-                    .FirstOrDefaultAsync();
-
-                if (tenant != null)
-                {
-                    accessInfo = tenant;
-                }
-                else
-                {
-                    accessInfo = new TenantAccessInfo { Status = "not_found", SubscriptionStatus = "not_found", AccessRestrictionMode = "blocked" };
-                }
-
-                _cache.Set(cacheKey, accessInfo, TimeSpan.FromMinutes(5));
-            }
-        }
+                Status = t.Status,
+                SubscriptionStatus = t.SubscriptionStatus,
+                AccessRestrictionMode = t.AccessRestrictionMode
+            })
+            .FirstOrDefaultAsync(context.RequestAborted)
+            ?? new TenantAccessInfo { Status = "not_found", SubscriptionStatus = "not_found", AccessRestrictionMode = "blocked" };
 
         // 5. Enforce Access Rules based on Tenant status and restriction mode
         if (accessInfo != null)
@@ -125,7 +109,7 @@ public sealed class TenantAccessValidationMiddleware
             var restrictionMode = accessInfo.AccessRestrictionMode?.ToLowerInvariant();
 
             // Blocked or Suspended tenants/subscriptions are blocked completely
-            if (status == "blocked" || status == "suspended" || subStatus == "suspended" || subStatus == "canceled" || restrictionMode == "blocked")
+            if (status == "blocked" || status == "suspended" || subStatus == "suspended" || (subStatus == "canceled" || subStatus == "cancelled") || restrictionMode == "blocked")
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 context.Response.ContentType = "application/json";
