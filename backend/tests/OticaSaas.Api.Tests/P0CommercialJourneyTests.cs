@@ -88,7 +88,7 @@ public sealed class P0CommercialJourneyTests : PostgresTestBase
             db.Tenants.Add(new Tenant { Id = otherTenant, Name = "Foreign tenant", Status = "active" });
             db.Branches.Add(new Branch { Id = otherBranch, TenantId = otherTenant, Name = "Foreign branch" });
             db.Warehouses.Add(new Warehouse { Id = warehouseId, TenantId = tenantId, BranchId = branchId, Name = "P0 warehouse" });
-            db.Products.Add(new Product { Id = productId, TenantId = tenantId, Name = "P0 product", Sku = slug, ProductType = "accessory" });
+            db.Products.Add(new Product { Id = productId, TenantId = tenantId, Name = "P0 product", Sku = slug, ProductType = "accessory", Price = 100m });
             db.StockBalances.Add(new StockBalance { Id = Guid.NewGuid(), TenantId = tenantId, BranchId = branchId,
                 WarehouseId = warehouseId, ProductId = productId, PhysicalQuantity = 10, AverageCost = 25, CostStatus = "FINAL" });
             await db.SaveChangesAsync();

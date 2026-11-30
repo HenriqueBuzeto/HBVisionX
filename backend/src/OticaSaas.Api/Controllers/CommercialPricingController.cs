@@ -11,6 +11,9 @@ using OticaSaas.Application.Services.Pricing.Dtos;
 using OticaSaas.Domain.Entities;
 using OticaSaas.Domain.Entities.Enums;
 using OticaSaas.Infrastructure.Persistence;
+using OticaSaas.Api.Attributes;
+using OticaSaas.Api.Security;
+using OticaSaas.Api.Security.Scopes;
 
 namespace OticaSaas.Api.Controllers;
 
@@ -35,13 +38,19 @@ public class CommercialPricingController : ControllerBase
     /// Simula em memória (Efêmera) a condição comercial, calculando a Margem Projetada sem alterar o banco de dados.
     /// </summary>
     [HttpPost("simulate")]
+    [RequirePermission(Permissions.Sales.CostView)]
     public async Task<IActionResult> SimulatePrice(
         [FromRoute] Guid branchId,
         [FromQuery] Guid tenantId,
         [FromBody] PricingSimulationRequestDto req,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var authenticatedTenant = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (tenantId != Guid.Empty && tenantId != authenticatedTenant) return Forbid();
+        tenantId = authenticatedTenant;
+        var actor = TenantUserResolver.GetUserId(User);
+        if (!await HttpContext.RequestServices.GetRequiredService<IBranchAccessService>()
+            .IsBranchAllowedAsync(tenantId, actor, branchId, cancellationToken)) return Forbid();
         if (req == null) return BadRequest("Payload de simulação é obrigatório.");
 
         var reqWithContext = req with { TenantId = tenantId, BranchId = branchId };
@@ -55,12 +64,18 @@ public class CommercialPricingController : ControllerBase
     /// Retorna a política comercial ativa e a revisão de margem mínima aplicável.
     /// </summary>
     [HttpGet("policy/effective")]
+    [RequirePermission(Permissions.Sales.CostView)]
     public async Task<IActionResult> GetEffectivePolicy(
         [FromRoute] Guid branchId,
         [FromQuery] Guid tenantId,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var authenticatedTenant = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (tenantId != Guid.Empty && tenantId != authenticatedTenant) return Forbid();
+        tenantId = authenticatedTenant;
+        var actor = TenantUserResolver.GetUserId(User);
+        if (!await HttpContext.RequestServices.GetRequiredService<IBranchAccessService>()
+            .IsBranchAllowedAsync(tenantId, actor, branchId, cancellationToken)) return Forbid();
 
         var policy = await _context.CommercialPricingPolicies
             .Include(p => p.Revisions)
@@ -109,13 +124,19 @@ public class CommercialPricingController : ControllerBase
     /// Submete a solicitação de exceção de desconto para a Governança de Alçadas revalidando o InputHash.
     /// </summary>
     [HttpPost("discount-exceptions/submit-for-approval")]
+    [RequirePermission(Permissions.Sales.DiscountApply)]
     public async Task<IActionResult> SubmitDiscountExceptionForApproval(
         [FromRoute] Guid branchId,
         [FromQuery] Guid tenantId,
         [FromBody] PricingSimulationRequestDto req,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var authenticatedTenant = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (tenantId != Guid.Empty && tenantId != authenticatedTenant) return Forbid();
+        tenantId = authenticatedTenant;
+        var actor = TenantUserResolver.GetUserId(User);
+        if (!await HttpContext.RequestServices.GetRequiredService<IBranchAccessService>()
+            .IsBranchAllowedAsync(tenantId, actor, branchId, cancellationToken)) return Forbid();
         if (req == null) return BadRequest("Payload é obrigatório.");
 
         var reqWithContext = req with { TenantId = tenantId, BranchId = branchId };
@@ -136,7 +157,7 @@ public class CommercialPricingController : ControllerBase
             SourceEntityId = (req.SaleDraftId ?? Guid.NewGuid()).ToString(),
             RequestedAmount = simResult.TotalDiscountAmount,
             Status = FinancialApprovalRequestStatus.PENDING,
-            RequestedByUserId = req.CustomerId.ToString(),
+            RequestedByUserId = actor.ToString(),
             Reason = "Solicitação de exceção de desconto comercial no PDV.",
             RequestedAt = DateTimeOffset.UtcNow,
             ExpiresAt = DateTimeOffset.UtcNow.AddDays(1)
@@ -164,14 +185,21 @@ public class CommercialPricingController : ControllerBase
     /// Retorna o histórico de snapshots de decisão comercial do rascunho de venda.
     /// </summary>
     [HttpGet("decisions/{saleDraftId}")]
+    [RequirePermission(Permissions.Sales.CostView)]
     public async Task<IActionResult> GetDraftDecisions(
         [FromRoute] Guid branchId,
         [FromRoute] Guid saleDraftId,
         [FromQuery] Guid tenantId,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var authenticatedTenant = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (tenantId != Guid.Empty && tenantId != authenticatedTenant) return Forbid();
+        tenantId = authenticatedTenant;
+        var actor = TenantUserResolver.GetUserId(User);
+        if (!await HttpContext.RequestServices.GetRequiredService<IBranchAccessService>()
+            .IsBranchAllowedAsync(tenantId, actor, branchId, cancellationToken)) return Forbid();
 
+        if (!await _context.Sales.AnyAsync(s => s.Id == saleDraftId && s.TenantId == tenantId && s.BranchId == branchId && s.DeletedAt == null, cancellationToken)) return NotFound();
         var snapshots = await _context.PricingDecisionSnapshots
             .Include(s => s.CostBasisSnapshots)
             .Where(s => s.TenantId == tenantId && s.SaleDraftId == saleDraftId)
@@ -186,14 +214,21 @@ public class CommercialPricingController : ControllerBase
     /// Retorna a reconciliação de rentabilidade realizada vs projetada da venda finalizada.
     /// </summary>
     [HttpGet("profitability/sales/{saleId}")]
+    [RequirePermission(Permissions.Sales.CostView)]
     public async Task<IActionResult> GetSaleProfitability(
         [FromRoute] Guid branchId,
         [FromRoute] Guid saleId,
         [FromQuery] Guid tenantId,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var authenticatedTenant = TenantUserResolver.GetTenantId(User, Request.Headers);
+        if (tenantId != Guid.Empty && tenantId != authenticatedTenant) return Forbid();
+        tenantId = authenticatedTenant;
+        var actor = TenantUserResolver.GetUserId(User);
+        if (!await HttpContext.RequestServices.GetRequiredService<IBranchAccessService>()
+            .IsBranchAllowedAsync(tenantId, actor, branchId, cancellationToken)) return Forbid();
 
+        if (!await _context.Sales.AnyAsync(s => s.Id == saleId && s.TenantId == tenantId && s.BranchId == branchId && s.DeletedAt == null, cancellationToken)) return NotFound();
         var profit = await _context.SaleProfitabilitySnapshots
             .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.SaleId == saleId, cancellationToken);
 

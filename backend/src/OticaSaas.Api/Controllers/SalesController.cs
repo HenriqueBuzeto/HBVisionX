@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using OticaSaas.Api.Attributes;
 using OticaSaas.Api.Security;
 using OticaSaas.Api.Security.Scopes;
+using OticaSaas.Api.Security.Policies;
 using OticaSaas.Domain.Entities;
 using OticaSaas.Infrastructure.Persistence;
 using MediatR;
@@ -289,11 +290,29 @@ public sealed class SalesController : ControllerBase
 
         if (request.Quantity <= 0 || request.UnitPrice < 0 || request.DiscountPercentage < 0 || request.DiscountPercentage > 100)
             return BadRequest(new { message = "Quantidade, preço ou desconto inválido." });
-        // Client-provided approval identifiers are not evidence of approval.
-        if (request.DiscountApprovedByUserId.HasValue || request.DiscountPercentage > 0 || request.DiscountRuleId.HasValue)
-            return BadRequest(new { message = "Use o fluxo oficial de aprovação e cálculo de descontos do PDV." });
+        var actor = TenantUserResolver.GetUserId(User);
+        var engine = HttpContext.RequestServices.GetRequiredService<IPermissionEngine>();
+        if (request.ProductVariantId.HasValue && !await _dbContext.ProductVariants.AnyAsync(v =>
+            v.Id == request.ProductVariantId.Value && v.TenantId == tenantId && v.ProductId == product.Id && v.IsActive && v.DeletedAt == null, cancellationToken))
+            return BadRequest(new { message = "Variante inválida." });
+        if (!product.Price.HasValue || request.UnitPrice != product.Price.Value)
+        {
+            var priceDecision = await engine.EvaluateAsync(tenantId, actor, Permissions.Sales.PriceOverride, EnforcementMode.Enforced, cancellationToken);
+            if (!priceDecision.Allowed || priceDecision.ShadowModeWouldDeny) return Forbid();
+        }
+        if (request.DiscountApprovedByUserId.HasValue || request.DiscountRuleId.HasValue)
+            return BadRequest(new { message = "Aprovação e regra de desconto devem ser verificadas no servidor." });
+        if (request.DiscountPercentage > 0)
+        {
+            var apply = await engine.EvaluateAsync(tenantId, actor, Permissions.Sales.DiscountApply, EnforcementMode.Enforced, cancellationToken);
+            var over = await engine.EvaluateAsync(tenantId, actor, Permissions.Sales.DiscountOverride, EnforcementMode.Enforced, cancellationToken);
+            var policy = HttpContext.RequestServices.GetRequiredService<IPolicyEngine>();
+            var decision = await policy.EvaluateSalesDiscountAsync(tenantId, actor, request.DiscountPercentage,
+                apply.Allowed && !apply.ShadowModeWouldDeny, over.Allowed && !over.ShadowModeWouldDeny, cancellationToken);
+            if (!decision.Allowed) return Forbid();
+        }
         var lineTotal = decimal.Round(request.Quantity * request.UnitPrice, 2, MidpointRounding.AwayFromZero);
-        var discountValue = 0m;
+        var discountValue = decimal.Round(lineTotal * request.DiscountPercentage / 100m, 2, MidpointRounding.AwayFromZero);
 
         var saleItem = new SaleItem
         {
@@ -302,15 +321,16 @@ public sealed class SalesController : ControllerBase
             SaleId = id,
             BranchId = sale.BranchId,
             ProductId = request.ProductId,
+            ProductVariantId = request.ProductVariantId,
             Description = request.Description ?? product.Name,
             Quantity = request.Quantity,
             UnitPrice = request.UnitPrice,
             LineTotal = lineTotal - discountValue,
-            DiscountSource = request.DiscountSource,
-            DiscountRuleId = request.DiscountRuleId,
+            DiscountSource = request.DiscountPercentage > 0 ? "manual" : null,
+            DiscountRuleId = null,
             DiscountPercentage = request.DiscountPercentage,
             DiscountValue = discountValue,
-            DiscountApprovedByUserId = request.DiscountApprovedByUserId,
+            DiscountApprovedByUserId = request.DiscountPercentage > 0 ? actor : null,
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
         };
@@ -457,7 +477,8 @@ public record AddSaleItemRequest(
     string? DiscountSource,
     Guid? DiscountRuleId,
     decimal DiscountPercentage,
-    Guid? DiscountApprovedByUserId
+    Guid? DiscountApprovedByUserId,
+    Guid? ProductVariantId = null
 );
 
 public record AddSalePaymentRequest(

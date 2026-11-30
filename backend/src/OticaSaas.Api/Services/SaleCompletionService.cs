@@ -358,29 +358,44 @@ FOR UPDATE")
     {
         var itemsByProduct = sale.Items
             .Where(x => x.ProductId.HasValue)
-            .GroupBy(x => x.ProductId!.Value)
+            .GroupBy(x => new { ProductId = x.ProductId!.Value, x.ProductVariantId })
+            .OrderBy(x => x.Key.ProductId).ThenBy(x => x.Key.ProductVariantId)
             .ToList();
 
         foreach (var group in itemsByProduct)
         {
-            var productId = group.Key;
+            var productId = group.Key.ProductId;
+            var variantId = group.Key.ProductVariantId;
             var lineQty = group.Sum(x => x.Quantity);
 
             var balances = await _dbContext.StockBalances
                 .FromSqlInterpolated($@"SELECT * FROM stock_balances
 WHERE tenant_id = {tenantId} AND branch_id = {sale.BranchId} AND product_id = {productId}
+AND product_variant_id IS NOT DISTINCT FROM {variantId}
+AND deleted_at IS NULL AND status = 'active'
+ORDER BY warehouse_id NULLS LAST, id
 FOR UPDATE")
                 .ToListAsync(cancellationToken);
 
-            var balance = balances.FirstOrDefault();
+            if (lineQty <= 0) throw new InvalidOperationException("Quantidade de estoque inválida.");
+            var warehouseIds = balances.Where(b => b.WarehouseId.HasValue).Select(b => b.WarehouseId!.Value).Distinct().ToArray();
+            var activeWarehouses = await _dbContext.Warehouses.AsNoTracking()
+                .Where(w => w.TenantId == tenantId && w.BranchId == sale.BranchId && w.DeletedAt == null && w.IsActive && w.Type == "STANDARD" && warehouseIds.Contains(w.Id))
+                .Select(w => w.Id).ToListAsync(cancellationToken);
+            var balance = balances.FirstOrDefault(b => b.WarehouseId.HasValue && activeWarehouses.Contains(b.WarehouseId.Value) &&
+                b.AvailableQuantity - b.LegacyInTransferQuantity - b.LegacyInConditionalQuantity >= lineQty);
+            // A legacy balance without warehouse is usable only if it is the sole
+            // matching balance. Its exact identity is preserved in the ledger.
+            if (balance == null && balances.Count == 1 && !balances[0].WarehouseId.HasValue)
+                balance = balances[0];
             if (balance is null)
-                throw new InvalidOperationException("Saldo de estoque não encontrado para um item da venda.");
+                throw new InvalidOperationException("Nenhum depósito elegível possui saldo suficiente para o produto e variante.");
 
             var available = balance.PhysicalQuantity
                 - balance.ReservedQuantity
                 - balance.LegacyInTransferQuantity
                 - balance.LegacyInConditionalQuantity
-                - balance.BlockedQuantity;
+                - balance.BlockedQuantity - balance.QuarantineQuantity;
 
             if (available < lineQty)
                 throw new InvalidOperationException("Estoque insuficiente para finalizar a venda.");
@@ -424,6 +439,16 @@ FOR UPDATE")
                 TenantId = tenantId,
                 BranchId = sale.BranchId,
                 ProductId = productId,
+                ProductVariantId = variantId,
+                WarehouseId = balance.WarehouseId,
+                ReservedBefore = balance.ReservedQuantity,
+                ReservedAfter = balance.ReservedQuantity,
+                BlockedBefore = balance.BlockedQuantity,
+                BlockedAfter = balance.BlockedQuantity,
+                QuarantineBefore = balance.QuarantineQuantity,
+                QuarantineAfter = balance.QuarantineQuantity,
+                PostingId = $"sale_{sale.Id}_{balance.Id}",
+                SourceModule = "pdv",
                 PhysicalDelta = -lineQty,
                 PhysicalBefore = before,
                 PhysicalAfter = after,
@@ -433,7 +458,7 @@ FOR UPDATE")
                 ValueDelta = totalValueDelta,
                 CostStatus = costStatus,
                 ValuationSource = costSource,
-                MovementType = "sale",
+                MovementType = OticaSaas.Domain.Constants.StockMovementTypes.Sale,
                 ReferenceType = "sale",
                 ReferenceId = sale.Id,
                 Reason = "sale_completed",

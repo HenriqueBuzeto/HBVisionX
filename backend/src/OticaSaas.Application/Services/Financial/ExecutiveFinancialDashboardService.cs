@@ -176,9 +176,7 @@ public sealed class ExecutiveFinancialDashboardService
             goalQuery = goalQuery.Where(g => g.BranchId == branchId.Value);
 
         var targetAmount = await goalQuery.SumAsync(g => g.TargetAmount, cancellationToken);
-        if (targetAmount <= 0) targetAmount = 50000m; // Fallback valor meta padrão
-
-        var percent = Math.Round((currentGross / targetAmount) * 100m, 2);
+        var percent = targetAmount > 0 ? Math.Round((currentGross / targetAmount) * 100m, 2) : 0m;
 
         var daysInMonth = DateTime.DaysInMonth(start.Year, start.Month);
         var currentDay = Math.Min(DateTime.UtcNow.Day, daysInMonth);

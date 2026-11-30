@@ -4,11 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 const change = (file, fn) => fs.writeFileSync(file, fn(fs.readFileSync(file, 'utf8')));
-change('app/api/_proxy/backendAuth.ts', s => s
-  .replace(/import \{ cookies[^}]*\} from ["']next\/headers["'];/, 'import { cookies } from "next/headers";')
-  .replace(/export function getAccessTokenFromCookies\(requestHeaders\?: Headers\): string \| null/, 'export async function getAccessTokenFromCookies(requestHeaders?: Headers): Promise<string | null>')
-  .replace(/const jar = [^;]*cookies\(\)[^;]*;/, 'const jar = await cookies();')
-  .replace(/^.*@next-codemod-error.*\n/gm, ''));
+// The codemod can emit an obsolete UnsafeUnwrappedCookies assertion.
+// Rebuild this small helper from the original, audited source rather than editing its assertion.
+const originalAuth = require('node:child_process').execFileSync('git', ['show', 'HEAD:app/api/_proxy/backendAuth.ts'], {encoding:'utf8'});
+fs.writeFileSync('app/api/_proxy/backendAuth.ts', originalAuth
+  .replace('export function getAccessTokenFromCookies(requestHeaders?: Headers): string | null', 'export async function getAccessTokenFromCookies(requestHeaders?: Headers): Promise<string | null>')
+  .replace('const jar = cookies();', 'const jar = await cookies();'));
 change('lib/auth/sessionCookies.ts', s => s
   .replace(/export function (setCsrfCookie|setAuthCookies|setPermissionsCookie|clearPermissionsCookie|clearAuthCookies)\(/g, 'export async function $1(')
   .replace(/const jar = cookies\(\);/g, 'const jar = await cookies();'));
