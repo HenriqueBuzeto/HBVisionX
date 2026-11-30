@@ -374,6 +374,9 @@ public class CustomerCreditEngineService
         Guid receivableId,
         CancellationToken cancellationToken = default)
     {
+        await using var transaction = _context.Database.IsRelational() && _context.Database.CurrentTransaction == null
+            ? await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+            : null;
         var reservation = await _context.CustomerCreditReservations
             .FirstOrDefaultAsync(r => r.TenantId == tenantId && r.Id == reservationId, cancellationToken);
 
@@ -392,6 +395,14 @@ public class CustomerCreditEngineService
         if (reservation.Status != CreditReservationStatus.ACTIVE)
             throw new InvalidOperationException($"Cannot convert reservation in status '{reservation.Status}'.");
 
+        var receivable = await _context.FinancialReceivables.AsNoTracking()
+            .SingleOrDefaultAsync(r => r.TenantId == tenantId && r.Id == receivableId
+                && r.CustomerId == reservation.CustomerId && r.DeletedAt == null, cancellationToken);
+        if (receivable == null || (reservation.BranchId.HasValue && receivable.BranchId != reservation.BranchId.Value)
+            || receivable.Status.ToUpperInvariant() is "CANCELED" or "CANCELLED" or "PAID"
+            || receivable.Amount != reservation.ReservedAmount || receivable.PaidAmount != 0m)
+            throw new InvalidOperationException("Receivable does not match the active credit reservation.");
+
         reservation.Status = CreditReservationStatus.CONVERTED;
         reservation.ConvertedAt = DateTimeOffset.UtcNow;
         reservation.ConvertedReceivableId = receivableId;
@@ -400,6 +411,7 @@ public class CustomerCreditEngineService
 
         // Recompõe exposição sem dupla contagem
         await RebuildExposureAsync(tenantId, reservation.CustomerId, cancellationToken);
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
     }
 
     /// <summary>
