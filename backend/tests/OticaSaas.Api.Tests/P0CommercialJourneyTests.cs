@@ -126,6 +126,18 @@ public sealed class P0CommercialJourneyTests : PostgresTestBase
             Assert.Equal(60m,(await db.SaleItems.SingleAsync(i=>i.SaleId==saleId)).TotalCostSnapshot);
             Assert.Equal(2,await db.StockMovements.CountAsync(m=>m.ReferenceId==saleId && m.PhysicalDelta<0));
         }
+        // Independent stock fixture: validate the dashboard against every commitment,
+        // not just the zero balance produced by the sale.
+        using (var db = CreateContext())
+        {
+            var extraProductId = Guid.NewGuid();
+            db.Products.Add(new Product { Id=extraProductId, TenantId=tenantId, Name="Stock KPI fixture", Sku=slug+"-kpi", ProductType="accessory", Price=10m });
+            db.StockBalances.Add(new StockBalance { Id=Guid.NewGuid(), TenantId=tenantId, BranchId=branchId,
+                WarehouseId=warehouseId, ProductId=extraProductId, PhysicalQuantity=100m, ReservedQuantity=10m,
+                BlockedQuantity=5m, QuarantineQuantity=5m, LegacyInTransferQuantity=10m, LegacyInConditionalQuantity=5m,
+                AverageCost=2m, CostStatus="FINAL" });
+            await db.SaveChangesAsync();
+        }
         foreach(var section in new[]{"visao-geral","comercial","filiais","estoque","financeiro","forecast","laboratorio","operacoes","clientes","metas","alertas"})
         {
             var dashboard=await ReadSuccessAsync(await client.GetAsync($"/dashboard/executive/{section}?branchId={branchId}"),"dashboard "+section);
@@ -134,6 +146,13 @@ public sealed class P0CommercialJourneyTests : PostgresTestBase
             Assert.NotEmpty(dashboard.GetProperty("metrics").EnumerateArray());
             if(section=="comercial")
                 Assert.Equal(180m,dashboard.GetProperty("metrics").EnumerateArray().Single(m=>m.GetProperty("key").GetString()=="revenue").GetProperty("value").GetDecimal());
+            if(section=="estoque")
+            {
+                var metrics=dashboard.GetProperty("metrics").EnumerateArray().ToDictionary(m=>m.GetProperty("key").GetString()!,m=>m.GetProperty("value"));
+                Assert.Equal(100m,metrics["physical"].GetDecimal());
+                Assert.Equal(65m,metrics["available"].GetDecimal());
+                Assert.Equal(10m,metrics["reserved"].GetDecimal());
+            }
             Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync($"/dashboard/executive/{section}?branchId={otherBranch}")).StatusCode);
         }
         await ReadSuccessAsync(await client.PostAsJsonAsync($"/sales/{saleId}/cancel",
