@@ -893,6 +893,18 @@ export function PdvWorkspace({
     (modeConfig.requiresCashSession !== false && (Boolean(cashSessionError) || !state.backend.cashSessionId || !state.branch.id)) ||
     commercialContext?.canSell === false;
 
+  const ensureDiscountDraft = async () => {
+    const draftId=state.backend.saleId??crypto.randomUUID();
+    const idempotencyKey=state.backend.idempotencyKey??`pdv_${draftId}`;
+    const validId=(v?:string|null)=>v&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)?v:null;
+    if(!state.backend.cashSessionId || !validId(state.branch.id))throw new Error("Abra o caixa e selecione uma filial.");
+    const res=await fetch("/api/sales/draft",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({draftId,branchId:state.branch.id,cashSessionId:state.backend.cashSessionId,customerId:validId(state.customer?.id),sellerProfileId:validId(state.operator?.sellerProfileId),notes:customerNotes})});
+    const payload=await res.json().catch(()=>null);
+    if(!res.ok || payload?.status!=="draft")throw new Error(payload?.message??"Não foi possível preparar a venda.");
+    setState(prev=>({...prev,backend:{...prev.backend,saleId:draftId,idempotencyKey}}));
+    return draftId;
+  };
+
   const handleApproveDiscount = async (data: {
     managerIdentifier: string;
     password: string;
@@ -910,7 +922,7 @@ export function PdvWorkspace({
           managerIdentifier: data.managerIdentifier,
           password: data.password,
           reason: data.reason,
-          saleId: state.backend.saleId || null,
+          saleId: await ensureDiscountDraft(),
           discountTableRuleId: d.discountRuleId || null,
           discountTableId: d.discountTableId || null,
           discountAmount: d.discountValue || null,
@@ -955,7 +967,7 @@ export function PdvWorkspace({
           managerIdentifier: data.managerIdentifier,
           password: data.password,
           reason: data.reason,
-          saleId: state.backend.saleId || null,
+          saleId: await ensureDiscountDraft(),
           discountTableRuleId: d.discountRuleId || null,
           discountTableId: d.discountTableId || null,
           discountAmount: d.discountValue || null,

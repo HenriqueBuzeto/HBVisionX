@@ -313,19 +313,30 @@ public sealed class SalesController : ControllerBase
             var priceDecision = await engine.EvaluateAsync(tenantId, actor, Permissions.Sales.PriceOverride, EnforcementMode.Enforced, cancellationToken);
             if (!priceDecision.Allowed || priceDecision.ShadowModeWouldDeny) return Forbid();
         }
-        if (request.DiscountApprovedByUserId.HasValue || request.DiscountRuleId.HasValue)
-            return BadRequest(new { message = "Aprovação e regra de desconto devem ser verificadas no servidor." });
-        if (request.DiscountPercentage > 0)
+        var lineTotal=decimal.Round(request.Quantity*request.UnitPrice,2,MidpointRounding.AwayFromZero);
+        var discountValue=decimal.Round(lineTotal*request.DiscountPercentage/100m,2,MidpointRounding.AwayFromZero);
+        string? source=null; Guid? approvedBy=null; Guid? ruleId=null;
+        if(request.DiscountRuleId.HasValue)
         {
-            var apply = await engine.EvaluateAsync(tenantId, actor, Permissions.Sales.DiscountApply, EnforcementMode.Enforced, cancellationToken);
-            var over = await engine.EvaluateAsync(tenantId, actor, Permissions.Sales.DiscountOverride, EnforcementMode.Enforced, cancellationToken);
-            var policy = HttpContext.RequestServices.GetRequiredService<IPolicyEngine>();
-            var decision = await policy.EvaluateSalesDiscountAsync(tenantId, actor, request.DiscountPercentage,
-                apply.Allowed && !apply.ShadowModeWouldDeny, over.Allowed && !over.ShadowModeWouldDeny, cancellationToken);
-            if (!decision.Allowed) return Forbid();
+            if(sale.SellerUserId!=actor)return Forbid();
+            var apply=await engine.EvaluateAsync(tenantId,actor,Permissions.Sales.DiscountApply,EnforcementMode.Enforced,cancellationToken);
+            if(!apply.Allowed||apply.ShadowModeWouldDeny)return Forbid();
+            var resolver=HttpContext.RequestServices.GetRequiredService<DiscountResolverService>();
+            var effective=(await resolver.ResolveAsync(tenantId,new DiscountResolverRequest{CustomerId=sale.CustomerId},cancellationToken)).EffectiveDiscount;
+            if(effective==null || effective.DiscountRuleId!=request.DiscountRuleId || !await SaleDiscountEvidence.CheckAsync(_dbContext,sale,product,effective,request.DiscountApprovedByUserId,lineTotal,discountValue,cancellationToken))
+                return BadRequest(new{message="Regra ou aprovação de desconto inválida para o item."});
+            source=effective.Source;ruleId=effective.DiscountRuleId;approvedBy=request.DiscountApprovedByUserId;
         }
-        var lineTotal = decimal.Round(request.Quantity * request.UnitPrice, 2, MidpointRounding.AwayFromZero);
-        var discountValue = decimal.Round(lineTotal * request.DiscountPercentage / 100m, 2, MidpointRounding.AwayFromZero);
+        else if(request.DiscountApprovedByUserId.HasValue)return BadRequest(new{message="Aprovação sem regra."});
+        else if(request.DiscountPercentage>0)
+        {
+            var apply=await engine.EvaluateAsync(tenantId,actor,Permissions.Sales.DiscountApply,EnforcementMode.Enforced,cancellationToken);
+            var over=await engine.EvaluateAsync(tenantId,actor,Permissions.Sales.DiscountOverride,EnforcementMode.Enforced,cancellationToken);
+            var policy=HttpContext.RequestServices.GetRequiredService<IPolicyEngine>();
+            var decision=await policy.EvaluateSalesDiscountAsync(tenantId,actor,request.DiscountPercentage,apply.Allowed&&!apply.ShadowModeWouldDeny,over.Allowed&&!over.ShadowModeWouldDeny,cancellationToken);
+            if(!decision.Allowed)return Forbid();
+            source="manual";approvedBy=actor;
+        }
 
         var saleItem = new SaleItem
         {
@@ -339,11 +350,11 @@ public sealed class SalesController : ControllerBase
             Quantity = request.Quantity,
             UnitPrice = request.UnitPrice,
             LineTotal = lineTotal - discountValue,
-            DiscountSource = request.DiscountPercentage > 0 ? "manual" : null,
-            DiscountRuleId = null,
+            DiscountSource = source,
+            DiscountRuleId = ruleId,
             DiscountPercentage = request.DiscountPercentage,
             DiscountValue = discountValue,
-            DiscountApprovedByUserId = request.DiscountPercentage > 0 ? actor : null,
+            DiscountApprovedByUserId = approvedBy,
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
         };

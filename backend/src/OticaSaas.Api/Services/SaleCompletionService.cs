@@ -340,16 +340,12 @@ FOR UPDATE")
                 "Remova o desconto dos itens antes de finalizar a venda ou entre em contato com o administrador.");
         }
 
-        // Verificar se a regra ainda é a mesma
-        foreach (var item in itemsWithDiscount)
+        foreach(var item in itemsWithDiscount)
         {
-            if (item.DiscountRuleId != resolverResult.EffectiveDiscount.DiscountRuleId)
-            {
-                throw new InvalidOperationException(
-                    $"A regra de desconto aplicada mudou. " +
-                    $"Regra armazenada: {item.DiscountRuleId}, Regra atual: {resolverResult.EffectiveDiscount.DiscountRuleId}. " +
-                    $"Remova o desconto do item antes de finalizar a venda.");
-            }
+            var product=await _dbContext.Products.AsNoTracking().SingleOrDefaultAsync(p=>p.TenantId==tenantId&&p.Id==item.ProductId&&p.DeletedAt==null,cancellationToken);
+            if(product==null || item.DiscountRuleId!=resolverResult.EffectiveDiscount.DiscountRuleId ||
+                !await SaleDiscountEvidence.CheckAsync(_dbContext,sale,product,resolverResult.EffectiveDiscount,item.DiscountApprovedByUserId,item.LineTotal+item.DiscountValue,item.DiscountValue,cancellationToken))
+                throw new InvalidOperationException("Regra ou aprovação de desconto expirou ou foi alterada.");
         }
     }
 
