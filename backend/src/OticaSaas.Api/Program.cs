@@ -390,6 +390,51 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+// Explicit release operation: never run production DDL from a web request or replica startup.
+if (args.Contains("--apply-release-migrations"))
+{
+    var expectedHost = Environment.GetEnvironmentVariable("RELEASE_DB_HOST");
+    var expectedDatabase = Environment.GetEnvironmentVariable("RELEASE_DB_NAME");
+    var target = new NpgsqlConnectionStringBuilder(connectionString);
+    if (string.IsNullOrWhiteSpace(expectedHost) || string.IsNullOrWhiteSpace(expectedDatabase)
+        || !string.Equals(target.Host, expectedHost, StringComparison.OrdinalIgnoreCase)
+        || !string.Equals(target.Database, expectedDatabase, StringComparison.Ordinal)
+        || target.Host.Contains("-pooler", StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException("Release migration target must be explicitly verified and use a direct connection.");
+    if (!app.Environment.IsDevelopment() && target.SslMode != SslMode.VerifyFull)
+        throw new InvalidOperationException("Release migration requires SSL Mode=VerifyFull.");
+
+    await using var releaseScope = app.Services.CreateAsyncScope();
+    var db = releaseScope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var logger = releaseScope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("ReleaseMigration");
+    await db.Database.OpenConnectionAsync();
+    try
+    {
+        // Session advisory lock covers both EF migrations and the canonical seed.
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_lock(7483921056712301)");
+        try
+        {
+            await db.Database.MigrateAsync();
+            await using var seedTransaction = await db.Database.BeginTransactionAsync();
+            await PermissionCatalogSeed.SeedPermissionsAsync(db, logger, CancellationToken.None);
+            await seedTransaction.CommitAsync();
+            if ((await db.Database.GetPendingMigrationsAsync()).Any())
+                throw new InvalidOperationException("Release migration left pending migrations.");
+            logger.LogInformation("Release migrations and permission catalog completed.");
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_unlock(7483921056712301)");
+        }
+    }
+    finally
+    {
+        await db.Database.CloseConnectionAsync();
+    }
+    return;
+}
+
+
 if (app.Environment.IsDevelopment())
 {
     var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("HttpTiming");
@@ -424,6 +469,13 @@ await using (var scope = app.Services.CreateAsyncScope())
         await db.Database.MigrateAsync();
         await PermissionCatalogSeed.SeedPermissionsAsync(db,logger,CancellationToken.None);
         logger.LogInformation("EF migration chain applied and permission catalog seeded.");
+    }
+
+    if (app.Environment.IsProduction() || app.Environment.IsStaging())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if ((await db.Database.GetPendingMigrationsAsync()).Any())
+            throw new InvalidOperationException("Database schema is behind this release. Run the explicit release migration before starting the API.");
     }
 
     var options = scope.ServiceProvider.GetRequiredService<IOptions<DemoDataOptions>>().Value;
