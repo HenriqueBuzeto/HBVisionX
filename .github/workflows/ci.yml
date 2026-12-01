@@ -160,3 +160,43 @@ jobs:
             /tmp/p0-web.log
           if-no-files-found: ignore
           retention-days: 3
+
+  release-container:
+    name: Release container and migration rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: release-ci-only
+          POSTGRES_DB: hbvisionx_release_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build non-root release image
+        run: docker build -f backend/Dockerfile -t hbvisionx-release:ci .
+      - name: Rehearse migration against disposable PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          migrate() {
+            docker run --rm --network host \
+              -e ASPNETCORE_ENVIRONMENT=Development \
+              -e DemoData__Enabled=false \
+              -e RELEASE_DB_HOST=127.0.0.1 \
+              -e RELEASE_DB_NAME=hbvisionx_release_ci \
+              -e 'ConnectionStrings__DefaultConnection=Host=127.0.0.1;Port=5432;Database=hbvisionx_release_ci;Username=postgres;Password=release-ci-only' \
+              -e Jwt__SigningKey=release-rehearsal-only-never-production-2026 \
+              hbvisionx-release:ci --apply-release-migrations
+          }
+          migrate
+          migrate
+          docker image inspect hbvisionx-release:ci --format '{{.Config.User}}' | grep -vE '^(0|root)?$'
