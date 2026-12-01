@@ -41,6 +41,23 @@ if (builder.Environment.IsDevelopment())
 }
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured via environment or user secrets.");
+
+if (builder.Environment.IsProduction() || builder.Environment.IsStaging())
+{
+    var connection = new NpgsqlConnectionStringBuilder(connectionString);
+    if (connection.SslMode != SslMode.VerifyFull)
+        throw new InvalidOperationException("Production and staging database connections require SSL Mode=VerifyFull.");
+    var jwtKey = builder.Configuration["Jwt:SigningKey"];
+    if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32
+        || jwtKey.Contains("PLEASE_CHANGE_ME", StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException("A strong JWT signing key must be provided by the secret store.");
+    if (string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Issuer"]) ||
+        string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Audience"]))
+        throw new InvalidOperationException("JWT issuer and audience must be configured.");
+}
+
 
 // SEGURANÇA ESTRITA MULTI-TENANT: Fail Fast em Produção se chaves de Fallback/Demo de Tenant forem configuradas
 if (builder.Environment.IsProduction())
@@ -60,7 +77,7 @@ dataSourceBuilder.EnableDynamicJson();
 var dataSource = dataSourceBuilder.Build();
 builder.Services.AddSingleton(dataSource);
 
-builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Information);
+builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", builder.Environment.IsDevelopment() ? LogLevel.Information : LogLevel.Warning);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
