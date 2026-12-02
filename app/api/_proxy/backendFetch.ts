@@ -34,11 +34,15 @@ type FetchBackendRawInput = {
 };
 
 function getBackendBaseUrl() {
-  return (
-    process.env.BACKEND_API_URL ||
-    process.env.NEXT_PUBLIC_API_URL ||
-    "http://localhost:7000"
-  );
+  const configured = process.env.BACKEND_INTERNAL_URL || process.env.BACKEND_API_URL;
+  if (!configured && process.env.VERCEL === "1") {
+    throw new Error("Backend service binding is missing.");
+  }
+  const url = new URL(configured || "http://localhost:7000");
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    throw new Error("Invalid backend service URL.");
+  }
+  return url.toString().replace(/\/+$/, "");
 }
 
 function parseJwt(token: string) {
