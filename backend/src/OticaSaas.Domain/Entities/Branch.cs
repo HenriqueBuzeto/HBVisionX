@@ -1,6 +1,6 @@
 namespace OticaSaas.Domain.Entities;
 
-public class Branch : BaseEntity
+public class Branch : BaseEntity, OticaSaas.Domain.Common.ITenantScopedEntity
 {
     public Guid TenantId { get; set; }
     public string Name { get; set; } = string.Empty;

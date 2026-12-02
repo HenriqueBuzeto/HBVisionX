@@ -97,7 +97,7 @@ public sealed class PhaseBandCTests
     }
 
     [Fact]
-    public async Task AuthorizationHandler_ShadowMode_AllowsExecutionAndPersistsAudit()
+    public async Task AuthorizationHandler_ShadowMode_DeniesExecutionAndPersistsAudit()
     {
         using var db = CreateInMemoryDbContext();
         var tenantId = Guid.NewGuid();
@@ -142,20 +142,20 @@ public sealed class PhaseBandCTests
 
         await handler.HandleAsync(authContext);
 
-        Assert.True(authContext.HasSucceeded);
-        Assert.False(authContext.HasFailed);
+        Assert.False(authContext.HasSucceeded);
+        Assert.True(authContext.HasFailed);
 
         // Validar persistência do evento de auditoria em modo Shadow
         var auditEvent = await db.SecurityAuditEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId);
         Assert.NotNull(auditEvent);
-        Assert.Equal("SHADOW_PERMISSION_DENIED", auditEvent.EventName);
-        Assert.Equal("warning", auditEvent.Severity);
+        Assert.Equal("PERMISSION_DENIED", auditEvent.EventName);
+        Assert.Equal("critical", auditEvent.Severity);
 
         using var jsonDoc = JsonDocument.Parse(auditEvent.Details!);
         var root = jsonDoc.RootElement;
         Assert.Equal(Permissions.Sales.Cancel, root.GetProperty("PermissionKey").GetString());
-        Assert.Equal("SHADOW", root.GetProperty("Mode").GetString());
-        Assert.Equal("WOULD_DENY", root.GetProperty("Result").GetString());
+        Assert.Equal("ENFORCED", root.GetProperty("Mode").GetString());
+        Assert.Equal("DENIED", root.GetProperty("Result").GetString());
     }
 
     #endregion
@@ -294,6 +294,10 @@ public sealed class PhaseBandCTests
         var branchA = Guid.NewGuid();
         var branchB = Guid.NewGuid();
 
+        db.Branches.AddRange(new Branch { Id=branchA,TenantId=tenantId,Name="A" },new Branch { Id=branchB,TenantId=tenantId,Name="B" });
+        db.Users.Add(new User { Id=sellerId,TenantId=tenantId,PrimaryBranchId=branchA,Name="Seller",Email="seller@example.invalid",PasswordHash="test",Status="active" });
+        await db.SaveChangesAsync();
+
         var branchAccess = new BranchAccessService(db);
         var resolver = new SalesScopeResolver(branchAccess);
 
@@ -320,7 +324,8 @@ public sealed class PhaseBandCTests
         // 3. TENANT Scope
         var tenantFilter = await resolver.BuildScopeFilterAsync(tenantId, sellerId, branchA, DataScopeType.Tenant);
         var tenantResults = salesList.Where(tenantFilter).ToList();
-        Assert.Equal(3, tenantResults.Count);
+        Assert.Equal(2, tenantResults.Count);
+        Assert.DoesNotContain(tenantResults,s=>s.BranchId==branchB);
         Assert.DoesNotContain(tenantResults, s => s.TenantId != tenantId);
     }
 

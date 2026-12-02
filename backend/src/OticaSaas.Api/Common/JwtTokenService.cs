@@ -14,7 +14,7 @@ public sealed class JwtTokenService
         _configuration = configuration;
     }
 
-    public (string token, DateTimeOffset expiresAt) CreateAccessToken(Guid userId, Guid tenantId, string email, string? role = null)
+    public (string token, DateTimeOffset expiresAt) CreateAccessToken(Guid userId, Guid tenantId, string email, string? role = null, bool mfaVerified = false)
     {
         var issuer = _configuration["Jwt:Issuer"] ?? "OticaSaas";
         var audience = _configuration["Jwt:Audience"] ?? "OticaSaas";
@@ -37,6 +37,8 @@ public sealed class JwtTokenService
         {
             claims.Add(new("role", role));
         }
+
+        if (mfaVerified) claims.Add(new("mfa_verified", "true"));
 
         var jwt = new JwtSecurityToken(
             issuer: issuer,
@@ -87,6 +89,11 @@ public sealed class JwtTokenService
 
     public static string CreateRefreshToken()
     {
-        return Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+        return Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+    }
+
+    public static string HashRefreshToken(string token)
+    {
+        return "sha256:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(token))).ToLowerInvariant();
     }
 }

@@ -1,0 +1,67 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+
+const api="http://127.0.0.1:7000", web="http://localhost:3000";
+const slug="browser-"+randomUUID().replaceAll("-","");
+const password="Browser-CI!"+randomUUID();
+const signup=await fetch(api+"/auth/signup-v2",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({tradeName:"Browser CI",legalName:"Browser CI Ltda",cnpj:"11222333000181",domainSlug:slug,firstName:"Browser",lastName:"CI",secondaryEmail:slug+"@example.invalid",password,planCode:"starter",acceptTerms:true})});
+assert.equal(signup.status,200,"Signup failed on real API");
+const identity=(await signup.json()).data.auth.user;
+const browser=await chromium.launch({headless:true});
+try{
+  const context=await browser.newContext();
+  const page=await context.newPage();
+  await page.goto(web+"/dashboard");
+  await page.waitForURL(/\/login(?:[/?]|$)/);
+  await page.locator('input[type=email]:visible').fill(identity.email);
+  await page.locator('input[type=password]:visible').fill("Incorrect-CI-password!");
+  const wrong=page.waitForResponse(r=>r.url().endsWith("/api/auth/login"));
+  await page.getByRole("button",{name:"Entrar",exact:true}).click();
+  assert.equal((await wrong).status(),401);
+  await page.locator('input[type=password]:visible').fill(password);
+  const login=page.waitForResponse(r=>r.url().endsWith("/api/auth/login"));
+  await page.getByRole("button",{name:"Entrar",exact:true}).click();
+  assert.equal((await login).status(),200);
+  await page.waitForURL(/\/dashboard(?:[/?]|$)/,{timeout:45000});
+  const me=await context.request.get(web+"/api/auth/me");
+  assert.equal(me.status(),200);
+  const current=(await me.json()).data;
+  assert.equal(current.tenantId,identity.tenantId);
+  assert.equal(current.id,identity.id);
+  const cookies=await context.cookies();
+  const access=cookies.find(c=>c.name==="__Host-access_token");
+  const refresh=cookies.find(c=>c.name==="__Host-refresh_token");
+  for(const cookie of [access,refresh]){
+    assert.ok(cookie?.httpOnly,"Session credential must be HttpOnly");
+    assert.equal(cookie.secure,true);
+    assert.equal(cookie.path,"/");
+    assert.equal(cookie.sameSite,"Lax");
+  }
+  const renewed=await context.request.post(web+"/api/auth/refresh");
+  assert.equal(renewed.status(),200,"Browser refresh failed");
+  const rotated=(await context.cookies()).find(c=>c.name==="__Host-refresh_token");
+  assert.ok(rotated?.value && rotated.value!==refresh.value,"Refresh credential must rotate");
+  const replay=await fetch(api+"/auth/refresh",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({refreshToken:refresh.value})});
+  assert.equal(replay.status,401,"Consumed credential must not be reusable");
+  const renewedMe=await context.request.get(web+"/api/auth/me");
+  assert.equal(renewedMe.status(),200);
+  assert.equal((await renewedMe.json()).data.id,identity.id);
+  const forged=await context.request.get(web+"/api/auth/me",{headers:{"X-Tenant-Id":randomUUID()}});
+  assert.equal(forged.status(),200);
+  assert.equal((await forged.json()).data.tenantId,identity.tenantId);
+  const effective=await context.request.get(web+"/api/auth/me/effective-access");
+  assert.equal(effective.status(),200);
+  const dashboard=await context.request.get(web+"/api/dashboard/executive/visao-geral");
+  assert.equal(dashboard.status(),200);
+  const result=await dashboard.json();
+  assert.ok(Array.isArray(result.metrics));
+  assert.equal(result.metrics.find(m=>m.key==="sales")?.value,0);
+  assert.equal((await context.request.post(web+"/api/auth/logout")).status(),200);
+  const revoked=await fetch(api+"/auth/refresh",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({refreshToken:rotated.value})});
+  assert.equal(revoked.status,401,"Logout must revoke refresh credential in PostgreSQL");
+  assert.equal((await context.request.get(web+"/api/auth/me")).status(),401);
+  await page.goto(web+"/dashboard");
+  await page.waitForURL(/\/login(?:[/?]|$)/);
+  console.log("PASS: browser login, invalid password, HTTP-only cookies, forged tenant, effective access, live dashboard, logout.");
+}finally{await browser.close();}

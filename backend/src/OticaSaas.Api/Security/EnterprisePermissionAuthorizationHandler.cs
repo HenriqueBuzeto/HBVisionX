@@ -58,22 +58,14 @@ public sealed class EnterprisePermissionAuthorizationHandler : AuthorizationHand
             return;
         }
 
-        // Ler modo operacional centralizado: default = Shadow Mode
-        var modeStr = _configuration["Security:EnforcementMode"] ?? "Shadow";
-        var mode = Enum.TryParse<EnforcementMode>(modeStr, true, out var parsed) ? parsed : EnforcementMode.Shadow;
-
-        var decision = await _engine.EvaluateAsync(tenantId, userId, requirement.PermissionCode, mode, http.RequestAborted);
+        // HTTP authorization is always enforced. Shadow evaluations may be used
+        // for diagnostics, never to authorize an actual request.
+        var decision = await _engine.EvaluateAsync(tenantId, userId, requirement.PermissionCode, EnforcementMode.Enforced, http.RequestAborted);
 
         if (decision.ShadowModeWouldDeny)
         {
-            _logger.LogWarning("[SHADOW_SECURITY_EVENT] Tenant {TenantId} User {UserId} would be DENIED on {Permission}. Reason: {Reason}",
-                tenantId, userId, requirement.PermissionCode, decision.Reason);
-
-            await RecordShadowAuditLogAsync(http, tenantId, userId, requirement.PermissionCode, decision.Reason);
-
-            // Em Shadow Mode a requisição segue normalmente sem interrupção
             http.Items["access.decision"] = decision;
-            context.Succeed(requirement);
+            context.Fail();
             return;
         }
 

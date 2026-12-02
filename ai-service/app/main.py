@@ -1,5 +1,4 @@
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from routers import customer_ai, crm_ai, campaign_ai
 from core.config import settings
 from core.logging import setup_logging
@@ -12,17 +11,9 @@ app = FastAPI(
     title="Otica AI Service",
     description="AI-powered CRM and post-sales automation service for optical stores",
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc"
-)
-
-# CORS middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # Configure appropriately for production
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None
 )
 
 # Include routers
@@ -40,7 +31,7 @@ async def root():
     return {
         "service": "Otica AI Service",
         "version": "1.0.0",
-        "docs": "/docs"
+        "status": "ready"
     }
 
 if __name__ == "__main__":

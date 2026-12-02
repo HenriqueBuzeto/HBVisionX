@@ -4,8 +4,9 @@ import { readEntityFile, writeEntityFile, createAuditEntry } from "@/app/api/_re
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string; attachmentId: string } }
+  props: { params: Promise<{ id: string; attachmentId: string }> }
 ) {
+  const params = await props.params;
   try {
     const { id: productId, attachmentId } = params;
     if (!productId || !attachmentId) {

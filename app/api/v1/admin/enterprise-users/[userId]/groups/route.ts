@@ -1,7 +1,8 @@
 import { jsonAction, jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function PUT(request: Request, { params }: { params: { userId: string } }) {
+export async function PUT(request: Request, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const body = await request.json().catch(() => null);
 

@@ -38,12 +38,20 @@ public static class TotpService
 
     public static bool VerifyCodeWithTolerance(string secret, string code)
     {
-        return VerifyCode(secret, code, -1) || VerifyCode(secret, code, 0) || VerifyCode(secret, code, 1);
+        return MatchStep(secret, code, DateTimeOffset.UtcNow).HasValue;
     }
 
-    private static bool VerifyCode(string secret, string code, long stepOffset)
+    public static long? MatchStep(string secret, string code, DateTimeOffset now)
     {
-        if (string.IsNullOrWhiteSpace(code) || code.Length != 6 || !int.TryParse(code, out _))
+        var step = now.ToUnixTimeSeconds() / 30;
+        foreach (var offset in new long[] { 0, -1, 1 })
+            if (VerifyCode(secret, code, step + offset)) return step + offset;
+        return null;
+    }
+
+    private static bool VerifyCode(string secret, string code, long steps)
+    {
+        if (string.IsNullOrWhiteSpace(code) || code.Length != 6 || code.Any(ch => ch < '0' || ch > '9'))
             return false;
 
         byte[] key;
@@ -56,8 +64,7 @@ public static class TotpService
             return false;
         }
 
-        var unixTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var steps = (unixTime / 30) + stepOffset;
+        if (key.Length < 16) return false;
         byte[] challenge = BitConverter.GetBytes(steps);
         if (BitConverter.IsLittleEndian)
         {
@@ -77,7 +84,7 @@ public static class TotpService
 
         int otp = binary % 1000000;
         string otpString = otp.ToString().PadLeft(6, '0');
-        return otpString == code;
+        return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(otpString), Encoding.ASCII.GetBytes(code));
     }
 
     private static byte[] Base32Decode(string input)

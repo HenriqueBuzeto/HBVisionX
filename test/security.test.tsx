@@ -8,6 +8,12 @@ import { PermissionGate } from '@/components/security/PermissionGate';
 import { RouteGuard } from '@/components/security/RouteGuard';
 import * as apiFetchModule from '@/lib/apiFetch';
 
+// O SecurityProvider precisa da identidade autenticada; isolamos somente essa dependência.
+const authState = vi.hoisted(() => ({ userId: 'usr-2' as string | null, loading: false }));
+vi.mock('@/components/providers/AuthProvider', () => ({
+  useAuth: () => ({ user: authState.userId ? { userId: authState.userId } : null, loading: authState.loading, authenticated: !!authState.userId }),
+}));
+
 // Mock do next/navigation
 const mockPush = vi.fn();
 const mockBack = vi.fn();
@@ -26,6 +32,8 @@ vi.mock('@/lib/apiFetch', () => ({
 describe('Frontend Security & Authorization Suite', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    authState.userId = 'usr-2';
+    authState.loading = false;
   });
 
   const mockAccessDataDirector: EffectiveAccessData = {
@@ -99,6 +107,7 @@ describe('Frontend Security & Authorization Suite', () => {
     });
 
     it('deve conceder ALLOW institucional em qualquer chave para Diretor do Tenant', async () => {
+      authState.userId = 'usr-1';
       vi.mocked(apiFetchModule.apiFetch).mockResolvedValueOnce({ data: mockAccessDataDirector });
 
       function TestDirectorComponent() {
@@ -122,6 +131,38 @@ describe('Frontend Security & Authorization Suite', () => {
         expect(screen.getByTestId('is-director')).toHaveTextContent('SIM');
       });
       expect(screen.getByTestId('can-any-critical')).toHaveTextContent('ALLOW');
+    });
+  });
+
+  describe('P0 — isolamento do snapshot', () => {
+    function Probe() {
+      const s = useSecurity();
+      return <div>
+        <span data-testid="snapshot-user">{s.user?.id ?? 'none'}</span>
+        <span data-testid="snapshot-branches">{s.getAllowedBranches().length}</span>
+        <span data-testid="snapshot-permission">{s.can('sales.create') ? 'ALLOW' : 'DENY'}</span>
+        <span data-testid="snapshot-error">{s.error ? 'ERROR' : 'OK'}</span>
+      </div>;
+    }
+
+    it('nega snapshot pertencente a outra identidade', async () => {
+      vi.mocked(apiFetchModule.apiFetch).mockResolvedValueOnce({ data: mockAccessDataDirector });
+      render(<SecurityProvider><Probe /></SecurityProvider>);
+      await waitFor(() => expect(screen.getByTestId('snapshot-error')).toHaveTextContent('ERROR'));
+      expect(screen.getByTestId('snapshot-user')).toHaveTextContent('none');
+      expect(screen.getByTestId('snapshot-permission')).toHaveTextContent('DENY');
+      expect(screen.getByTestId('snapshot-branches')).toHaveTextContent('0');
+    });
+
+    it('revoga imediatamente o acesso após troca de identidade', async () => {
+      vi.mocked(apiFetchModule.apiFetch).mockResolvedValueOnce({ data: mockAccessDataOperator });
+      const view = render(<SecurityProvider><Probe /></SecurityProvider>);
+      await waitFor(() => expect(screen.getByTestId('snapshot-permission')).toHaveTextContent('ALLOW'));
+      authState.userId = null;
+      view.rerender(<SecurityProvider><Probe /></SecurityProvider>);
+      expect(screen.getByTestId('snapshot-permission')).toHaveTextContent('DENY');
+      expect(screen.getByTestId('snapshot-user')).toHaveTextContent('none');
+      expect(screen.getByTestId('snapshot-branches')).toHaveTextContent('0');
     });
   });
 

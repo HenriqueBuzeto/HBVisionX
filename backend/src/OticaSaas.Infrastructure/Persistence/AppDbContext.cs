@@ -1080,26 +1080,18 @@ public class AppDbContext : DbContext, IDiscountResolverDbContext
         var activeTenantId = _currentTenant.TenantId.Value;
 
         var entries = ChangeTracker.Entries()
-            .Where(e => e.State == EntityState.Added || e.State == EntityState.Modified);
-
+            .Where(e => e.State == EntityState.Added || e.State == EntityState.Modified || e.State == EntityState.Deleted);
         foreach (var entry in entries)
         {
-            if (entry.Entity is ITenantScopedEntity tenantScoped)
+            if (entry.Entity is not ITenantScopedEntity tenantScoped) continue;
+
+            var originalTenantId = entry.State == EntityState.Added
+                ? tenantScoped.TenantId
+                : (Guid)entry.Property(nameof(ITenantScopedEntity.TenantId)).OriginalValue!;
+
+            if (tenantScoped.TenantId != activeTenantId || originalTenantId != activeTenantId)
             {
-                if (entry.State == EntityState.Added)
-                {
-                    if (tenantScoped.TenantId != Guid.Empty && tenantScoped.TenantId != activeTenantId)
-                    {
-                        throw new InvalidOperationException($"TENANT_WRITE_VIOLATION: Tentativa de persistir nova entidade '{entry.Entity.GetType().Name}' com TenantId ({tenantScoped.TenantId}) diferente do contexto ativo ({activeTenantId}).");
-                    }
-                }
-                else if (entry.State == EntityState.Modified)
-                {
-                    if (tenantScoped.TenantId != activeTenantId)
-                    {
-                        throw new InvalidOperationException($"TENANT_WRITE_VIOLATION: Tentativa de modificar entidade '{entry.Entity.GetType().Name}' pertencente ao TenantId ({tenantScoped.TenantId}) fora do contexto ativo ({activeTenantId}).");
-                    }
-                }
+                throw new InvalidOperationException($"TENANT_WRITE_VIOLATION: Entidade '{entry.Entity.GetType().Name}' fora do tenant ativo.");
             }
         }
     }

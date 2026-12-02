@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 export async function POST() {
   try {
-    const jar = cookies();
+    const jar = await cookies();
     const names = getAuthCookieNames();
     const refreshToken = jar.get(names.refreshToken)?.value;
 
@@ -20,12 +20,12 @@ export async function POST() {
       }).catch(() => null);
     }
 
-    clearAuthCookies();
-    clearPermissionsCookie();
+    await clearAuthCookies();
+    await clearPermissionsCookie();
     return NextResponse.json({ success: true, data: null }, { status: 200 });
   } catch (err: any) {
-    clearAuthCookies();
-    clearPermissionsCookie();
+    await clearAuthCookies();
+    await clearPermissionsCookie();
     return NextResponse.json({ success: true, data: null }, { status: 200 });
   }
 }

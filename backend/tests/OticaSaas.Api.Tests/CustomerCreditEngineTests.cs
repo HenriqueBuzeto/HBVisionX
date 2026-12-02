@@ -73,6 +73,8 @@ public class CustomerCreditEngineTests
         using (var db = CreateDbContext(dbName))
         {
             var engine = new CustomerCreditEngineService(db, NullLogger<CustomerCreditEngineService>.Instance);
+            db.CustomerCreditProfiles.Add(new CustomerCreditProfile { Id = Guid.NewGuid(), TenantId = tenantId, CustomerId = customerId, ApprovedCreditLimit = 1000m, Status = CreditStatus.ACTIVE });
+            await db.SaveChangesAsync();
             var req = new CreditReservationRequestDto(tenantId, customerId, null, 500.00m, "DRAFT-IDEM", "SAME-KEY-123");
 
             var res1 = await engine.CreateReservationAsync(req);
@@ -95,6 +97,8 @@ public class CustomerCreditEngineTests
         using (var db = CreateDbContext(dbName))
         {
             var engine = new CustomerCreditEngineService(db, NullLogger<CustomerCreditEngineService>.Instance);
+            db.CustomerCreditProfiles.Add(new CustomerCreditProfile { Id = Guid.NewGuid(), TenantId = tenantId, CustomerId = customerId, ApprovedCreditLimit = 1000m, Status = CreditStatus.ACTIVE });
+            await db.SaveChangesAsync();
             var req1 = new CreditReservationRequestDto(tenantId, customerId, null, 500.00m, "DRAFT-1", "CONFLICT-KEY");
             await engine.CreateReservationAsync(req1);
 
@@ -225,5 +229,145 @@ public class CustomerCreditEngineTests
             // Exposição Real Total: 5.500
             Assert.Equal(5500.00m, currentExp + reservedExp);
         }
+    }
+
+    [Fact]
+    public async Task ReservationIdempotency_RejectsOtherCustomerBranchAndDraft()
+    {
+        using var db = CreateDbContext(Guid.NewGuid().ToString());
+        var tenant = Guid.NewGuid();
+        var customer = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        db.CustomerCreditProfiles.Add(new CustomerCreditProfile
+        {
+            Id = Guid.NewGuid(), TenantId = tenant, CustomerId = customer,
+            ApprovedCreditLimit = 1000m, Status = CreditStatus.ACTIVE
+        });
+        await db.SaveChangesAsync();
+        var engine = new CustomerCreditEngineService(db, NullLogger<CustomerCreditEngineService>.Instance);
+        var request = new CreditReservationRequestDto(tenant, customer, branch, 200m, "DRAFT-1", "KEY");
+        var first = await engine.CreateReservationAsync(request);
+        Assert.Equal(first.ReservationId, (await engine.CreateReservationAsync(request)).ReservationId);
+        foreach (var other in new[] {
+            request with { CustomerId = Guid.NewGuid() },
+            request with { BranchId = Guid.NewGuid() },
+            request with { SaleDraftId = "DRAFT-2" }
+        })
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.CreateReservationAsync(other));
+            Assert.Contains("IdempotencyKey conflict", error.Message);
+        }
+        Assert.Single(await db.CustomerCreditReservations.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(CreditStatus.BLOCKED)]
+    [InlineData(CreditStatus.SUSPENDED)]
+    public async Task BlockedProfile_CannotBeOverriddenByOtherRulesOrReserveCredit(CreditStatus status)
+    {
+        using var db = CreateDbContext(Guid.NewGuid().ToString());
+        var tenant = Guid.NewGuid();
+        var customer = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        db.CustomerCreditProfiles.Add(new CustomerCreditProfile
+        {
+            Id = Guid.NewGuid(), TenantId = tenant, CustomerId = customer,
+            ApprovedCreditLimit = 1000m, Status = status, Score = 100
+        });
+        await db.SaveChangesAsync();
+        var engine = new CustomerCreditEngineService(db, NullLogger<CustomerCreditEngineService>.Instance);
+        var evaluation = await engine.EvaluateCreditForOrderAsync(
+            new CustomerCreditEvaluationRequestDto(tenant, customer, branch, 2000m, "CREDIARIO_PROPRIO", "DRAFT", "EVAL"));
+        Assert.Equal(CreditDecision.BLOCKED, evaluation.Decision);
+        Assert.False(evaluation.RequiresApproval);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => engine.CreateReservationAsync(
+            new CreditReservationRequestDto(tenant, customer, branch, 100m, "DRAFT", "RESERVE")));
+        Assert.Empty(await db.CustomerCreditReservations.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ExpiredReservation_CannotBeConverted()
+    {
+        using var db = CreateDbContext(Guid.NewGuid().ToString());
+        var tenant = Guid.NewGuid();
+        var customer = Guid.NewGuid();
+        var reservation = new CustomerCreditReservation
+        {
+            Id = Guid.NewGuid(), TenantId = tenant, CustomerId = customer, CreditProfileId = Guid.NewGuid(),
+            SaleDraftId = "DRAFT", IdempotencyKey = "KEY", ReservedAmount = 100m,
+            Status = CreditReservationStatus.ACTIVE, ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1)
+        };
+        db.CustomerCreditReservations.Add(reservation);
+        await db.SaveChangesAsync();
+        var engine = new CustomerCreditEngineService(db, NullLogger<CustomerCreditEngineService>.Instance);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => engine.ConvertReservationAsync(tenant, reservation.Id, Guid.NewGuid()));
+        Assert.Equal(CreditReservationStatus.ACTIVE, reservation.Status);
+        Assert.Null(reservation.ConvertedReceivableId);
+    }
+
+    [Fact]
+    public async Task NewProfile_DoesNotAutomaticallyGrantCredit()
+    {
+        using var db = CreateDbContext(Guid.NewGuid().ToString());
+        var tenant = Guid.NewGuid();
+        var customer = Guid.NewGuid();
+        var engine = new CustomerCreditEngineService(db, NullLogger<CustomerCreditEngineService>.Instance);
+        var result = await engine.EvaluateCreditForOrderAsync(new CustomerCreditEvaluationRequestDto(
+            tenant, customer, null, 100m, "CREDIARIO_PROPRIO", "DRAFT", "KEY"));
+        Assert.Equal(0m, result.ApprovedLimit);
+        Assert.NotEqual(CreditDecision.APPROVED, result.Decision);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => engine.CreateReservationAsync(
+            new CreditReservationRequestDto(tenant, customer, null, 100m, "DRAFT", "RESERVE")));
+    }
+
+    [Fact]
+    public async Task Exposure_ExcludesBothCanceledSpellingsAndSoftDeletedTitles()
+    {
+        using var db = CreateDbContext(Guid.NewGuid().ToString());
+        var tenant = Guid.NewGuid();
+        var customer = Guid.NewGuid();
+        foreach (var status in new[] { "CANCELED", "CANCELLED", "canceled", "PAID", "OPEN" })
+            db.FinancialReceivables.Add(new FinancialReceivable {
+                Id = Guid.NewGuid(), TenantId = tenant, CustomerId = customer, Amount = 100m, Status = status
+            });
+        db.FinancialReceivables.Add(new FinancialReceivable {
+            Id = Guid.NewGuid(), TenantId = tenant, CustomerId = customer, Amount = 999m, Status = "OPEN", DeletedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+        var engine = new CustomerCreditEngineService(db, NullLogger<CustomerCreditEngineService>.Instance);
+        var exposure = await engine.RebuildExposureAsync(tenant, customer);
+        Assert.Equal(100m, exposure.CurrentExposure);
+        Assert.Equal(0m, exposure.ReservedExposure);
+    }
+
+    [Fact]
+    public async Task ConvertReservation_RejectsUnrelatedOrIncorrectReceivable()
+    {
+        using var db = CreateDbContext(Guid.NewGuid().ToString());
+        var tenant = Guid.NewGuid();
+        var customer = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        db.CustomerCreditProfiles.Add(new CustomerCreditProfile {
+            Id = Guid.NewGuid(), TenantId = tenant, CustomerId = customer,
+            ApprovedCreditLimit = 1000m, Status = CreditStatus.ACTIVE
+        });
+        await db.SaveChangesAsync();
+        var engine = new CustomerCreditEngineService(db, NullLogger<CustomerCreditEngineService>.Instance);
+        var reservation = await engine.CreateReservationAsync(
+            new CreditReservationRequestDto(tenant, customer, branch, 100m, "DRAFT", "KEY"));
+        var wrong = new[] {
+            new FinancialReceivable { Id = Guid.NewGuid(), TenantId = tenant, CustomerId = Guid.NewGuid(), BranchId = branch, Amount = 100m },
+            new FinancialReceivable { Id = Guid.NewGuid(), TenantId = tenant, CustomerId = customer, BranchId = Guid.NewGuid(), Amount = 100m },
+            new FinancialReceivable { Id = Guid.NewGuid(), TenantId = tenant, CustomerId = customer, BranchId = branch, Amount = 99m },
+            new FinancialReceivable { Id = Guid.NewGuid(), TenantId = tenant, CustomerId = customer, BranchId = branch, Amount = 100m, Status = "CANCELED" }
+        };
+        db.FinancialReceivables.AddRange(wrong);
+        await db.SaveChangesAsync();
+        foreach (var title in wrong)
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                engine.ConvertReservationAsync(tenant, reservation.ReservationId, title.Id));
+        var stored = await db.CustomerCreditReservations.SingleAsync();
+        Assert.Equal(CreditReservationStatus.ACTIVE, stored.Status);
+        Assert.Null(stored.ConvertedReceivableId);
     }
 }

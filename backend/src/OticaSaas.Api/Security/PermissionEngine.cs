@@ -75,7 +75,7 @@ public sealed class PermissionEngine : IPermissionEngine
             .Where(u => u.Id == userId && u.TenantId == tenantId && u.DeletedAt == null)
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (user == null || !string.Equals(user.Status, "active", StringComparison.OrdinalIgnoreCase))
+        if (user == null || user.IsLocked || !string.Equals(user.Status, "active", StringComparison.OrdinalIgnoreCase))
         {
             return ApplyEnforcement(new RawEvaluation(false, "deny", "Usuário inativo ou não pertence ao tenant.", permissionCode, "InactiveOrInvalidUser"), mode);
         }

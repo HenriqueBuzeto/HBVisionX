@@ -91,7 +91,9 @@ public class PurchaseReconciliationApiWorkflowTests
         var recId = Guid.NewGuid();
         var divId = Guid.NewGuid();
 
-        client.DefaultRequestHeaders.Add("X-Branch-Id", Guid.NewGuid().ToString());
+        var branch=Guid.NewGuid();
+        using (var db = _fixture.CreateContext()) await PostgresTestBase.SeedRequiredRelationsAsync(db,tenantId,branch);
+        client.DefaultRequestHeaders.Add("X-Branch-Id", branch.ToString());
         
         var request = new ResolveReconciliationDivergenceRequest(1, "TEST", "Reason");
         var response = await client.PostAsJsonAsync($"/api/purchase-reconciliations/{recId}/divergences/{divId}/resolve", request);

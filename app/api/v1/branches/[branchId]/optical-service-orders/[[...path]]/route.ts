@@ -5,8 +5,9 @@ export const runtime = "nodejs";
 
 export async function GET(
   request: Request,
-  { params }: { params: { branchId: string; path?: string[] } }
+  props: { params: Promise<{ branchId: string; path?: string[] }> }
 ) {
+  const params = await props.params;
   try {
     const url = new URL(request.url);
     const subpath = params.path ? params.path.join("/") : "";
@@ -26,8 +27,9 @@ export async function GET(
 
 export async function POST(
   request: Request,
-  { params }: { params: { branchId: string; path?: string[] } }
+  props: { params: Promise<{ branchId: string; path?: string[] }> }
 ) {
+  const params = await props.params;
   try {
     const url = new URL(request.url);
     const body = await request.json().catch(() => ({}));
@@ -49,8 +51,9 @@ export async function POST(
 
 export async function PUT(
   request: Request,
-  { params }: { params: { branchId: string; path?: string[] } }
+  props: { params: Promise<{ branchId: string; path?: string[] }> }
 ) {
+  const params = await props.params;
   try {
     const url = new URL(request.url);
     const body = await request.json().catch(() => ({}));

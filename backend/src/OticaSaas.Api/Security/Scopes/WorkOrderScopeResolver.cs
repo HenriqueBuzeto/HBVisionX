@@ -24,19 +24,17 @@ public sealed class WorkOrderScopeResolver
         DataScopeType requestedScope,
         CancellationToken cancellationToken = default)
     {
+        var allowedBranches = await _branchAccessService.GetAllowedBranchIdsAsync(tenantId, userId, cancellationToken);
         switch (requestedScope)
         {
             case DataScopeType.Branch:
                 var branchId = currentBranchId ?? Guid.Empty;
-                return os => os.TenantId == tenantId && os.BranchId == branchId;
-
+                return os => os.TenantId == tenantId && allowedBranches.Contains(os.BranchId) && os.BranchId == branchId;
             case DataScopeType.MultiBranch:
-                var allowedBranches = await _branchAccessService.GetAllowedBranchIdsAsync(tenantId, userId, cancellationToken);
-                return os => os.TenantId == tenantId && allowedBranches.Contains(os.BranchId);
-
             case DataScopeType.Tenant:
+                return os => os.TenantId == tenantId && allowedBranches.Contains(os.BranchId);
             default:
-                return os => os.TenantId == tenantId;
+                return os => false;
         }
     }
 

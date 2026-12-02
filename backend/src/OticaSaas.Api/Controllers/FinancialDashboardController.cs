@@ -5,6 +5,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OticaSaas.Api.Attributes;
 using OticaSaas.Api.Security;
+using OticaSaas.Api.Security.Scopes;
+using OticaSaas.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using System.Linq;
 using OticaSaas.Application.Services.Financial;
 
 namespace OticaSaas.Api.Controllers;
@@ -26,7 +30,7 @@ public sealed class FinancialDashboardController : ControllerBase
     /// Endpoint oficial com RBAC granular e suporte a visão multi-filial autorizada.
     /// </summary>
     [HttpGet("executive-kpis")]
-    [HasPermission("financial", "view")]
+    [RequirePermission(Permissions.Finance.DashboardView)]
     public async Task<IActionResult> GetExecutiveKpis(
         [FromRoute] Guid branchId,
         [FromQuery] DateOnly? startDate,
@@ -36,20 +40,21 @@ public sealed class FinancialDashboardController : ControllerBase
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
 
-        // Se solicitar todas as filiais, validar se o usuário tem a permissão de escopo global
+        var actor = TenantUserResolver.GetUserId(User);
+        var scope = HttpContext.RequestServices.GetRequiredService<IBranchAccessService>();
+        var allowed = await scope.GetAllowedBranchIdsAsync(tenantId,actor,cancellationToken);
+        if (!allowed.Contains(branchId)) return Forbid();
         if (includeAllBranches)
         {
-            var hasGlobalPermission = User.HasClaim("permission", "financeiro.dashboard.visualizar_todas_filiais") ||
-                                      User.IsInRole("Admin") || User.IsInRole("Owner");
-            if (!hasGlobalPermission)
-            {
-                return Forbid("Acesso negado para consolidação multi-filial.");
-            }
+            var db = HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+            var total = await db.Branches.CountAsync(b=>b.TenantId==tenantId && b.DeletedAt==null,cancellationToken);
+            if (allowed.Count != total) return Forbid();
         }
 
         var end = endDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
         var start = startDate ?? end.AddDays(-30);
 
+        if (end < start || end.DayNumber-start.DayNumber > 366) return BadRequest();
         var filter = new FinancialDashboardFilter(tenantId, includeAllBranches ? null : branchId, start, end, includeAllBranches);
 
         var summary = await _dashboardService.GetExecutiveSummaryAsync(filter, cancellationToken);

@@ -7,7 +7,7 @@ export default function SignupPage() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace("/access?mode=signup");
+    router.replace("/login?mode=signup");
   }, [router]);
 
   return null;

@@ -41,6 +41,23 @@ if (builder.Environment.IsDevelopment())
 }
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured via environment or user secrets.");
+
+if (builder.Environment.IsProduction() || builder.Environment.IsStaging())
+{
+    var connection = new NpgsqlConnectionStringBuilder(connectionString);
+    if (connection.SslMode != SslMode.VerifyFull)
+        throw new InvalidOperationException("Production and staging database connections require SSL Mode=VerifyFull.");
+    var jwtKey = builder.Configuration["Jwt:SigningKey"];
+    if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32
+        || jwtKey.Contains("PLEASE_CHANGE_ME", StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException("A strong JWT signing key must be provided by the secret store.");
+    if (string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Issuer"]) ||
+        string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Audience"]))
+        throw new InvalidOperationException("JWT issuer and audience must be configured.");
+}
+
 
 // SEGURANÇA ESTRITA MULTI-TENANT: Fail Fast em Produção se chaves de Fallback/Demo de Tenant forem configuradas
 if (builder.Environment.IsProduction())
@@ -60,7 +77,7 @@ dataSourceBuilder.EnableDynamicJson();
 var dataSource = dataSourceBuilder.Build();
 builder.Services.AddSingleton(dataSource);
 
-builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Information);
+builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", builder.Environment.IsDevelopment() ? LogLevel.Information : LogLevel.Warning);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
@@ -80,6 +97,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 });
 
 builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.AddScoped<StaffMfaService>();
 
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<SignupRateLimiter>();
@@ -88,6 +106,7 @@ builder.Services.AddSingleton<IWelcomeEmailSender, NoopWelcomeEmailSender>();
 
 // Application Layer DI
 builder.Services.AddScoped<ICurrentTenant, CurrentTenant>();
+builder.Services.AddScoped<OticaSaas.Domain.Common.ICurrentTenantContext>(sp => sp.GetRequiredService<ICurrentTenant>());
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<ICommandDispatcher, CommandDispatcher>();
@@ -163,11 +182,10 @@ builder.Services.AddHttpClient("whatsapp.evolution", http =>
 builder.Services.Configure<AiServiceOptions>(
     builder.Configuration.GetSection("AI"));
 
-builder.Services.AddHttpClient("ai.service", http =>
+builder.Services.AddHttpClient<IAiCrmClient, AiCrmClient>(http =>
 {
     http.Timeout = TimeSpan.FromSeconds(HttpConstants.DefaultTimeoutSeconds);
 });
-builder.Services.AddScoped<IAiCrmClient, AiCrmClient>();
 
 builder.Services.AddScoped<WhatsAppProviderResolver>();
 builder.Services.Configure<WhatsAppProviderOptions>(builder.Configuration.GetSection(WhatsAppProviderOptions.SectionName));
@@ -234,6 +252,8 @@ builder.Services.AddScoped<OticaSaas.Application.Services.Purchases.IPurchaseCos
 builder.Services.AddScoped<OticaSaas.Api.Services.TenantFeatureService>();
 builder.Services.AddScoped<OticaSaas.Application.Services.Financial.CashFlowConsolidatedService>();
 builder.Services.AddScoped<OticaSaas.Application.Services.Financial.ExecutiveFinancialDashboardService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Credit.CustomerCreditEngineService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Pricing.PricingEngineService>();
 builder.Services.AddScoped<OticaSaas.Application.Services.Financial.AccrualDreService>();
 builder.Services.AddScoped<OticaSaas.Application.Services.Financial.DreStatementService>();
 builder.Services.AddScoped<OticaSaas.Application.Services.Reconciliation.BankReconciliationService>();
@@ -323,9 +343,21 @@ builder.Services
             {
                 return Task.CompletedTask;
             },
-            OnTokenValidated = context =>
+            OnTokenValidated = async context =>
             {
-                return Task.CompletedTask;
+                var principal = context.Principal;
+                if (principal == null) { context.Fail("Missing identity."); return; }
+                // Customer and platform administrator identities use their own authorization boundaries.
+                if (principal.HasClaim("admin","true") || principal.HasClaim("role","customer") ||
+                    principal.HasClaim(System.Security.Claims.ClaimTypes.Role,"customer")) return;
+                if (!Guid.TryParse(principal.FindFirst("tenant_id")?.Value,out var tenantId))
+                { context.Fail("Missing tenant."); return; }
+                var subject = principal.FindFirst("sub")?.Value ?? principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!Guid.TryParse(subject,out var userId)) { context.Fail("Missing subject."); return; }
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u=>u.Id==userId && u.TenantId==tenantId && u.DeletedAt==null,context.HttpContext.RequestAborted);
+                if (user == null || user.IsLocked || user.Status != "active" ||
+                    (user.MfaEnabled && !principal.HasClaim("mfa_verified","true"))) context.Fail("Invalid staff session.");
             },
             OnMessageReceived = context =>
             {
@@ -374,6 +406,51 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+// Explicit release operation: never run production DDL from a web request or replica startup.
+if (args.Contains("--apply-release-migrations"))
+{
+    var expectedHost = Environment.GetEnvironmentVariable("RELEASE_DB_HOST");
+    var expectedDatabase = Environment.GetEnvironmentVariable("RELEASE_DB_NAME");
+    var target = new NpgsqlConnectionStringBuilder(connectionString);
+    if (string.IsNullOrWhiteSpace(expectedHost) || string.IsNullOrWhiteSpace(expectedDatabase)
+        || !string.Equals(target.Host, expectedHost, StringComparison.OrdinalIgnoreCase)
+        || !string.Equals(target.Database, expectedDatabase, StringComparison.Ordinal)
+        || target.Host.Contains("-pooler", StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException("Release migration target must be explicitly verified and use a direct connection.");
+    if (!app.Environment.IsDevelopment() && target.SslMode != SslMode.VerifyFull)
+        throw new InvalidOperationException("Release migration requires SSL Mode=VerifyFull.");
+
+    await using var releaseScope = app.Services.CreateAsyncScope();
+    var db = releaseScope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var logger = releaseScope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("ReleaseMigration");
+    await db.Database.OpenConnectionAsync();
+    try
+    {
+        // Session advisory lock covers both EF migrations and the canonical seed.
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_lock(7483921056712301)");
+        try
+        {
+            await db.Database.MigrateAsync();
+            await using var seedTransaction = await db.Database.BeginTransactionAsync();
+            await PermissionCatalogSeed.SeedPermissionsAsync(db, logger, CancellationToken.None);
+            await seedTransaction.CommitAsync();
+            if ((await db.Database.GetPendingMigrationsAsync()).Any())
+                throw new InvalidOperationException("Release migration left pending migrations.");
+            logger.LogInformation("Release migrations and permission catalog completed.");
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_unlock(7483921056712301)");
+        }
+    }
+    finally
+    {
+        await db.Database.CloseConnectionAsync();
+    }
+    return;
+}
+
+
 if (app.Environment.IsDevelopment())
 {
     var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("HttpTiming");
@@ -402,335 +479,19 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     if (app.Environment.IsDevelopment() && app.Configuration["SkipMigrations"] != "true")
     {
-        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Migrations");
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            if (await db.Database.CanConnectAsync())
-            {
-                logger.LogInformation("Limpando histórico corrompido...");
-                await db.Database.ExecuteSqlRawAsync(@"
-                    DO $$
-                    BEGIN
-                        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = '__ef_migrations_history') THEN
-                            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'stock_balances' AND column_name = 'physical_qty') THEN
-                            DELETE FROM __ef_migrations_history WHERE ""MigrationId"" >= '20260810181928_AddStockMovementDeltas';
-                        END IF;
+        var logger=scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Migrations");
+        var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        // The EF migration chain is the only schema authority. Never rewrite its history at startup.
+        await db.Database.MigrateAsync();
+        await PermissionCatalogSeed.SeedPermissionsAsync(db,logger,CancellationToken.None);
+        logger.LogInformation("EF migration chain applied and permission catalog seeded.");
+    }
 
-                        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'stock_reservations') THEN
-                            INSERT INTO __ef_migrations_history (""MigrationId"", ""ProductVersion"")
-                            VALUES ('20260811144150_FixCpfConstraint', '8.0.0') ON CONFLICT DO NOTHING;
-                            
-                            INSERT INTO __ef_migrations_history (""MigrationId"", ""ProductVersion"")
-                            VALUES ('20260811193719_AddStockSprint2Entities', '8.0.0') ON CONFLICT DO NOTHING;
-                        END IF;
-
-                        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'stock_inventories') THEN
-                            INSERT INTO __ef_migrations_history (""MigrationId"", ""ProductVersion"")
-                            VALUES ('20260812193208_AddLedgerSequence', '8.0.0') ON CONFLICT DO NOTHING;
-                        END IF;
-
-                        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'user_branch_accesses') THEN
-                            INSERT INTO __ef_migrations_history (""MigrationId"", ""ProductVersion"")
-                            VALUES ('20260922134939_AddUserBranchAccessesTable', '8.0.0') ON CONFLICT DO NOTHING;
-                        END IF;
-                        END IF;
-                    END $$;
-                ");
-                var appliedMigrations = (await db.Database.GetAppliedMigrationsAsync()).ToList();
-                var pendingMigrations = (await db.Database.GetPendingMigrationsAsync()).ToList();
-                logger.LogInformation("Migrations aplicadas ({Count}): {Migrations}", appliedMigrations.Count, string.Join(", ", appliedMigrations));
-                logger.LogInformation("Migrations pendentes ({Count}): {Migrations}", pendingMigrations.Count, string.Join(", ", pendingMigrations));
-
-                if (pendingMigrations.Any())
-                {
-                    logger.LogInformation("Aplicando {Count} migrations pendentes...", pendingMigrations.Count);
-                    await db.Database.MigrateAsync();
-                    logger.LogInformation("Migrations aplicadas com sucesso.");
-                }
-                else
-                {
-                    logger.LogInformation("Nenhuma migration pendente.");
-                }
-                try
-                {
-                    await db.Database.ExecuteSqlRawAsync(@"
-                        ALTER TABLE products ADD COLUMN IF NOT EXISTS origin_system text NULL;
-                        ALTER TABLE products ADD COLUMN IF NOT EXISTS origin_id text NULL;
-                        ALTER TABLE products ADD COLUMN IF NOT EXISTS product_type text NULL;
-                        ALTER TABLE products ADD COLUMN IF NOT EXISTS model_id uuid NULL;
-                        ALTER TABLE products ADD COLUMN IF NOT EXISTS brand_id uuid NULL;
-                        ALTER TABLE products ADD COLUMN IF NOT EXISTS collection_id uuid NULL;
-                        ALTER TABLE products ADD COLUMN IF NOT EXISTS category_id uuid NULL;
-                        CREATE INDEX IF NOT EXISTS ix_products_model_id ON products (model_id);
-
-                        -- Master Data / Catálogo Avançado (Garante existência de product_models e entidades relacionadas)
-                        CREATE TABLE IF NOT EXISTS product_models (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            brand_id uuid NOT NULL,
-                            name text NOT NULL,
-                            code text NOT NULL,
-                            normalized_code text NOT NULL DEFAULT '',
-                            description text NULL,
-                            is_active boolean NOT NULL DEFAULT true,
-                            version integer NOT NULL DEFAULT 1,
-                            created_at timestamptz NOT NULL DEFAULT now(),
-                            created_by uuid NULL,
-                            updated_at timestamptz NOT NULL DEFAULT now(),
-                            updated_by uuid NULL,
-                            deleted_at timestamptz NULL
-                        );
-                        CREATE INDEX IF NOT EXISTS ix_product_models_tenant_brand ON product_models (tenant_id, brand_id);
-
-                        CREATE TABLE IF NOT EXISTS frame_materials (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            name text NOT NULL,
-                            normalized_name text NOT NULL DEFAULT '',
-                            code text NULL,
-                            is_active boolean NOT NULL DEFAULT true,
-                            version integer NOT NULL DEFAULT 1,
-                            created_at timestamptz NOT NULL DEFAULT now(),
-                            created_by uuid NULL,
-                            updated_at timestamptz NOT NULL DEFAULT now(),
-                            updated_by uuid NULL,
-                            deleted_at timestamptz NULL
-                        );
-
-                        CREATE TABLE IF NOT EXISTS catalog_colors (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            name text NOT NULL,
-                            normalized_name text NOT NULL DEFAULT '',
-                            hex_code text NULL,
-                            is_active boolean NOT NULL DEFAULT true,
-                            version integer NOT NULL DEFAULT 1,
-                            created_at timestamptz NOT NULL DEFAULT now(),
-                            created_by uuid NULL,
-                            updated_at timestamptz NOT NULL DEFAULT now(),
-                            updated_by uuid NULL,
-                            deleted_at timestamptz NULL
-                        );
-
-                        CREATE TABLE IF NOT EXISTS frame_shapes (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            name text NOT NULL,
-                            normalized_name text NOT NULL DEFAULT '',
-                            code text NULL,
-                            is_active boolean NOT NULL DEFAULT true,
-                            version integer NOT NULL DEFAULT 1,
-                            created_at timestamptz NOT NULL DEFAULT now(),
-                            created_by uuid NULL,
-                            updated_at timestamptz NOT NULL DEFAULT now(),
-                            updated_by uuid NULL,
-                            deleted_at timestamptz NULL
-                        );
-
-                        CREATE TABLE IF NOT EXISTS catalog_genders (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            name text NOT NULL,
-                            code text NOT NULL,
-                            is_active boolean NOT NULL DEFAULT true,
-                            version integer NOT NULL DEFAULT 1,
-                            created_at timestamptz NOT NULL DEFAULT now(),
-                            created_by uuid NULL,
-                            updated_at timestamptz NOT NULL DEFAULT now(),
-                            updated_by uuid NULL,
-                            deleted_at timestamptz NULL
-                        );
-
-                        CREATE TABLE IF NOT EXISTS frame_mount_types (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            name text NOT NULL,
-                            normalized_name text NOT NULL DEFAULT '',
-                            code text NULL,
-                            is_active boolean NOT NULL DEFAULT true,
-                            version integer NOT NULL DEFAULT 1,
-                            created_at timestamptz NOT NULL DEFAULT now(),
-                            created_by uuid NULL,
-                            updated_at timestamptz NOT NULL DEFAULT now(),
-                            updated_by uuid NULL,
-                            deleted_at timestamptz NULL
-                        );
-
-                        CREATE TABLE IF NOT EXISTS frame_material_assignments (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            frame_id uuid NOT NULL,
-                            material_id uuid NOT NULL,
-                            is_main boolean NOT NULL DEFAULT true
-                        );
-
-                        CREATE TABLE IF NOT EXISTS lens_manufacturers (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            name text NOT NULL,
-                            normalized_name text NOT NULL DEFAULT '',
-                            code text NULL,
-                            is_active boolean NOT NULL DEFAULT true,
-                            version integer NOT NULL DEFAULT 1,
-                            created_at timestamptz NOT NULL DEFAULT now(),
-                            created_by uuid NULL,
-                            updated_at timestamptz NOT NULL DEFAULT now(),
-                            updated_by uuid NULL,
-                            deleted_at timestamptz NULL
-                        );
-
-                        CREATE TABLE IF NOT EXISTS lens_lines (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            manufacturer_id uuid NOT NULL,
-                            name text NOT NULL,
-                            normalized_name text NOT NULL DEFAULT '',
-                            code text NULL,
-                            is_active boolean NOT NULL DEFAULT true,
-                            version integer NOT NULL DEFAULT 1,
-                            created_at timestamptz NOT NULL DEFAULT now(),
-                            created_by uuid NULL,
-                            updated_at timestamptz NOT NULL DEFAULT now(),
-                            updated_by uuid NULL,
-                            deleted_at timestamptz NULL
-                        );
-
-                        CREATE TABLE IF NOT EXISTS lens_designs (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            name text NOT NULL,
-                            normalized_name text NOT NULL DEFAULT '',
-                            code text NULL,
-                            is_active boolean NOT NULL DEFAULT true,
-                            version integer NOT NULL DEFAULT 1,
-                            created_at timestamptz NOT NULL DEFAULT now(),
-                            created_by uuid NULL,
-                            updated_at timestamptz NOT NULL DEFAULT now(),
-                            updated_by uuid NULL,
-                            deleted_at timestamptz NULL
-                        );
-
-                        CREATE TABLE IF NOT EXISTS lens_materials (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            name text NOT NULL,
-                            normalized_name text NOT NULL DEFAULT '',
-                            default_index numeric(5,3) NULL,
-                            abbe_value numeric(5,2) NULL,
-                            is_active boolean NOT NULL DEFAULT true,
-                            version integer NOT NULL DEFAULT 1,
-                            created_at timestamptz NOT NULL DEFAULT now(),
-                            created_by uuid NULL,
-                            updated_at timestamptz NOT NULL DEFAULT now(),
-                            updated_by uuid NULL,
-                            deleted_at timestamptz NULL
-                        );
-
-                        CREATE TABLE IF NOT EXISTS lens_refractive_indexes (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            value numeric(5,3) NOT NULL,
-                            label text NOT NULL,
-                            sort_order integer NOT NULL DEFAULT 0,
-                            is_active boolean NOT NULL DEFAULT true,
-                            version integer NOT NULL DEFAULT 1,
-                            created_at timestamptz NOT NULL DEFAULT now(),
-                            created_by uuid NULL,
-                            updated_at timestamptz NOT NULL DEFAULT now(),
-                            updated_by uuid NULL,
-                            deleted_at timestamptz NULL
-                        );
-
-                        CREATE TABLE IF NOT EXISTS lens_treatments (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            name text NOT NULL,
-                            normalized_name text NOT NULL DEFAULT '',
-                            category text NOT NULL DEFAULT 'ANTI_REFLECTIVE',
-                            is_active boolean NOT NULL DEFAULT true,
-                            version integer NOT NULL DEFAULT 1,
-                            created_at timestamptz NOT NULL DEFAULT now(),
-                            created_by uuid NULL,
-                            updated_at timestamptz NOT NULL DEFAULT now(),
-                            updated_by uuid NULL,
-                            deleted_at timestamptz NULL
-                        );
-
-                        CREATE TABLE IF NOT EXISTS lens_treatment_assignments (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL,
-                            lens_id uuid NOT NULL,
-                            treatment_id uuid NOT NULL
-                        );
-
-                        ALTER TABLE sales ADD COLUMN IF NOT EXISTS customer_optical_prescription_id uuid NULL;
-                        ALTER TABLE sales ADD COLUMN IF NOT EXISTS optical_data_status text NULL;
-                        ALTER TABLE sales ADD COLUMN IF NOT EXISTS optical_service_required boolean NOT NULL DEFAULT false;
-
-                        ALTER TABLE migration_jobs ADD COLUMN IF NOT EXISTS mode text NOT NULL DEFAULT 'APPEND_OR_MERGE';
-                        ALTER TABLE migration_jobs ADD COLUMN IF NOT EXISTS source_file_name text NULL;
-                        ALTER TABLE migration_jobs ADD COLUMN IF NOT EXISTS source_file_hash text NULL;
-                        ALTER TABLE migration_jobs ADD COLUMN IF NOT EXISTS parser_version text NOT NULL DEFAULT 'v2.0.0';
-                        ALTER TABLE migration_jobs ADD COLUMN IF NOT EXISTS migration_version text NOT NULL DEFAULT '2026.09.10';
-
-                        CREATE TABLE IF NOT EXISTS data_migration_entity_maps (
-                            id uuid PRIMARY KEY,
-                            tenant_id uuid NOT NULL,
-                            migration_job_id uuid NOT NULL,
-                            source_system text NOT NULL,
-                            source_table text NOT NULL,
-                            source_id text NOT NULL,
-                            source_hash text NULL,
-                            target_entity_type text NOT NULL,
-                            target_entity_id uuid NOT NULL,
-                            imported_at timestamptz NOT NULL,
-                            last_reimported_at timestamptz NULL,
-                            legacy_raw_tax_id text NULL,
-                            tax_id_validation_result text NULL,
-                            is_created_by_migration boolean NOT NULL DEFAULT true
-                        );
-                        ALTER TABLE financial_receivables DROP CONSTRAINT IF EXISTS ck_financial_receivables_status;
-                        ALTER TABLE financial_receivables ADD CONSTRAINT ck_financial_receivables_status CHECK (""status"" IN ('open', 'OPEN', 'partially_paid', 'PARTIALLY_PAID', 'paid', 'PAID', 'overdue', 'OVERDUE', 'canceled', 'CANCELED'));
-
-                        ALTER TABLE financial_payables DROP CONSTRAINT IF EXISTS ck_financial_payables_status;
-                        ALTER TABLE financial_payables ADD CONSTRAINT ck_financial_payables_status CHECK (""status"" IN ('open', 'OPEN', 'partially_paid', 'PARTIALLY_PAID', 'paid', 'PAID', 'overdue', 'OVERDUE', 'canceled', 'CANCELED'));
-
-                        ALTER TABLE optical_work_orders ALTER COLUMN prescription_id DROP NOT NULL;
-
-                        CREATE TABLE IF NOT EXISTS user_branch_accesses (
-                            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                            tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-                            user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                            branch_id uuid NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
-                            created_at timestamptz NOT NULL DEFAULT now(),
-                            created_by uuid NULL,
-                            CONSTRAINT uq_user_branch_access UNIQUE (tenant_id, user_id, branch_id)
-                        );
-                        CREATE INDEX IF NOT EXISTS ix_user_branch_accesses_tenant_user ON user_branch_accesses(tenant_id, user_id);
-
-                        ALTER TABLE permissions DROP CONSTRAINT IF EXISTS ck_permissions_code_format;
-                        ALTER TABLE permissions DROP CONSTRAINT IF EXISTS ck_permissions_permissions_code_format;
-                        ALTER TABLE permissions ADD CONSTRAINT ck_permissions_code_format CHECK (""code"" ~ '^[a-z0-9_]+(\.[a-z0-9_]+)+$');
-                    ");
-                    logger.LogInformation("Schema guard executado com sucesso nas tabelas de produtos, vendas, contas a receber/pagar, ordens de serviço, acessos a filiais e motor de migração.");
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning(ex, "Aviso ao executar Schema Guard no banco de dados.");
-                }
-
-                try
-                {
-                    await PermissionCatalogSeed.SeedPermissionsAsync(db, logger, CancellationToken.None);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning(ex, "Aviso ao executar PermissionCatalogSeed no banco de dados.");
-                }
-            }
-            else
-            {
-                logger.LogWarning("Banco indisponível para migrations (CanConnectAsync=false).");
-            }
+    if (app.Environment.IsProduction() || app.Environment.IsStaging())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if ((await db.Database.GetPendingMigrationsAsync()).Any())
+            throw new InvalidOperationException("Database schema is behind this release. Run the explicit release migration before starting the API.");
     }
 
     var options = scope.ServiceProvider.GetRequiredService<IOptions<DemoDataOptions>>().Value;
@@ -865,24 +626,6 @@ END $$;
     }
 }
 
-app.Use(async (context, next) =>
-{
-    var sanitizedHeaders = context.Request.Headers.Select(h =>
-    {
-        if (string.Equals(h.Key, "Authorization", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(h.Key, "Cookie", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(h.Key, "Set-Cookie", StringComparison.OrdinalIgnoreCase))
-        {
-            return $"{h.Key}=[REDACTED]";
-        }
-        return $"{h.Key}={h.Value}";
-    });
-
-    Console.WriteLine($"[Request Logging] {context.Request.Method} {context.Request.Path} {context.Request.QueryString}");
-    Console.WriteLine($"[Request Logging] Headers: {string.Join(", ", sanitizedHeaders)}");
-    Console.WriteLine($"[Request Logging] Remote IP: {context.Connection.RemoteIpAddress}");
-    await next();
-});
 app.UseCors("AllowNextJS");
 if (app.Environment.IsDevelopment())
 {
@@ -896,8 +639,7 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
 app.UseAuthentication();
-// app.UseMiddleware<PermissionMiddleware>();
-// app.UseMiddleware<SubscriptionEnforcementMiddleware>();
+app.UseMiddleware<TenantAccessValidationMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 

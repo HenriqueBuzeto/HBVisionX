@@ -86,7 +86,8 @@ function toRegistryRecord(dto: BackendDoctorDto): RegistryRecord<MedicoData> {
   };
 }
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const { res, payload } = await fetchBackendJson({
       path: `/doctors/${params.id}`,
@@ -105,7 +106,8 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   }
 }
 
-export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
     const values = (body?.data ?? body) as Partial<MedicoData> | null;
@@ -151,7 +153,8 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
 
 export const PUT = PATCH;
 
-export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { res, payload } = await fetchBackendRaw({
     path: `/doctors/${params.id}`,
     method: "DELETE",

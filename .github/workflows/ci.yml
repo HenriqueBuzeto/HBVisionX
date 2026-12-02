@@ -22,7 +22,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -69,6 +69,9 @@ jobs:
       - name: Install dependencies (clean)
         run: npm ci
 
+      - name: Verify promoted Next lockfile
+        run: node -e 'const p=require("./package.json"),l=require("./package-lock.json");if(p.dependencies.next!==l.packages["node_modules/next"].version||!p.dependencies.next.startsWith("16."))process.exit(1)'
+
       - name: TypeScript typecheck
         run: npm run typecheck
 
@@ -82,3 +85,172 @@ jobs:
           NEXT_PUBLIC_APP_ENV: HOMOLOGAÇÃO
           NEXT_PUBLIC_APP_VERSION: 0.0.1
           NEXT_PUBLIC_API_URL: http://localhost:7000
+
+  browser-e2e:
+    name: P0 browser login and tenant session (real PostgreSQL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: otica
+          POSTGRES_DB: otica_browser_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://127.0.0.1:7000
+      ConnectionStrings__DefaultConnection: Host=127.0.0.1;Port=5432;Database=otica_browser_ci;Username=postgres;Password=otica
+      Jwt__SigningKey: browser-ci-only-ephemeral-key-not-for-production-2026
+      Jwt__Issuer: BrowserCI
+      Jwt__Audience: BrowserCI
+      DemoData__Enabled: "false"
+      Security__EnforcementMode: Enforced
+      BACKEND_API_URL: http://127.0.0.1:7000
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:7000
+      NEXT_PUBLIC_APP_ENV: HOMOLOGAÇÃO
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+      - run: npm ci
+      - run: dotnet build backend/OticaSaas.sln --configuration Release
+      - run: npm run build
+      - name: Install pinned browser tooling in isolated runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Start real servers
+        run: |
+          dotnet run --project backend/src/OticaSaas.Api --configuration Release --no-build --no-launch-profile > /tmp/p0-api.log 2>&1 &
+          api_pid=$!
+          npm run start -- --hostname 127.0.0.1 > /tmp/p0-web.log 2>&1 &
+          web_pid=$!
+          for i in $(seq 1 120); do
+            if ! kill -0 "$api_pid" || ! kill -0 "$web_pid"; then
+              echo "::error::A server exited before readiness"
+              exit 1
+            fi
+            if curl --max-time 3 -fsS http://127.0.0.1:7000/auth/test >/dev/null 2>&1 && curl --max-time 3 -fsS http://127.0.0.1:3000/login >/dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          echo "::error::Servers did not become ready"; exit 1
+      - name: Exercise real browser
+        run: node scripts/e2e/p0-browser.mjs
+      - name: Preserve isolated server diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p0-browser-server-logs
+          path: |
+            /tmp/p0-api.log
+            /tmp/p0-web.log
+          if-no-files-found: ignore
+          retention-days: 3
+
+  release-container:
+    name: Release container and migration rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: release-ci-only
+          POSTGRES_DB: hbvisionx_release_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build non-root release image
+        run: docker build -f backend/Dockerfile -t hbvisionx-release:ci .
+      - name: Rehearse migration against disposable PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          migrate() {
+            docker run --rm --network host \
+              -e ASPNETCORE_ENVIRONMENT=Development \
+              -e DemoData__Enabled=false \
+              -e RELEASE_DB_HOST=127.0.0.1 \
+              -e RELEASE_DB_NAME=hbvisionx_release_ci \
+              -e 'ConnectionStrings__DefaultConnection=Host=127.0.0.1;Port=5432;Database=hbvisionx_release_ci;Username=postgres;Password=release-ci-only' \
+              -e Jwt__SigningKey=release-rehearsal-only-never-production-2026 \
+              hbvisionx-release:ci --apply-release-migrations
+          }
+          migrate
+          migrate
+          docker image inspect hbvisionx-release:ci --format '{{.Config.User}}' | grep -vE '^(0|root)?$'
+
+  vercel-services:
+    name: Vercel service configuration and AI smoke tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify service routing and bindings
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const config=JSON.parse(fs.readFileSync('vercel.json','utf8'));
+          assert.deepEqual(Object.keys(config.services).sort(),['ai-service','app','backend']);
+          assert.deepEqual(config.rewrites,[{source:'/(.*)',destination:{service:'app'}}]);
+          assert.deepEqual(config.services.app.bindings,[{type:'service',service:'backend',format:'url',env:'BACKEND_INTERNAL_URL'}]);
+          assert.deepEqual(config.services.backend.bindings,[{type:'service',service:'ai-service',format:'url',env:'AI_SERVICE_INTERNAL_URL'}]);
+          assert.ok(fs.existsSync('backend/Dockerfile.vercel'));
+          assert.ok(fs.existsSync('ai-service/main.py'));
+          NODE
+      - name: Build actual Vercel backend context
+        run: docker build -f backend/Dockerfile.vercel -t hbvisionx-vercel:ci backend
+      - name: Install Python service
+        working-directory: ai-service
+        run: pip install -r requirements.txt 'httpx==0.27.2'
+      - name: Verify AI startup and authentication
+        working-directory: ai-service
+        run: |
+          python - <<'PY'
+          import os
+          from fastapi.testclient import TestClient
+          from main import app
+          from core.security import verify_api_key
+          from fastapi import HTTPException
+          import asyncio
+          os.environ["AI_INTERNAL_API_KEY"]="ci-only-test-key"
+          client=TestClient(app)
+          assert client.get("/health").status_code==200
+          assert client.get("/docs").status_code==404
+          assert client.post("/ai/customer/summary",json={}).status_code==401
+          assert asyncio.run(verify_api_key("ci-only-test-key"))=="ci-only-test-key"
+          try:
+              asyncio.run(verify_api_key("wrong-key"))
+          except HTTPException as exc:
+              assert exc.status_code==401
+          else:
+              raise AssertionError("Invalid key accepted")
+          PY

@@ -57,6 +57,7 @@ public sealed class SaleCompletionService : ISaleCompletionService
 
         if (existing is not null)
         {
+            if (existing.SaleId != saleId) throw new InvalidOperationException("Chave de idempotência pertence a outra venda.");
             var already = await _dbContext.Sales
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.Id == existing.SaleId && x.DeletedAt == null, cancellationToken);
@@ -105,10 +106,9 @@ FOR UPDATE")
             .ToListAsync(cancellationToken);
 
         var paid = payments.Sum(x => x.Amount);
-        if (Math.Round(paid, 2) < Math.Round(sale.TotalAmount, 2))
-            throw new InvalidOperationException("Pagamento incompleto para finalizar a venda.");
-
-        var change = Math.Max(0m, paid - sale.TotalAmount);
+        var change=paid-sale.TotalAmount;
+        if(change<0 || change>payments.Where(p=>p.Method=="cash").Sum(p=>p.Amount))
+            throw new InvalidOperationException("Pagamento insuficiente ou troco superior ao dinheiro recebido.");
 
         // Revalidate discounts
         await RevalidateDiscountsAsync(tenantId, sale, cancellationToken);
@@ -205,12 +205,14 @@ FOR UPDATE")
             }
         }
 
+        await MarkOpticalRequirementAsync(tenantId, sale, cancellationToken);
+
         // Deduct stock
         await DeductStockAsync(tenantId, userId, sale, cancellationToken);
 
         // Mark sale completed + assign number
         var fromStatus = sale.Status;
-        sale.Status = SaleStatus.Completed.ToString();
+        sale.Status = "completed";
         sale.SoldAt = DateTimeOffset.UtcNow;
         sale.UpdatedAt = DateTimeOffset.UtcNow;
         sale.UpdatedBy = userId;
@@ -242,7 +244,7 @@ FOR UPDATE")
             BranchId = sale.BranchId,
             SaleId = sale.Id,
             FromStatus = fromStatus,
-            ToStatus = SaleStatus.Completed.ToString(),
+            ToStatus = "completed",
             Reason = "completed",
             ChangedAt = DateTimeOffset.UtcNow,
             ChangedBy = userId,
@@ -270,6 +272,7 @@ FOR UPDATE")
 
             if (winner is not null)
             {
+                if (winner.SaleId != saleId) throw new InvalidOperationException("Chave de idempotência pertence a outra venda.");
                 var already = await _dbContext.Sales
                     .AsNoTracking()
                     .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.Id == winner.SaleId && x.DeletedAt == null, cancellationToken);
@@ -288,7 +291,6 @@ FOR UPDATE")
         // Disparar integrações (Side-effects unificados aqui)
         await TriggerCommissionAsync(tenantId, sale, cancellationToken);
         await TriggerSalesGoalsAsync(tenantId, sale, cancellationToken);
-        await TriggerOSWorkflowAsync(tenantId, sale, cancellationToken);
 
         // Audit log
         await _auditLogService.LogAsync(
@@ -339,16 +341,12 @@ FOR UPDATE")
                 "Remova o desconto dos itens antes de finalizar a venda ou entre em contato com o administrador.");
         }
 
-        // Verificar se a regra ainda é a mesma
-        foreach (var item in itemsWithDiscount)
+        foreach(var item in itemsWithDiscount)
         {
-            if (item.DiscountRuleId != resolverResult.EffectiveDiscount.DiscountRuleId)
-            {
-                throw new InvalidOperationException(
-                    $"A regra de desconto aplicada mudou. " +
-                    $"Regra armazenada: {item.DiscountRuleId}, Regra atual: {resolverResult.EffectiveDiscount.DiscountRuleId}. " +
-                    $"Remova o desconto do item antes de finalizar a venda.");
-            }
+            var product=await _dbContext.Products.AsNoTracking().SingleOrDefaultAsync(p=>p.TenantId==tenantId&&p.Id==item.ProductId&&p.DeletedAt==null,cancellationToken);
+            if(product==null || item.DiscountRuleId!=resolverResult.EffectiveDiscount.DiscountRuleId ||
+                !await SaleDiscountEvidence.CheckAsync(_dbContext,sale,product,resolverResult.EffectiveDiscount,item.DiscountApprovedByUserId,item.LineTotal+item.DiscountValue,item.DiscountValue,cancellationToken))
+                throw new InvalidOperationException("Regra ou aprovação de desconto expirou ou foi alterada.");
         }
     }
 
@@ -356,93 +354,104 @@ FOR UPDATE")
     {
         var itemsByProduct = sale.Items
             .Where(x => x.ProductId.HasValue)
-            .GroupBy(x => x.ProductId!.Value)
+            .GroupBy(x => new { ProductId = x.ProductId!.Value, x.ProductVariantId })
+            .OrderBy(x => x.Key.ProductId).ThenBy(x => x.Key.ProductVariantId)
             .ToList();
 
         foreach (var group in itemsByProduct)
         {
-            var productId = group.Key;
+            var productId = group.Key.ProductId;
+            var variantId = group.Key.ProductVariantId;
             var lineQty = group.Sum(x => x.Quantity);
 
             var balances = await _dbContext.StockBalances
                 .FromSqlInterpolated($@"SELECT * FROM stock_balances
 WHERE tenant_id = {tenantId} AND branch_id = {sale.BranchId} AND product_id = {productId}
+AND product_variant_id IS NOT DISTINCT FROM {variantId}
+AND deleted_at IS NULL AND status = 'active'
+ORDER BY warehouse_id NULLS LAST, id
 FOR UPDATE")
                 .ToListAsync(cancellationToken);
 
-            var balance = balances.FirstOrDefault();
-            if (balance is null)
-                throw new InvalidOperationException("Saldo de estoque não encontrado para um item da venda.");
-
-            var available = balance.PhysicalQuantity
-                - balance.ReservedQuantity
-                - balance.LegacyInTransferQuantity
-                - balance.LegacyInConditionalQuantity
-                - balance.BlockedQuantity;
-
-            if (available < lineQty)
-                throw new InvalidOperationException("Estoque insuficiente para finalizar a venda.");
-
-            var before = balance.PhysicalQuantity;
-            var after = before - lineQty;
-
-            balance.PhysicalQuantity = after;
-            balance.UpdatedAt = DateTimeOffset.UtcNow;
-            balance.UpdatedBy = userId;
-
-            decimal? unitCost = balance.AverageCost;
-            decimal? totalValueDelta = unitCost.HasValue ? Math.Round(lineQty * unitCost.Value, 4) : null;
-            string costStatus = unitCost.HasValue ? "FINAL" : "UNAVAILABLE";
-            string costSource = unitCost.HasValue ? "INVENTORY_WEIGHTED_AVERAGE" : "UNAVAILABLE";
-
-            // Snapshots nos itens da venda (TotalCostSnapshot é a verdade monetária histórica; UnitCostSnapshot é a média unitária)
-            foreach (var item in group)
+            if (lineQty <= 0) throw new InvalidOperationException("Quantidade de estoque inválida.");
+            var warehouseIds = balances.Where(b => b.WarehouseId.HasValue).Select(b => b.WarehouseId!.Value).Distinct().ToArray();
+            var activeWarehouses = await _dbContext.Warehouses.AsNoTracking()
+                .Where(w => w.TenantId == tenantId && w.BranchId == sale.BranchId && w.DeletedAt == null && w.IsActive && w.Type == "STANDARD" && warehouseIds.Contains(w.Id))
+                .Select(w => w.Id).ToListAsync(cancellationToken);
+            decimal Available(StockBalance b) => Math.Max(0,b.AvailableQuantity-b.LegacyInTransferQuantity-b.LegacyInConditionalQuantity);
+            var eligible=balances.Where(b=>b.WarehouseId.HasValue && activeWarehouses.Contains(b.WarehouseId.Value)).ToList();
+            if(eligible.Sum(Available)<lineQty) throw new InvalidOperationException("Estoque insuficiente nos depósitos elegíveis.");
+            var remaining=lineQty;
+            var totalCost=0m;
+            var costKnown=true;
+            foreach(var balance in eligible)
             {
-                if (unitCost.HasValue)
+                var take=Math.Min(remaining,Available(balance));
+                if(take<=0) continue;
+                var before=balance.PhysicalQuantity;
+                var after=before-take;
+                balance.PhysicalQuantity=after;
+                balance.UpdatedAt=DateTimeOffset.UtcNow;
+                balance.UpdatedBy=userId;
+                var unitCost=balance.AverageCost;
+                decimal? totalValueDelta=unitCost.HasValue?Math.Round(take*unitCost.Value,4):null;
+                if(totalValueDelta.HasValue)totalCost+=totalValueDelta.Value;else costKnown=false;
+                var costStatus=unitCost.HasValue?"FINAL":"UNAVAILABLE";
+                var costSource=unitCost.HasValue?"INVENTORY_WEIGHTED_AVERAGE":"UNAVAILABLE";
+                _dbContext.StockMovements.Add(new StockMovement
                 {
-                    item.UnitCostSnapshot = unitCost.Value;
-                    item.TotalCostSnapshot = Math.Round(item.Quantity * unitCost.Value, 4);
-                    item.CostSource = "INVENTORY_WEIGHTED_AVERAGE";
-                    item.CostStatus = "FINAL";
-                    item.CostCapturedAt = DateTimeOffset.UtcNow;
-                }
-                else
-                {
-                    item.UnitCostSnapshot = null;
-                    item.TotalCostSnapshot = null;
-                    item.CostSource = "UNAVAILABLE";
-                    item.CostStatus = "UNAVAILABLE";
-                    item.CostCapturedAt = DateTimeOffset.UtcNow;
-                }
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    BranchId = sale.BranchId,
+                    ProductId = productId,
+                    ProductVariantId = variantId,
+                    WarehouseId = balance.WarehouseId,
+                    ReservedBefore = balance.ReservedQuantity,
+                    ReservedAfter = balance.ReservedQuantity,
+                    BlockedBefore = balance.BlockedQuantity,
+                    BlockedAfter = balance.BlockedQuantity,
+                    QuarantineBefore = balance.QuarantineQuantity,
+                    QuarantineAfter = balance.QuarantineQuantity,
+                    PostingId = $"sale_{sale.Id}_{balance.Id}",
+                    SourceModule = "pdv",
+                    PhysicalDelta = -take,
+                    PhysicalBefore = before,
+                    PhysicalAfter = after,
+                    AverageCostBefore = balance.AverageCost,
+                    AverageCostAfter = balance.AverageCost,
+                    UnitCost = unitCost,
+                    ValueDelta = totalValueDelta,
+                    CostStatus = costStatus,
+                    ValuationSource = costSource,
+                    MovementType = OticaSaas.Domain.Constants.StockMovementTypes.Sale,
+                    ReferenceType = "sale",
+                    ReferenceId = sale.Id,
+                    Reason = "sale_completed",
+                    Notes = null,
+                    UserId = userId,
+                    Status = "posted",
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    UpdatedAt = DateTimeOffset.UtcNow,
+                    CreatedBy = userId,
+                    UpdatedBy = userId,
+                });
+                remaining-=take;
+                if(remaining==0)break;
             }
-
-            _dbContext.StockMovements.Add(new StockMovement
+            // Allocate the exact recorded total across item snapshots; assign rounding remainder to the last.
+            var lines=group.OrderBy(i=>i.Id).ToList();
+            decimal assigned=0;
+            for(int n=0;n<lines.Count;n++)
             {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                BranchId = sale.BranchId,
-                ProductId = productId,
-                PhysicalDelta = -lineQty,
-                PhysicalBefore = before,
-                PhysicalAfter = after,
-                AverageCostBefore = balance.AverageCost,
-                AverageCostAfter = balance.AverageCost,
-                UnitCost = unitCost,
-                ValueDelta = totalValueDelta,
-                CostStatus = costStatus,
-                ValuationSource = costSource,
-                MovementType = "sale",
-                ReferenceType = "sale",
-                ReferenceId = sale.Id,
-                Reason = "sale_completed",
-                Notes = null,
-                UserId = userId,
-                Status = "posted",
-                CreatedAt = DateTimeOffset.UtcNow,
-                UpdatedAt = DateTimeOffset.UtcNow,
-                CreatedBy = userId,
-                UpdatedBy = userId,
-            });
+                var item=lines[n];
+                var cost=costKnown?(n==lines.Count-1?totalCost-assigned:Math.Round(totalCost*item.Quantity/lineQty,4)): (decimal?)null;
+                item.TotalCostSnapshot=cost;
+                item.UnitCostSnapshot=cost.HasValue?Math.Round(cost.Value/item.Quantity,4):null;
+                item.CostSource=costKnown?"INVENTORY_WEIGHTED_AVERAGE":"UNAVAILABLE";
+                item.CostStatus=costKnown?"FINAL":"UNAVAILABLE";
+                item.CostCapturedAt=DateTimeOffset.UtcNow;
+                assigned+=cost??0;
+            }
         }
     }
 
@@ -457,13 +466,22 @@ FOR UPDATE")
                 BranchId = sale.BranchId,
                 CashSessionId = sale.CashSessionId!.Value,
                 Type = "in",
+                Category = p.Method=="cash"?"cash":"electronic",
+                CorrelationId=sale.Id,
                 Amount = p.Amount,
                 PaymentMethod = p.Method,
-                Description = change > 0m
-                    ? $"sale:{sale.Id} (troco {change:0.00})"
-                    : $"sale:{sale.Id}",
+                Description = $"sale:{sale.Id}",
                 CreatedAt = DateTimeOffset.UtcNow,
                 CreatedBy = userId,
+            });
+        }
+        if(change>0)
+        {
+            _dbContext.CashMovements.Add(new CashMovement
+            {
+                Id=Guid.NewGuid(),TenantId=tenantId,BranchId=sale.BranchId,CashSessionId=sale.CashSessionId!.Value,
+                Type="out",Category="cash",PaymentMethod="cash",Amount=-change,CorrelationId=sale.Id,
+                Description=$"sale:{sale.Id}:change",CreatedAt=DateTimeOffset.UtcNow,CreatedBy=userId
             });
         }
     }
@@ -523,32 +541,18 @@ FOR UPDATE")
         }
     }
 
-    private async Task TriggerOSWorkflowAsync(Guid tenantId, Sale sale, CancellationToken cancellationToken)
+    private async Task MarkOpticalRequirementAsync(Guid tenantId, Sale sale, CancellationToken cancellationToken)
     {
-        // Simple heuristic: if any item is a known optical product category, we require OS.
-        // For simulation purposes, assume we consider items without explicit categories but with lenses/frames.
-        bool hasOpticalItems = sale.Items.Any(); // Keep it true for simulation if items exist
-        
+        var productIds = sale.Items.Where(i => i.ProductId.HasValue)
+            .Select(i => i.ProductId!.Value).Distinct().ToArray();
+        var hasOpticalItems = await _dbContext.Products.AsNoTracking().AnyAsync(
+            p => p.TenantId == tenantId && productIds.Contains(p.Id)
+                && (p.ProductType == "frame" || p.ProductType == "lens"), cancellationToken);
         if (!hasOpticalItems) return;
-        
-        if (sale.CustomerOpticalPrescriptionId.HasValue)
-        {
-            // All required data is present! Auto-generate OS!
-            // Dispatch command to OS module
-            _logger.LogInformation($"Gerando OS automaticamente para a Venda {sale.Id} usando a Receita {sale.CustomerOpticalPrescriptionId}");
-            sale.OpticalDataStatus = "complete";
-            sale.OpticalServiceRequired = false;
-        }
-        else
-        {
-            // Missing data! Don't create OS, just mark it as pending.
-            _logger.LogWarning($"Venda {sale.Id} possui itens ópticos mas não referencia uma receita. Pendência criada.");
-            sale.OpticalServiceRequired = true;
-            sale.OpticalDataStatus = "pending";
-        }
-        
-        // Save the status updates
-        _dbContext.Sales.Update(sale);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        // A prescription reference is not evidence that an OS was created.
+        // Keep the requirement pending until the actual OS workflow handles it.
+        sale.OpticalServiceRequired = true;
+        sale.OpticalDataStatus = "pending";
     }
 }

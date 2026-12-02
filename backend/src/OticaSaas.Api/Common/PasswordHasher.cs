@@ -19,11 +19,11 @@ public static class PasswordHasher
                 return BCrypt.Net.BCrypt.Verify(password, passwordHash);
             }
 
-            return password == passwordHash;
+            return false;
         }
         catch
         {
-            return password == passwordHash;
+            return false;
         }
     }
 }

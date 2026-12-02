@@ -2,10 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 import { parseQueryPaging, normalizeBackendListResult, jsonPaged, jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const productId = params.id;
     if (!productId) {

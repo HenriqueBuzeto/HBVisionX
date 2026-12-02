@@ -5,5 +5,5 @@ public sealed class AiServiceOptions
     public const string SectionName = "AI";
 
     public string ServiceUrl { get; set; } = "http://localhost:8001";
-    public string ApiKey { get; set; } = "internal-api-key";
+    public string ApiKey { get; set; } = string.Empty;
 }

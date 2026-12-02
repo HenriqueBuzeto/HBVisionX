@@ -10,7 +10,8 @@ import type { CashMovementType, FinanceOrigin, PaymentMethod } from "@/lib/finan
 import { assertSafeMoneyCents } from "@/lib/finance/money";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     try {
       const url = new URL(request.url);
@@ -51,7 +52,8 @@ export async function GET(request: Request, { params }: { params: { id: string }
   }
 }
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
     try {

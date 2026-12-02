@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 
 export async function POST(
   request: Request,
-  { params }: { params: { branchId: string; id: string } }
+  props: { params: Promise<{ branchId: string; id: string }> }
 ) {
+  const params = await props.params;
   const { searchParams } = new URL(request.url);
   const tenantId = searchParams.get("tenantId") || "a1b2c3d4-e5f6-7890-1234-567890abcdef";
   const branchId = params.branchId;

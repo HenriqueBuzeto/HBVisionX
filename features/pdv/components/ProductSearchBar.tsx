@@ -20,7 +20,7 @@ type ProductSearchBarProps = {
   value: string;
   onChange: (v: string) => void;
   onSubmit: () => void;
-  inputRef: React.RefObject<HTMLInputElement>;
+  inputRef: React.RefObject<HTMLInputElement | null>;
   onOpenProductSearch: () => void;
   onSelectProduct: (row: ProductSearchRow) => void;
   fetchProductRows: (q: string) => Promise<ProductSearchRow[]>;

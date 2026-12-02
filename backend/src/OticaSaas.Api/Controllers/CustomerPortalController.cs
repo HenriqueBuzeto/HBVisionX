@@ -257,34 +257,17 @@ public sealed class CustomerPortalController : ControllerBase
     [HttpPost("dependents")]
     public async Task<IActionResult> AddDependent([FromBody] AddDependentRequest request, CancellationToken cancellationToken)
     {
-        var (customerId, tenantId) = GetCurrentCustomerAndTenant();
-
-        if (request.DependentCustomerId == customerId)
+        var (customerId,tenantId)=GetCurrentCustomerAndTenant();
+        if(request.DependentCustomerId==Guid.Empty || request.DependentCustomerId==customerId)
+            return BadRequest(new { message="Vínculo de dependência inválido." });
+        if(await _dbContext.CustomerDependents.AsNoTracking().AnyAsync(d=>d.TenantId==tenantId && d.DependentCustomerId==request.DependentCustomerId,cancellationToken))
+            return BadRequest(new { message="Vínculo indisponível." });
+        // An unverified portal user cannot grant access to another person's data.
+        return StatusCode(StatusCodes.Status403Forbidden, new
         {
-            return BadRequest("Um cliente não pode referenciar a si mesmo como dependente.");
-        }
-
-        var alreadyHasResponsible = await _dbContext.CustomerDependents
-            .AnyAsync(x => x.TenantId == tenantId && x.DependentCustomerId == request.DependentCustomerId, cancellationToken);
-
-        if (alreadyHasResponsible)
-        {
-            return BadRequest("Este dependente já possui um responsável associado.");
-        }
-
-        var dependent = new CustomerDependent
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            ResponsibleCustomerId = customerId,
-            DependentCustomerId = request.DependentCustomerId,
-            Relationship = request.Relationship ?? "other"
-        };
-
-        _dbContext.CustomerDependents.Add(dependent);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        return Ok(dependent);
+            code = "DEPENDENT_VERIFICATION_REQUIRED",
+            message = "Solicite a validação do vínculo de dependência à ótica."
+        });
     }
 
     [HttpGet("documents/{id}")]

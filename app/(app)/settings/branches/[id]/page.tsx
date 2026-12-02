@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, use } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +17,8 @@ type BranchDetail = {
   updatedAt: string;
 };
 
-export default function SettingsBranchDetailPage({ params }: { params: { id: string } }) {
+export default function SettingsBranchDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<BranchDetail | null>(null);

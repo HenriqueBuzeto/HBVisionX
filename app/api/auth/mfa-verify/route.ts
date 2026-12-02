@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "Resposta inválida do servidor de autenticação." }, { status: 502 });
     }
 
-    setAuthCookies({
+    await setAuthCookies({
       accessToken,
       refreshToken,
       accessMaxAgeSeconds: accessExp,
@@ -53,9 +53,9 @@ export async function POST(request: Request) {
     // Buscar permissões do usuário e salvar em cookie
     try {
       const permsRes = await fetchBackendJson({
-        path: "/permissions/my",
+        path: "/auth/permissions/my",
         method: "GET",
-        requestHeaders: request.headers
+        requestHeaders: new Headers({ Authorization: `Bearer ${accessToken}` })
       });
 
       if (permsRes.res.ok && permsRes.payload?.data?.permissions) {
@@ -64,14 +64,14 @@ export async function POST(request: Request) {
         permissionsArray.forEach((code) => {
           permissionsMap[code] = true;
         });
-        setPermissionsCookie(permissionsMap, accessExp);
+        await setPermissionsCookie(permissionsMap, accessExp);
       }
     } catch (err) {
       console.error("[/api/auth/mfa-verify] Error fetching permissions:", err);
     }
 
     const csrf = generateCsrfToken();
-    setCsrfCookie(csrf, refreshExp);
+    await setCsrfCookie(csrf, refreshExp);
 
     return NextResponse.json(
       {

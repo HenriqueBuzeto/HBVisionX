@@ -21,26 +21,20 @@ public sealed class SalesScopeResolver : IDataScopeResolver<Sale>
         DataScopeType requestedScope,
         CancellationToken cancellationToken = default)
     {
+        var allowedBranches = await _branchAccessService.GetAllowedBranchIdsAsync(tenantId, userId, cancellationToken);
         switch (requestedScope)
         {
             case DataScopeType.Own:
-                // Restrito às vendas criadas ou associadas ao vendedor
-                return s => s.TenantId == tenantId && s.CreatedBy == userId;
-
+                return s => s.TenantId == tenantId && allowedBranches.Contains(s.BranchId) && s.CreatedBy == userId;
             case DataScopeType.Branch:
-                // Restrito à filial selecionada
-                var effectiveBranchId = currentBranchId ?? Guid.Empty;
-                return s => s.TenantId == tenantId && s.BranchId == effectiveBranchId;
-
+                var branch = currentBranchId ?? Guid.Empty;
+                return s => s.TenantId == tenantId && allowedBranches.Contains(s.BranchId) && s.BranchId == branch;
             case DataScopeType.MultiBranch:
-                // Restrito ao conjunto de filiais autorizadas
-                var allowedBranches = await _branchAccessService.GetAllowedBranchIdsAsync(tenantId, userId, cancellationToken);
-                return s => s.TenantId == tenantId && allowedBranches.Contains(s.BranchId);
-
             case DataScopeType.Tenant:
+                // A requested scope must never expand the user's authorized branch set.
+                return s => s.TenantId == tenantId && allowedBranches.Contains(s.BranchId);
             default:
-                // Todo o tenant (fronteira estrita de isolamento multi-tenant)
-                return s => s.TenantId == tenantId;
+                return s => false;
         }
     }
 }

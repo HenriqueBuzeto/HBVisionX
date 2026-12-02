@@ -21,6 +21,7 @@ public sealed class AdminSecurityPoliciesController : ControllerBase
     }
 
     [HttpGet]
+    [RequirePermission(Permissions.Admin.PermissionsView)]
     public async Task<ActionResult<List<SecurityPolicy>>> List(CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -34,6 +35,7 @@ public sealed class AdminSecurityPoliciesController : ControllerBase
     }
 
     [HttpPut]
+    [RequirePermission(Permissions.Admin.PermissionsManage)]
     public async Task<ActionResult<SecurityPolicy>> Update([FromBody] UpdateSecurityPolicyRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -63,6 +65,7 @@ public sealed class AdminSecurityPoliciesController : ControllerBase
     }
 
     [HttpDelete]
+    [RequirePermission(Permissions.Admin.PermissionsManage)]
     public async Task<ActionResult> Delete(CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);

@@ -5,8 +5,9 @@ export const runtime = "nodejs";
 
 export async function POST(
   request: Request,
-  { params }: { params: { branchId: string; budgetId: string; revisionId: string } }
+  props: { params: Promise<{ branchId: string; budgetId: string; revisionId: string }> }
 ) {
+  const params = await props.params;
   try {
     const body = await request.json();
     const { res, payload } = await fetchBackendJson({

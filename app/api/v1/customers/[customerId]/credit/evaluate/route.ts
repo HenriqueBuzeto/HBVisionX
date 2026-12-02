@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 
-export async function POST(
-  request: Request,
-  { params }: { params: { customerId: string } }
-) {
+export async function POST(request: Request, props: { params: Promise<{ customerId: string }> }) {
+  const params = await props.params;
   const body = await request.json();
   const backendUrl = `http://localhost:5000/api/v1/customers/${params.customerId}/credit/evaluate`;
 

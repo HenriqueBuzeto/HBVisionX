@@ -3,7 +3,8 @@ import { getFinanceAuth, requireFinancePermission } from "@/app/api/_finance/aut
 import { getCashSession } from "@/app/api/_finance/storage";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     try {
       const { res, payload } = await fetchBackendJson({

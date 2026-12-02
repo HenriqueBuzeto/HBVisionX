@@ -1,26 +1,32 @@
+# Local development only. Existing volumes retain their original credentials.
 services:
   postgres:
     image: postgres:16
     container_name: otica_postgres
-    restart: always
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: hbotica
-      POSTGRES_PASSWORD: hbotica03@
-      POSTGRES_DB: otica_db
+      POSTGRES_USER: ${POSTGRES_USER:-hbotica}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your ignored local .env}
+      POSTGRES_DB: ${POSTGRES_DB:-otica_db}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   pgadmin:
     image: dpage/pgadmin4
     container_name: otica_pgadmin
-    restart: always
+    restart: unless-stopped
     environment:
-      PGADMIN_DEFAULT_EMAIL: hbstudiodev@gmail.com
-      PGADMIN_DEFAULT_PASSWORD: Hiquebjj03@
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:?Set PGADMIN_DEFAULT_EMAIL in your ignored local .env}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?Set PGADMIN_DEFAULT_PASSWORD in your ignored local .env}
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
 
 volumes:
   postgres_data:

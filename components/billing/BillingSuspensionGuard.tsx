@@ -24,7 +24,6 @@ export function BillingSuspensionGuard() {
   const allowed = useMemo(() => {
     if (pathname.startsWith("/access")) return true;
     if (pathname.startsWith(BILLING_PATH)) return true;
-    if (pathname === "/financeiro" || pathname.startsWith("/financeiro/")) return true;
     if (pathname === "/suporte" || pathname.startsWith("/suporte/")) return true;
     if (pathname.startsWith("/api/auth/logout")) return true;
     if (pathname.startsWith("/upgrade-plano")) return true;
@@ -46,15 +45,13 @@ export function BillingSuspensionGuard() {
         if (cancelled) return;
         if (status === "suspended") {
           setSuspended(true);
-          // Não redirecionar para evitar erro de RedirectErrorBoundary
-          // router.replace(BILLING_PATH);
+          router.replace(BILLING_PATH);
         }
       } catch (err: unknown) {
         if (cancelled) return;
-        if (isApiError(err) && err.status === 402 && err.code === "subscription_suspended") {
+        if (isApiError(err) && ((err.status === 402 && err.code === "subscription_suspended") || (err.status === 403 && err.code === "TENANT_ACCESS_BLOCKED"))) {
           setSuspended(true);
-          // Não redirecionar para evitar erro de RedirectErrorBoundary
-          // router.replace(BILLING_PATH);
+          router.replace(BILLING_PATH);
         }
       }
     })();
@@ -76,8 +73,7 @@ export function BillingSuspensionGuard() {
       });
 
       if (!pathname.startsWith(BILLING_PATH)) {
-        // Não redirecionar para evitar erro de RedirectErrorBoundary
-        // router.replace(BILLING_PATH);
+        router.replace(BILLING_PATH);
       }
     }
 
@@ -88,8 +84,7 @@ export function BillingSuspensionGuard() {
   useEffect(() => {
     if (!suspended) return;
     if (allowed) return;
-    // Não redirecionar para evitar erro de RedirectErrorBoundary
-    // router.replace(BILLING_PATH);
+    router.replace(BILLING_PATH);
   }, [allowed, router, suspended]);
 
   if (!suspended || allowed) return null;

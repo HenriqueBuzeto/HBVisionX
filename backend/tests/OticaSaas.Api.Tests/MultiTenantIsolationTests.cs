@@ -100,5 +100,37 @@ namespace OticaSaas.Api.Tests
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
             Assert.Contains("TENANT_WRITE_VIOLATION", ex.Message);
         }
+
+        [Fact]
+        public async Task SaveChanges_EmptyTenant_ThrowsTenantWriteViolation()
+        {
+            using var db = CreateInMemoryDbContext(new StubCurrentTenant { TenantId = Guid.NewGuid() });
+            db.Customers.Add(new Customer { Id = Guid.NewGuid(), TenantId = Guid.Empty, Name = "Invalid" });
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+            Assert.Contains("TENANT_WRITE_VIOLATION", ex.Message);
+        }
+
+        [Fact]
+        public async Task SaveChanges_CrossTenantDelete_ThrowsTenantWriteViolation()
+        {
+            using var db = CreateInMemoryDbContext(new StubCurrentTenant { TenantId = Guid.NewGuid() });
+            var foreign = new Customer { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Name = "Foreign" };
+            db.Attach(foreign);
+            db.Remove(foreign);
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+            Assert.Contains("TENANT_WRITE_VIOLATION", ex.Message);
+        }
+
+        [Fact]
+        public async Task SaveChanges_ReassignForeignTenant_ThrowsTenantWriteViolation()
+        {
+            var tenant = Guid.NewGuid();
+            using var db = CreateInMemoryDbContext(new StubCurrentTenant { TenantId = tenant });
+            var foreign = new Customer { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Name = "Foreign" };
+            db.Attach(foreign);
+            foreign.TenantId = tenant;
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+            Assert.Contains("TENANT_WRITE_VIOLATION", ex.Message);
+        }
     }
 }

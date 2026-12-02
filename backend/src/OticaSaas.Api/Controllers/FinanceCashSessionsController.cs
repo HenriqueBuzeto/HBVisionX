@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OticaSaas.Api.Attributes;
 using OticaSaas.Api.Security;
+using OticaSaas.Api.Security.Scopes;
 using OticaSaas.Domain.Entities;
 using OticaSaas.Infrastructure.Persistence;
 
@@ -20,7 +21,11 @@ public sealed class FinanceCashSessionsController : ControllerBase
         _dbContext = dbContext;
     }
 
+    private Task<IReadOnlyList<Guid>> AllowedBranchesAsync(Guid tenantId, CancellationToken ct) =>
+        new BranchAccessService(_dbContext).GetAllowedBranchIdsAsync(tenantId, TenantUserResolver.GetUserId(User), ct);
+
     [HttpGet]
+    [RequirePermission(Permissions.Cash.SessionView)]
     public async Task<ActionResult<object>> List(
         [FromQuery] string? status,
         [FromQuery] Guid? branchId,
@@ -29,7 +34,9 @@ public sealed class FinanceCashSessionsController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var allowedBranches = await AllowedBranchesAsync(tenantId, cancellationToken);
 
+        if (branchId.HasValue && !allowedBranches.Contains(branchId.Value)) return Forbid();
         page = page < 1 ? 1 : page;
         pageSize = pageSize is < 1 ? 20 : pageSize;
         pageSize = pageSize > 100 ? 100 : pageSize;
@@ -37,7 +44,7 @@ public sealed class FinanceCashSessionsController : ControllerBase
         var query = _dbContext.CashSessions
             .AsNoTracking()
             .Include(cs => cs.Branch)
-            .Where(cs => cs.TenantId == tenantId);
+            .Where(cs => cs.TenantId == tenantId && allowedBranches.Contains(cs.BranchId));
 
         if (!string.IsNullOrWhiteSpace(status))
         {
@@ -67,15 +74,17 @@ public sealed class FinanceCashSessionsController : ControllerBase
     }
 
     [HttpGet("current")]
+    [RequirePermission(Permissions.Cash.SessionView)]
     public async Task<ActionResult<CashSession>> GetCurrent(CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var allowedBranches = await AllowedBranchesAsync(tenantId, cancellationToken);
 
         var cashSession = await _dbContext.CashSessions
             .AsNoTracking()
             .Include(cs => cs.Branch)
             .Include(cs => cs.Movements)
-            .Where(cs => cs.TenantId == tenantId && cs.Status == "open")
+            .Where(cs => cs.TenantId == tenantId && allowedBranches.Contains(cs.BranchId) && cs.Status == "open")
             .OrderByDescending(cs => cs.OpenedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -88,15 +97,17 @@ public sealed class FinanceCashSessionsController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [RequirePermission(Permissions.Cash.SessionView)]
     public async Task<ActionResult<CashSession>> Get(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var allowedBranches = await AllowedBranchesAsync(tenantId, cancellationToken);
 
         var cashSession = await _dbContext.CashSessions
             .AsNoTracking()
             .Include(cs => cs.Branch)
             .Include(cs => cs.Movements)
-            .FirstOrDefaultAsync(cs => cs.Id == id && cs.TenantId == tenantId, cancellationToken);
+            .FirstOrDefaultAsync(cs => cs.Id == id && cs.TenantId == tenantId && allowedBranches.Contains(cs.BranchId), cancellationToken);
 
         if (cashSession == null)
         {
@@ -107,9 +118,16 @@ public sealed class FinanceCashSessionsController : ControllerBase
     }
 
     [HttpPost]
+    [RequirePermission(Permissions.Cash.SessionOpen)]
     public async Task<ActionResult<CashSession>> Open([FromBody] OpenCashSessionRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var allowedBranches = await AllowedBranchesAsync(tenantId, cancellationToken);
+
+        if (!allowedBranches.Contains(request.BranchId)) return Forbid();
+        var actor = TenantUserResolver.GetUserId(User);
+        if (request.OpeningAmount < 0 || string.IsNullOrWhiteSpace(request.CashId)) return BadRequest(new { message = "Dados de abertura inválidos." });
+        if (request.OperatorUserId is not null && (!Guid.TryParse(request.OperatorUserId, out var operatorId) || operatorId != actor)) return Forbid();
 
         var cashSession = new CashSession
         {
@@ -121,7 +139,7 @@ public sealed class FinanceCashSessionsController : ControllerBase
             OperatorName = request.OperatorName,
             Shift = request.Shift,
             InitialByMethodCents = request.InitialByMethodCents,
-            OpenedBy = request.OpenedBy,
+            OpenedBy = actor,
             OpenedAt = DateTimeOffset.UtcNow,
             Status = "open",
             OpeningAmount = request.OpeningAmount
@@ -134,12 +152,14 @@ public sealed class FinanceCashSessionsController : ControllerBase
     }
 
     [HttpPut("{id:guid}/close")]
+    [RequirePermission(Permissions.Cash.SessionClose)]
     public async Task<ActionResult<CashSession>> Close(Guid id, [FromBody] CloseCashSessionRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var allowedBranches = await AllowedBranchesAsync(tenantId, cancellationToken);
 
         var cashSession = await _dbContext.CashSessions
-            .FirstOrDefaultAsync(cs => cs.Id == id && cs.TenantId == tenantId, cancellationToken);
+            .FirstOrDefaultAsync(cs => cs.Id == id && cs.TenantId == tenantId && allowedBranches.Contains(cs.BranchId), cancellationToken);
 
         if (cashSession == null)
         {
@@ -151,7 +171,15 @@ public sealed class FinanceCashSessionsController : ControllerBase
             return BadRequest(new { message = "Apenas sessões abertas podem ser fechadas." });
         }
 
-        cashSession.ClosedBy = request.ClosedBy;
+        var actor = TenantUserResolver.GetUserId(User);
+        if (cashSession.OpenedBy != actor)
+        {
+            var engine = HttpContext.RequestServices.GetRequiredService<IPermissionEngine>();
+            var decision = await engine.EvaluateAsync(tenantId, actor, Permissions.Cash.SessionCloseOthers, EnforcementMode.Enforced, cancellationToken);
+            if (!decision.Allowed) return Forbid();
+        }
+        if (request.ClosingAmount < 0) return BadRequest(new { message = "Saldo de fechamento inválido." });
+        cashSession.ClosedBy = actor;
         cashSession.ClosedAt = DateTimeOffset.UtcNow;
         cashSession.Status = "closed";
         cashSession.ClosingAmount = request.ClosingAmount;

@@ -11,8 +11,9 @@ import { fetchBackendJson, fetchBackendRaw } from "@/app/api/_proxy/backendFetch
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { entity: string; id: string } }
+  props: { params: Promise<{ entity: string; id: string }> }
 ) {
+  const params = await props.params;
   try {
     const entity = sanitizeEntity(params.entity);
 
@@ -42,8 +43,9 @@ export async function GET(
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { entity: string; id: string } }
+  props: { params: Promise<{ entity: string; id: string }> }
 ) {
+  const params = await props.params;
   try {
     const entity = sanitizeEntity(params.entity);
 
@@ -120,8 +122,9 @@ export const PUT = PATCH;
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { entity: string; id: string } }
+  props: { params: Promise<{ entity: string; id: string }> }
 ) {
+  const params = await props.params;
   try {
     const entity = sanitizeEntity(params.entity);
 

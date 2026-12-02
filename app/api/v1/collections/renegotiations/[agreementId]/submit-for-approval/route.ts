@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 
-export async function POST(
-  request: Request,
-  { params }: { params: { agreementId: string } }
-) {
+export async function POST(request: Request, props: { params: Promise<{ agreementId: string }> }) {
+  const params = await props.params;
   const { searchParams } = new URL(request.url);
   const tenantId = searchParams.get("tenantId") || "a1b2c3d4-e5f6-7890-1234-567890abcdef";
 

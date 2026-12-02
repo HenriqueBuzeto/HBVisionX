@@ -12,8 +12,18 @@ public sealed class AiCrmClient : IAiCrmClient
     public AiCrmClient(HttpClient httpClient, IConfiguration configuration)
     {
         _httpClient = httpClient;
-        _aiServiceUrl = configuration["AI:ServiceUrl"] ?? "http://localhost:8001";
-        _apiKey = configuration["AI:ApiKey"] ?? "internal-api-key";
+        var url = configuration["AI_SERVICE_INTERNAL_URL"] ?? configuration["AI:ServiceUrl"];
+        if (string.IsNullOrWhiteSpace(url) && configuration["VERCEL"] == "1")
+            throw new InvalidOperationException("AI service binding is missing.");
+        if (!Uri.TryCreate(url ?? "http://localhost:8001", UriKind.Absolute, out var serviceUri)
+            || (serviceUri.Scheme != Uri.UriSchemeHttp && serviceUri.Scheme != Uri.UriSchemeHttps)
+            || !string.IsNullOrEmpty(serviceUri.UserInfo) || !string.IsNullOrEmpty(serviceUri.Query)
+            || !string.IsNullOrEmpty(serviceUri.Fragment))
+            throw new InvalidOperationException("Invalid AI service URL.");
+        _aiServiceUrl = serviceUri.AbsoluteUri.TrimEnd('/');
+        _apiKey = configuration["AI:ApiKey"] ?? configuration["AI_INTERNAL_API_KEY"] ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(_apiKey))
+            throw new InvalidOperationException("AI service credential is missing.");
     }
 
     public async Task<CustomerSummaryResponse> GetCustomerSummaryAsync(CustomerSummaryRequest request, CancellationToken cancellationToken = default)

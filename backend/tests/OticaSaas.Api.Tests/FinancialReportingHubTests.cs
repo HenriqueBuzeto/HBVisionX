@@ -248,7 +248,7 @@ public class FinancialReportingHubTests : IClassFixture<PostgresTestBase>
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             BranchId = branchId,
-            SellerId = seller.Id,
+            SellerUserId = seller.Id,
             CustomerId = customer.Id,
             SaleNumber = "VND-HUB-888",
             Status = "completed",
@@ -261,9 +261,14 @@ public class FinancialReportingHubTests : IClassFixture<PostgresTestBase>
         var saleItem = new SaleItem
         {
             Id = Guid.NewGuid(),
+            TenantId = tenantId,
             SaleId = sale.Id,
             BranchId = branchId,
             ProductId = product.Id,
+            UnitCostSnapshot = 300m,
+            TotalCostSnapshot = 300m,
+            CostStatus = "FINAL",
+            CostSource = "INVENTORY_WEIGHTED_AVERAGE",
             Description = product.Name,
             Quantity = 1m,
             UnitPrice = 800m,

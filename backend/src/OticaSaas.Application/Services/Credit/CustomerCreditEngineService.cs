@@ -45,7 +45,7 @@ public class CustomerCreditEngineService
 
         // 1. Recebíveis próprios em aberto (a vencer ou vencidos)
         var openReceivables = await _context.FinancialReceivables
-            .Where(r => r.TenantId == tenantId && r.CustomerId == customerId && r.Status != "CANCELLED" && r.Status != "PAID")
+            .Where(r => r.TenantId == tenantId && r.CustomerId == customerId && r.DeletedAt == null && r.Status.ToUpper() != "CANCELLED" && r.Status.ToUpper() != "CANCELED" && r.Status.ToUpper() != "PAID")
             .SumAsync(r => (decimal?)(r.Amount - r.PaidAmount), cancellationToken) ?? 0m;
 
         // 2. Reservas de crédito transacionais em status ACTIVE e válidas
@@ -74,7 +74,7 @@ public class CustomerCreditEngineService
     {
         var profile = await GetOrCreateProfileAsync(tenantId, customerId, cancellationToken);
         var receivables = await _context.FinancialReceivables
-            .Where(r => r.TenantId == tenantId && r.CustomerId == customerId && r.Status != "CANCELLED")
+            .Where(r => r.TenantId == tenantId && r.CustomerId == customerId && r.DeletedAt == null && r.Status.ToUpper() != "CANCELLED" && r.Status.ToUpper() != "CANCELED")
             .ToListAsync(cancellationToken);
 
         int baseScore = 600;
@@ -82,19 +82,19 @@ public class CustomerCreditEngineService
         var negativeFactors = new List<string>();
 
         decimal totalAmount = receivables.Sum(r => r.Amount);
-        decimal paidOnTime = receivables.Where(r => r.Status == "PAID" && r.PaidDate.HasValue && r.PaidDate.Value <= r.DueDate).Sum(r => r.Amount);
+        decimal paidOnTime = receivables.Where(r => r.Status.ToUpper() == "PAID" && r.PaidDate.HasValue && r.PaidDate.Value <= r.DueDate).Sum(r => r.Amount);
         decimal onTimeRate = totalAmount > 0 ? (paidOnTime / totalAmount) : 1.0m;
 
-        var overdueReceivables = receivables.Where(r => r.Status != "PAID" && r.DueDate < DateOnly.FromDateTime(DateTime.UtcNow)).ToList();
+        var overdueReceivables = receivables.Where(r => r.Status.ToUpper() != "PAID" && r.DueDate < DateOnly.FromDateTime(DateTime.UtcNow)).ToList();
         decimal overdueAmount = overdueReceivables.Sum(r => r.Amount - r.PaidAmount);
 
         decimal averageDelayDays = 0m;
         decimal maxDelayDays = 0m;
 
-        if (receivables.Any(r => r.Status == "PAID" && r.PaidDate.HasValue))
+        if (receivables.Any(r => r.Status.ToUpper() == "PAID" && r.PaidDate.HasValue))
         {
             var delays = receivables
-                .Where(r => r.Status == "PAID" && r.PaidDate.HasValue)
+                .Where(r => r.Status.ToUpper() == "PAID" && r.PaidDate.HasValue)
                 .Select(r => (r.PaidDate!.Value.ToDateTime(TimeOnly.MinValue) - r.DueDate.ToDateTime(TimeOnly.MinValue)).Days)
                 .Where(d => d > 0)
                 .ToList();
@@ -221,7 +221,7 @@ public class CustomerCreditEngineService
 
         // Regra 2: Inadimplência Crítica pela Política
         var overdueReceivables = await _context.FinancialReceivables
-            .Where(r => r.TenantId == req.TenantId && r.CustomerId == req.CustomerId && r.Status != "PAID" && r.DueDate < DateOnly.FromDateTime(DateTime.UtcNow))
+            .Where(r => r.TenantId == req.TenantId && r.CustomerId == req.CustomerId && r.DeletedAt == null && r.Status.ToUpper() != "CANCELLED" && r.Status.ToUpper() != "CANCELED" && r.Status.ToUpper() != "PAID" && r.DueDate < DateOnly.FromDateTime(DateTime.UtcNow))
             .ToListAsync(cancellationToken);
 
         if (overdueReceivables.Any())
@@ -249,6 +249,13 @@ public class CustomerCreditEngineService
             decision = CreditDecision.REQUIRES_APPROVAL;
             reasonCodes.Add(CreditReasonCode.LIMIT_EXCEEDED);
             requiresApproval = true;
+        }
+
+        // A blocked profile is a hard denial, never an approval override.
+        if (profile.Status == CreditStatus.BLOCKED || profile.Status == CreditStatus.SUSPENDED)
+        {
+            decision = CreditDecision.BLOCKED;
+            requiresApproval = false;
         }
 
         if (decision == CreditDecision.APPROVED && isCreditMethod)
@@ -280,15 +287,24 @@ public class CustomerCreditEngineService
         CreditReservationRequestDto req,
         CancellationToken cancellationToken = default)
     {
+        if (req.Amount <= 0 || req.ExpirationMinutes < 1 || req.ExpirationMinutes > 60 || string.IsNullOrWhiteSpace(req.IdempotencyKey) || string.IsNullOrWhiteSpace(req.SaleDraftId))
+            throw new InvalidOperationException("Invalid credit reservation.");
+
+        // PostgreSQL serializable transaction prevents concurrent overbooking. A serialization
+        // conflict aborts the operation; the caller may retry with the same idempotency key.
+        await using var transaction = _context.Database.IsRelational() && _context.Database.CurrentTransaction == null
+            ? await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+            : null;
+
         // 1. Verificação de Idempotência
         var existing = await _context.CustomerCreditReservations
             .FirstOrDefaultAsync(r => r.TenantId == req.TenantId && r.IdempotencyKey == req.IdempotencyKey, cancellationToken);
 
         if (existing != null)
         {
-            if (existing.ReservedAmount != req.Amount)
+            if (existing.ReservedAmount != req.Amount || existing.CustomerId != req.CustomerId || existing.BranchId != req.BranchId || existing.SaleDraftId != req.SaleDraftId)
             {
-                throw new InvalidOperationException($"IdempotencyKey conflict: Reservation '{existing.Id}' already exists with amount {existing.ReservedAmount}, but request requested {req.Amount}.");
+                throw new InvalidOperationException("IdempotencyKey conflict: reservation does not match this request.");
             }
 
             return new CreditReservationResultDto(
@@ -305,6 +321,8 @@ public class CustomerCreditEngineService
         // 2. Transação e Reavaliação de Limite Sob Locking
         var profile = await GetOrCreateProfileAsync(req.TenantId, req.CustomerId, cancellationToken);
         var (currentExp, reservedExp) = await RebuildExposureAsync(req.TenantId, req.CustomerId, cancellationToken);
+        if (profile.Status == CreditStatus.BLOCKED || profile.Status == CreditStatus.SUSPENDED)
+            throw new InvalidOperationException("Credit profile blocked or suspended.");
         decimal available = Math.Max(0m, profile.ApprovedCreditLimit - (currentExp + reservedExp));
 
         if (req.Amount > available)
@@ -334,6 +352,7 @@ public class CustomerCreditEngineService
         // Atualiza a exposição reservada no cache
         profile.CachedReservedExposure += req.Amount;
         await _context.SaveChangesAsync(cancellationToken);
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
 
         return new CreditReservationResultDto(
             reservation.Id,
@@ -355,6 +374,9 @@ public class CustomerCreditEngineService
         Guid receivableId,
         CancellationToken cancellationToken = default)
     {
+        await using var transaction = _context.Database.IsRelational() && _context.Database.CurrentTransaction == null
+            ? await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+            : null;
         var reservation = await _context.CustomerCreditReservations
             .FirstOrDefaultAsync(r => r.TenantId == tenantId && r.Id == reservationId, cancellationToken);
 
@@ -362,10 +384,24 @@ public class CustomerCreditEngineService
             throw new InvalidOperationException($"Reservation '{reservationId}' not found.");
 
         if (reservation.Status == CreditReservationStatus.CONVERTED)
-            return; // Idempotente
+        {
+            if (reservation.ConvertedReceivableId != receivableId)
+                throw new InvalidOperationException("Reservation already converted to another receivable.");
+            return;
+        }
+        if (reservation.ExpiresAt <= DateTimeOffset.UtcNow)
+            throw new InvalidOperationException("Cannot convert expired reservation.");
 
         if (reservation.Status != CreditReservationStatus.ACTIVE)
             throw new InvalidOperationException($"Cannot convert reservation in status '{reservation.Status}'.");
+
+        var receivable = await _context.FinancialReceivables.AsNoTracking()
+            .SingleOrDefaultAsync(r => r.TenantId == tenantId && r.Id == receivableId
+                && r.CustomerId == reservation.CustomerId && r.DeletedAt == null, cancellationToken);
+        if (receivable == null || (reservation.BranchId.HasValue && receivable.BranchId != reservation.BranchId.Value)
+            || receivable.Status.ToUpperInvariant() is "CANCELED" or "CANCELLED" or "PAID"
+            || receivable.Amount != reservation.ReservedAmount || receivable.PaidAmount != 0m)
+            throw new InvalidOperationException("Receivable does not match the active credit reservation.");
 
         reservation.Status = CreditReservationStatus.CONVERTED;
         reservation.ConvertedAt = DateTimeOffset.UtcNow;
@@ -375,6 +411,7 @@ public class CustomerCreditEngineService
 
         // Recompõe exposição sem dupla contagem
         await RebuildExposureAsync(tenantId, reservation.CustomerId, cancellationToken);
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
     }
 
     /// <summary>
@@ -435,7 +472,7 @@ public class CustomerCreditEngineService
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 CustomerId = customerId,
-                ApprovedCreditLimit = 1000.00m,
+                ApprovedCreditLimit = 0m, // Credit requires an explicit authorized grant.
                 Score = 600,
                 ModelVersion = "v1.0",
                 RiskClass = CreditRiskClass.MEDIUM,
@@ -463,7 +500,7 @@ public class CustomerCreditEngineService
             if (branchPolicy != null) return branchPolicy;
         }
 
-        return policies.FirstOrDefault() ?? new CustomerCreditPolicy
+        return policies.FirstOrDefault(p => p.BranchId == null) ?? new CustomerCreditPolicy
         {
             TenantId = tenantId,
             PolicyVersion = "1.0-DEFAULT",

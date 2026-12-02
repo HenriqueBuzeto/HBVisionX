@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { useSalesOrder, useUpdateSalesOrder, useConvertSalesOrderToSale, useCancelSalesOrder } from "@/features/commercial/sales-orders/api";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,8 @@ import { SalesOrderForm } from "@/features/commercial/sales-orders/components/Sa
 import { Badge } from "@/components/ui/badge";
 import { SalesOrderStatusMap } from "@/features/commercial/constants/statusMappings";
 
-export default function EditSalesOrderPage({ params }: { params: { id: string } }) {
+export default function EditSalesOrderPage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params);
   const router = useRouter();
   const { id } = params;
 

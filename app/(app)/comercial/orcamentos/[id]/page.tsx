@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -67,7 +67,8 @@ interface QuoteEvent {
   userName: string | null;
 }
 
-export default function QuoteDetailPage({ params }: { params: { id: string } }) {
+export default function QuoteDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params);
   const router = useRouter();
   const [quote, setQuote] = useState<QuoteDetail | null>(null);
   const [events, setEvents] = useState<QuoteEvent[]>([]);
@@ -130,7 +131,7 @@ export default function QuoteDetailPage({ params }: { params: { id: string } }) 
   }
 
   const effStatus = quote.effectiveStatus;
-  
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "DRAFT": return <Badge variant="outline">Rascunho</Badge>;

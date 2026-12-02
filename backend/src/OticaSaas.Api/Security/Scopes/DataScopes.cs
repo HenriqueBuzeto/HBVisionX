@@ -43,35 +43,8 @@ public sealed class BranchAccessService : IBranchAccessService
 
     public async Task<bool> IsBranchAllowedAsync(Guid tenantId, Guid userId, Guid branchId, CancellationToken cancellationToken = default)
     {
-        var user = await _db.Users
-            .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.TenantId == tenantId && u.Id == userId && u.DeletedAt == null, cancellationToken);
-
-        if (user == null || user.Status != "active") return false;
-
-        // Tenant Director tem acesso total a todas as filiais do seu tenant
-        if (user.IsTenantDirector)
-        {
-            var branchExists = await _db.Branches
-                .AsNoTracking()
-                .AnyAsync(b => b.TenantId == tenantId && b.Id == branchId && b.DeletedAt == null, cancellationToken);
-            return branchExists;
-        }
-
-        // Filial primária
-        if (user.PrimaryBranchId == branchId) return true;
-
-        // Vínculos explícitos em UserBranchAccess
-        var hasExplicitAccess = await _db.UserBranchAccesses
-            .AsNoTracking()
-            .AnyAsync(a => a.TenantId == tenantId && a.UserId == userId && a.BranchId == branchId, cancellationToken);
-
-        if (hasExplicitAccess) return true;
-
-        // Fallback para UserScope
-        return await _db.UserScopes
-            .AsNoTracking()
-            .AnyAsync(s => s.TenantId == tenantId && s.UserId == userId && s.ScopeType == "branch" && s.ScopeKey == branchId.ToString() && s.Status == "active", cancellationToken);
+        if (branchId == Guid.Empty) return false;
+        return (await GetAllowedBranchIdsAsync(tenantId, userId, cancellationToken)).Contains(branchId);
     }
 
     public async Task<IReadOnlyList<Guid>> GetAllowedBranchIdsAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken = default)
@@ -80,9 +53,10 @@ public sealed class BranchAccessService : IBranchAccessService
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.TenantId == tenantId && u.Id == userId && u.DeletedAt == null, cancellationToken);
 
-        if (user == null || user.Status != "active") return Array.Empty<Guid>();
+        if (user == null || user.IsLocked || !string.Equals(user.Status, "active", StringComparison.OrdinalIgnoreCase)) return Array.Empty<Guid>();
 
-        if (user.IsTenantDirector)
+        var hasGlobal = await _db.UserScopes.AsNoTracking().AnyAsync(s => s.TenantId == tenantId && s.UserId == userId && s.DeletedAt == null && s.Status == "active" && s.ScopeType == "global" && (s.ScopeKey == "all" || s.ScopeKey == "*"), cancellationToken);
+        if (user.IsTenantDirector || hasGlobal)
         {
             return await _db.Branches
                 .AsNoTracking()
@@ -105,13 +79,24 @@ public sealed class BranchAccessService : IBranchAccessService
 
         foreach (var id in explicitIds) branchIds.Add(id);
 
-        return branchIds.ToList();
+        var scopeKeys = await _db.UserScopes.AsNoTracking()
+            .Where(s => s.TenantId == tenantId && s.UserId == userId && s.DeletedAt == null && s.Status == "active" && s.ScopeType == "branch")
+            .Select(s => s.ScopeKey).ToListAsync(cancellationToken);
+        foreach (var key in scopeKeys)
+            if (Guid.TryParse(key, out var id)) branchIds.Add(id);
+
+        return await _db.Branches.AsNoTracking()
+            .Where(b => b.TenantId == tenantId && b.DeletedAt == null && branchIds.Contains(b.Id))
+            .Select(b => b.Id).ToListAsync(cancellationToken);
     }
 
     public async Task GrantBranchAccessAsync(Guid tenantId, Guid userId, Guid branchId, Guid grantedByUserId, CancellationToken cancellationToken = default)
     {
         var branchExists = await _db.Branches.AnyAsync(b => b.TenantId == tenantId && b.Id == branchId && b.DeletedAt == null, cancellationToken);
         if (!branchExists) throw new InvalidOperationException("Filial inexistente ou de outro tenant.");
+
+        if (!await _db.Users.AnyAsync(u => u.TenantId == tenantId && u.Id == userId && u.DeletedAt == null, cancellationToken))
+            throw new InvalidOperationException("Usuário inexistente ou de outro tenant.");
 
         var existing = await _db.UserBranchAccesses
             .FirstOrDefaultAsync(a => a.TenantId == tenantId && a.UserId == userId && a.BranchId == branchId, cancellationToken);

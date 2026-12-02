@@ -555,7 +555,6 @@ function LoginForm({
   });
 
   const onSubmit = async (values: LoginFormValues) => {
-    console.log("[LoginForm] Form submitted successfully on client:", values);
     try {
       const res = await loginWithSession({
         companyCode: values.companyCode?.trim() || undefined,
@@ -563,7 +562,6 @@ function LoginForm({
         password: values.password,
         rememberMe: values.rememberMe
       });
-      console.log("[LoginForm] Backend response received:", res);
 
 
 

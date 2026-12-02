@@ -1,7 +1,8 @@
 import { jsonBackendError, jsonData } from "@/app/api/_proxy/responseNormalization";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: Request, { params }: { params: { userId: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const { res, payload } = await fetchBackendJson({
       path: `/api/v1/admin/enterprise-users/${encodeURIComponent(params.userId)}/summary`,

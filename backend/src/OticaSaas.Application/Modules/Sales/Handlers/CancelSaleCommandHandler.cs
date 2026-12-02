@@ -225,71 +225,51 @@ public class CancelSaleCommandHandler : IRequestHandler<CancelSaleCommand, Resul
 
     private async Task RestoreStockAsync(Guid tenantId, Guid userId, Sale sale, CancellationToken cancellationToken)
     {
-        var grouped = sale.Items
-            .Where(x => x.ProductId.HasValue)
-            .GroupBy(x => new { ProductId = x.ProductId!.Value, VariantId = x.ProductVariantId })
-            .Select(g => new { ProductId = g.Key.ProductId, VariantId = g.Key.VariantId, Qty = g.Sum(x => x.Quantity) })
-            .ToList();
-
-        if (grouped.Count == 0) return;
-
-        var defaultWarehouseId = await _dbContext.Warehouses
-            .Where(w => w.TenantId == tenantId && w.BranchId == sale.BranchId)
-            .Select(w => w.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (defaultWarehouseId == Guid.Empty)
-            throw new InvalidOperationException("Nenhum depósito (Warehouse) configurado para esta filial.");
-
-        foreach (var line in grouped)
+        var originals = await _dbContext.StockMovements.AsNoTracking()
+            .Where(m => m.TenantId == tenantId && m.BranchId == sale.BranchId && m.ReferenceId == sale.Id &&
+                (m.ReferenceType == "sale" || m.ReferenceType == "SALE") && (m.MovementType == "SALE" || m.MovementType == "sale" || m.MovementType == "OUT") && m.PhysicalDelta < 0 && m.DeletedAt == null)
+            .OrderBy(m => m.ProductId).ThenBy(m => m.WarehouseId).ThenBy(m => m.Id).ToListAsync(cancellationToken);
+        if (sale.Items.Any(x => x.ProductId.HasValue) && originals.Count == 0)
+            throw new InvalidOperationException("Venda sem baixa de estoque rastreável. Conciliação necessária.");
+        var expected=sale.Items.Where(i=>i.ProductId.HasValue).GroupBy(i=>new{i.ProductId,i.ProductVariantId}).ToDictionary(g=>g.Key,g=>g.Sum(i=>i.Quantity));
+        var recorded=originals.GroupBy(m=>new{ProductId=(Guid?)m.ProductId,m.ProductVariantId}).ToDictionary(g=>g.Key,g=>-g.Sum(m=>m.PhysicalDelta));
+        if(expected.Count!=recorded.Count || expected.Any(pair=>!recorded.TryGetValue(pair.Key,out var qty)||qty!=pair.Value))
+            throw new InvalidOperationException("Baixas históricas divergentes dos itens da venda. Conciliação necessária.");
+        foreach (var original in originals)
         {
-            var request = new OticaSaas.Application.DTOs.Inventory.StockMovementRequestDto
+            if (!original.WarehouseId.HasValue)
+                throw new InvalidOperationException("Baixa histórica sem depósito identificado. Conciliação necessária.");
+            var exists = await _dbContext.StockBalances.AnyAsync(b =>
+                b.TenantId == tenantId && b.BranchId == sale.BranchId &&
+                b.WarehouseId == original.WarehouseId && b.ProductId == original.ProductId &&
+                b.ProductVariantId == original.ProductVariantId && b.DeletedAt == null, cancellationToken);
+            if (!exists) throw new InvalidOperationException("Saldo original de estoque não encontrado.");
+            var result = await _stockMovementService.RecordMovementAsync(new OticaSaas.Application.DTOs.Inventory.StockMovementRequestDto
             {
-                TenantId = tenantId,
-                BranchId = sale.BranchId,
-                WarehouseId = defaultWarehouseId,
-                ProductId = line.ProductId,
-                ProductVariantId = line.VariantId,
-                
+                TenantId = tenantId, BranchId = sale.BranchId, WarehouseId = original.WarehouseId.Value,
+                ProductId = original.ProductId, ProductVariantId = original.ProductVariantId,
                 MovementType = OticaSaas.Domain.Constants.StockMovementTypes.SaleCancel,
-                PhysicalDelta = line.Qty, // Restore physical stock
-                ReservedDelta = 0,
-                BlockedDelta = 0,
-                QuarantineDelta = 0,
-                
-                ReferenceType = "sale", // Using 'sale' as reference type for the cancel, with different movement type
-                ReferenceId = sale.Id,
-                SourceModule = "pdv",
-                Reason = "Estorno de estoque por cancelamento de venda",
-                UserId = userId,
-                PostingId = $"sale_cancelled_{sale.Id}_{line.ProductId}_{line.VariantId}"
-            };
-
-            var result = await _stockMovementService.RecordMovementAsync(request, cancellationToken);
-            
-            if (!result.Success)
-            {
-                if (result.ErrorCode == "ALREADY_PROCESSED")
-                {
-                    _logger.LogInformation("Estoque já estornado para esta venda - TenantId: {TenantId} - SaleId: {SaleId} - ProductId: {ProductId}",
-                        tenantId, sale.Id, line.ProductId);
-                    continue;
-                }
-                
-                throw new InvalidOperationException(result.ErrorMessage ?? "Erro ao estornar o estoque.");
-            }
+                PhysicalDelta = -original.PhysicalDelta, ReferenceType = "sale", ReferenceId = sale.Id,
+                SourceModule = "pdv", Reason = "Estorno da baixa original", UserId = userId,
+                PostingId = $"sale_cancelled_{original.Id}", ReversalOfMovementId = original.Id,
+                UnitCost = original.UnitCost, ValuationSource = original.ValuationSource
+            }, cancellationToken);
+            if (!result.Success) throw new InvalidOperationException(result.ErrorMessage ?? "Erro ao estornar a baixa original.");
         }
     }
 
     private void CreateRefundCashMovements(Guid tenantId, Guid userId, Sale sale, List<SalePayment> payments)
     {
-        foreach (var p in payments)
+        // Cash tender can exceed the sale total; the original change was already paid out.
+        var changeRemaining=Math.Max(0,payments.Sum(p=>p.Amount)-sale.TotalAmount);
+        foreach (var p in payments.OrderBy(p=>p.Id))
         {
-            var category = p.Method.Trim().ToLowerInvariant() switch
-            {
-                "dinheiro" => "cash",
-                _ => "electronic"
-            };
+            var isCash=p.Method.Trim().ToLowerInvariant() is "cash" or "dinheiro";
+            var deduction=isCash?Math.Min(p.Amount,changeRemaining):0m;
+            changeRemaining-=deduction;
+            var refund=p.Amount-deduction;
+            if(refund==0)continue;
+            var category=isCash?"cash":"electronic";
 
             var cashSession = _dbContext.CashSessions.Local.FirstOrDefault(cs => cs.Id == sale.CashSessionId!.Value) 
                 ?? _dbContext.CashSessions.FirstOrDefault(cs => cs.Id == sale.CashSessionId!.Value);
@@ -304,7 +284,9 @@ public class CancelSaleCommandHandler : IRequestHandler<CancelSaleCommand, Resul
                 CashSessionId = sale.CashSessionId!.Value,
                 Type = "out",
                 Category = category,
-                Amount = -p.Amount,
+                Amount = -refund,
+                PaymentMethod=p.Method,
+                CorrelationId=sale.Id,
                 Description = $"Estorno de Venda {sale.SaleNumber} - Cancelamento",
                 CreatedAt = DateTimeOffset.UtcNow,
                 CreatedBy = userId,
@@ -321,9 +303,9 @@ public class CancelSaleCommandHandler : IRequestHandler<CancelSaleCommand, Resul
 
         foreach (var r in receivables)
         {
-            if (r.Status == "canceled") continue;
+            if (string.Equals(r.Status,"CANCELED",StringComparison.OrdinalIgnoreCase)) continue;
 
-            r.Status = "canceled";
+            r.Status = "CANCELED";
             r.UpdatedAt = DateTimeOffset.UtcNow;
             r.UpdatedBy = userId;
 

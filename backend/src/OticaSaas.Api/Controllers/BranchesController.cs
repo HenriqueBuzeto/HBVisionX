@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using OticaSaas.Api.Attributes;
 using OticaSaas.Api.Contracts.Branches;
 using OticaSaas.Api.Security;
+using OticaSaas.Api.Security.Scopes;
 using OticaSaas.Domain.Entities;
 using OticaSaas.Infrastructure.Persistence;
 
@@ -25,10 +26,11 @@ public sealed class BranchesController : ControllerBase
     public async Task<ActionResult<List<BranchListItemDto>>> List(CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var allowedBranches = await new BranchAccessService(_dbContext).GetAllowedBranchIdsAsync(tenantId, TenantUserResolver.GetUserId(User), cancellationToken);
 
         var branches = await _dbContext.Branches
             .AsNoTracking()
-            .Where(b => b.TenantId == tenantId && b.DeletedAt == null)
+            .Where(b => b.TenantId == tenantId && b.DeletedAt == null && allowedBranches.Contains(b.Id))
             .OrderBy(b => b.Name)
             .Select(b => new BranchListItemDto
             {
@@ -45,10 +47,11 @@ public sealed class BranchesController : ControllerBase
     public async Task<ActionResult<Branch>> Get(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var allowedBranches = await new BranchAccessService(_dbContext).GetAllowedBranchIdsAsync(tenantId, TenantUserResolver.GetUserId(User), cancellationToken);
 
         var branch = await _dbContext.Branches
             .AsNoTracking()
-            .FirstOrDefaultAsync(b => b.Id == id && b.TenantId == tenantId && b.DeletedAt == null, cancellationToken);
+            .FirstOrDefaultAsync(b => b.Id == id && b.TenantId == tenantId && b.DeletedAt == null && allowedBranches.Contains(b.Id), cancellationToken);
 
         if (branch == null)
         {
@@ -59,9 +62,11 @@ public sealed class BranchesController : ControllerBase
     }
 
     [HttpPost]
+    [RequirePermission(Permissions.Admin.BranchesManage)]
     public async Task<ActionResult<Branch>> Create([FromBody] CreateBranchRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var allowedBranches = await new BranchAccessService(_dbContext).GetAllowedBranchIdsAsync(tenantId, TenantUserResolver.GetUserId(User), cancellationToken);
 
         var branch = new Branch
         {
@@ -82,12 +87,14 @@ public sealed class BranchesController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [RequirePermission(Permissions.Admin.BranchesManage)]
     public async Task<ActionResult<Branch>> Update(Guid id, [FromBody] UpdateBranchRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var allowedBranches = await new BranchAccessService(_dbContext).GetAllowedBranchIdsAsync(tenantId, TenantUserResolver.GetUserId(User), cancellationToken);
 
         var branch = await _dbContext.Branches
-            .FirstOrDefaultAsync(b => b.Id == id && b.TenantId == tenantId && b.DeletedAt == null, cancellationToken);
+            .FirstOrDefaultAsync(b => b.Id == id && b.TenantId == tenantId && b.DeletedAt == null && allowedBranches.Contains(b.Id), cancellationToken);
 
         if (branch == null)
         {
@@ -106,12 +113,14 @@ public sealed class BranchesController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [RequirePermission(Permissions.Admin.BranchesManage)]
     public async Task<ActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var allowedBranches = await new BranchAccessService(_dbContext).GetAllowedBranchIdsAsync(tenantId, TenantUserResolver.GetUserId(User), cancellationToken);
 
         var branch = await _dbContext.Branches
-            .FirstOrDefaultAsync(b => b.Id == id && b.TenantId == tenantId && b.DeletedAt == null, cancellationToken);
+            .FirstOrDefaultAsync(b => b.Id == id && b.TenantId == tenantId && b.DeletedAt == null && allowedBranches.Contains(b.Id), cancellationToken);
 
         if (branch == null)
         {

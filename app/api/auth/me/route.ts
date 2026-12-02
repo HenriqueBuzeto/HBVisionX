@@ -8,16 +8,12 @@ export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   try {
-    const jar = cookies();
+    const jar = await cookies();
     const names = getAuthCookieNames();
     const refreshToken = jar.get(names.refreshToken)?.value;
 
     const requestHeaders = new Headers(request.headers);
-    const token = getAccessTokenFromCookies(requestHeaders);
-
-    if (token && !requestHeaders.has("authorization")) {
-      requestHeaders.set("authorization", `Bearer ${token}`);
-    }
+    const token = await getAccessTokenFromCookies(requestHeaders);
 
     // Se não há accessToken, nem header authorization e nem refreshToken, é 401 direto sem chamar o backend
     if (!token && !requestHeaders.has("authorization") && !refreshToken) {

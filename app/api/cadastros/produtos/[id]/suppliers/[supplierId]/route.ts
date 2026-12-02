@@ -3,8 +3,9 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string; supplierId: string } }
+  props: { params: Promise<{ id: string; supplierId: string }> }
 ) {
+  const params = await props.params;
   try {
     const { res, payload } = await fetchBackendJson({
       path: `/catalog/products/${encodeURIComponent(params.id)}/suppliers/${encodeURIComponent(params.supplierId)}`,

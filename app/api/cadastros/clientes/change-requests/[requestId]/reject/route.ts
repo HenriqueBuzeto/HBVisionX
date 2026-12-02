@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function POST(
-  request: Request,
-  { params }: { params: { requestId: string } }
-) {
+export async function POST(request: Request, props: { params: Promise<{ requestId: string }> }) {
+  const params = await props.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
 

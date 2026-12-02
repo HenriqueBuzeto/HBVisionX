@@ -38,6 +38,7 @@ public sealed class CompanyProfileController : ControllerBase
     }
 
     [HttpPut]
+    [RequirePermission(Permissions.Admin.CompanyManage)]
     public async Task<ActionResult<Tenant>> Update([FromBody] UpdateCompanyProfileRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);

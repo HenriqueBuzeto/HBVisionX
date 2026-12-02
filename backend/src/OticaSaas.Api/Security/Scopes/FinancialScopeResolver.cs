@@ -20,19 +20,17 @@ public sealed class FinancialScopeResolver
         DataScopeType requestedScope,
         CancellationToken cancellationToken = default)
     {
+        var allowedBranches = await _branchAccessService.GetAllowedBranchIdsAsync(tenantId, userId, cancellationToken);
         switch (requestedScope)
         {
             case DataScopeType.Branch:
                 var branchId = currentBranchId ?? Guid.Empty;
-                return r => r.TenantId == tenantId && r.BranchId == branchId;
-
+                return r => r.TenantId == tenantId && allowedBranches.Contains(r.BranchId) && r.BranchId == branchId;
             case DataScopeType.MultiBranch:
-                var allowedBranches = await _branchAccessService.GetAllowedBranchIdsAsync(tenantId, userId, cancellationToken);
-                return r => r.TenantId == tenantId && allowedBranches.Contains(r.BranchId);
-
             case DataScopeType.Tenant:
+                return r => r.TenantId == tenantId && allowedBranches.Contains(r.BranchId);
             default:
-                return r => r.TenantId == tenantId;
+                return r => false;
         }
     }
 

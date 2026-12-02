@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 
 export async function POST() {
   try {
-    const jar = cookies();
+    const jar = await cookies();
     const names = getAuthCookieNames();
     const refreshToken = jar.get(names.refreshToken)?.value;
 
@@ -37,7 +37,7 @@ export async function POST() {
     if (!res.ok) {
       if (res.status === 401) {
         const { clearAuthCookies } = await import("@/lib/auth/sessionCookies");
-        clearAuthCookies();
+        await clearAuthCookies();
       }
       return NextResponse.json(payload ?? { message: "Erro ao atualizar sessão" }, { status: res.status });
     }
@@ -53,7 +53,7 @@ export async function POST() {
       return NextResponse.json({ message: "Resposta inválida do servidor de autenticação." }, { status: 502 });
     }
 
-    setAuthCookies({
+    await setAuthCookies({
       accessToken,
       refreshToken: nextRefreshToken,
       accessMaxAgeSeconds: accessExp,
@@ -61,7 +61,7 @@ export async function POST() {
     });
 
     const csrf = generateCsrfToken();
-    setCsrfCookie(csrf, refreshExp);
+    await setCsrfCookie(csrf, refreshExp);
 
     return NextResponse.json({ success: true, data: null }, { status: 200 });
   } catch (err: any) {

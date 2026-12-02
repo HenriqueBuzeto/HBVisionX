@@ -34,8 +34,8 @@ export function generateCsrfToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
-export function setCsrfCookie(token: string, maxAgeSeconds: number) {
-  const jar = cookies();
+export async function setCsrfCookie(token: string, maxAgeSeconds: number) {
+  const jar = await cookies();
   const flags = getCookieSecurityFlags();
 
   jar.set("XSRF-TOKEN", token, {
@@ -47,13 +47,13 @@ export function setCsrfCookie(token: string, maxAgeSeconds: number) {
   });
 }
 
-export function setAuthCookies(input: {
+export async function setAuthCookies(input: {
   accessToken: string;
   refreshToken: string;
   accessMaxAgeSeconds: number;
   refreshMaxAgeSeconds: number;
 }) {
-  const jar = cookies();
+  const jar = await cookies();
   const names = getAuthCookieNames();
   const flags = getCookieSecurityFlags();
 
@@ -74,8 +74,8 @@ export function setAuthCookies(input: {
   });
 }
 
-export function setPermissionsCookie(permissions: Record<string, boolean>, maxAgeSeconds: number) {
-  const jar = cookies();
+export async function setPermissionsCookie(permissions: Record<string, boolean>, maxAgeSeconds: number) {
+  const jar = await cookies();
   const flags = getCookieSecurityFlags();
 
   // Comprimir: salvar apenas permissões TRUE
@@ -97,8 +97,8 @@ export function setPermissionsCookie(permissions: Record<string, boolean>, maxAg
   });
 }
 
-export function clearPermissionsCookie() {
-  const jar = cookies();
+export async function clearPermissionsCookie() {
+  const jar = await cookies();
   const flags = getCookieSecurityFlags();
 
   jar.set("user_permissions", "", {
@@ -110,8 +110,8 @@ export function clearPermissionsCookie() {
   });
 }
 
-export function clearAuthCookies() {
-  const jar = cookies();
+export async function clearAuthCookies() {
+  const jar = await cookies();
   const names = getAuthCookieNames();
   const flags = getCookieSecurityFlags();
 
@@ -139,5 +139,5 @@ export function clearAuthCookies() {
     maxAge: 0
   });
 
-  clearPermissionsCookie();
+  await clearPermissionsCookie();
 }

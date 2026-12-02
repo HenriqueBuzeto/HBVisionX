@@ -16,10 +16,8 @@ function mimeFromExt(ext: string) {
   return "application/octet-stream";
 }
 
-export async function GET(
-  _request: Request,
-  { params }: { params: { slug: string[] } }
-) {
+export async function GET(_request: Request, props: { params: Promise<{ slug: string[] }> }) {
+  const params = await props.params;
   try {
     const slug = (params.slug ?? []).join("/");
     if (!slug || slug.length > 400) {
@@ -28,7 +26,7 @@ export async function GET(
 
     try {
       const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "https://localhost:5001";
-      const token = getAccessTokenFromCookies();
+      const token = await getAccessTokenFromCookies();
       const headers: Record<string, string> = {};
       if (token) headers.authorization = `Bearer ${token}`;
 
