@@ -182,11 +182,10 @@ builder.Services.AddHttpClient("whatsapp.evolution", http =>
 builder.Services.Configure<AiServiceOptions>(
     builder.Configuration.GetSection("AI"));
 
-builder.Services.AddHttpClient("ai.service", http =>
+builder.Services.AddHttpClient<IAiCrmClient, AiCrmClient>(http =>
 {
     http.Timeout = TimeSpan.FromSeconds(HttpConstants.DefaultTimeoutSeconds);
 });
-builder.Services.AddScoped<IAiCrmClient, AiCrmClient>();
 
 builder.Services.AddScoped<WhatsAppProviderResolver>();
 builder.Services.Configure<WhatsAppProviderOptions>(builder.Configuration.GetSection(WhatsAppProviderOptions.SectionName));
