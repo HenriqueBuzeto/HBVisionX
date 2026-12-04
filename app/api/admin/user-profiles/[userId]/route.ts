@@ -4,8 +4,8 @@ import { enrichAuthWithAccess } from "@/app/api/_access/enrichAuth";
 import { getUserProfiles, setUserProfiles, writeAuditEvent } from "@/app/api/_access/storage";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: Request, props: { params: Promise<{ userId: string }> }) {
-  const params = await props.params;
+export async function GET(request: Request, context: { params: Promise<{ userId: string }> }) {
+  const params = await context.params;
   try {
     try {
       const { res, payload } = await fetchBackendJson({
@@ -32,7 +32,7 @@ export async function GET(request: Request, props: { params: Promise<{ userId: s
         return jsonData(normalized);
       }
       if (res.status !== 404) {
-        return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar perfis do usuário" });
+        return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar perfis do usuÃ¡rio" });
       }
     } catch {
       // fallback to legacy implementation
@@ -61,8 +61,8 @@ export async function GET(request: Request, props: { params: Promise<{ userId: s
   }
 }
 
-export async function PUT(request: Request, props: { params: Promise<{ userId: string }> }) {
-  const params = await props.params;
+export async function PUT(request: Request, context: { params: Promise<{ userId: string }> }) {
+  const params = await context.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
     try {
@@ -91,7 +91,7 @@ export async function PUT(request: Request, props: { params: Promise<{ userId: s
         return jsonAction(normalized);
       }
       if (res.status !== 404) {
-        return jsonBackendError({ res, payload, defaultMessage: "Falha ao atualizar perfis do usuário" });
+        return jsonBackendError({ res, payload, defaultMessage: "Falha ao atualizar perfis do usuÃ¡rio" });
       }
     } catch {
       // fallback to legacy implementation
@@ -129,7 +129,7 @@ export async function PUT(request: Request, props: { params: Promise<{ userId: s
       result: "allowed",
       before,
       after: next,
-      message: `Perfis do usuário atualizados: ${params.userId}`
+      message: `Perfis do usuÃ¡rio atualizados: ${params.userId}`
     });
 
     return jsonAction(next);

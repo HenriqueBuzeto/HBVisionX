@@ -3,8 +3,8 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
 export const runtime = "nodejs";
 
-export async function GET(request: NextRequest, props: { params: Promise<{ path?: string[] }> }) {
-  const params = await props.params;
+export async function GET(request: NextRequest, context: { params: Promise<{ path?: string[] }> }) {
+  const params = await context.params;
   try {
     const searchParams = request.nextUrl.search;
     const pathString = params.path ? params.path.join("/") : "";
@@ -21,8 +21,8 @@ export async function GET(request: NextRequest, props: { params: Promise<{ path?
   }
 }
 
-export async function POST(request: NextRequest, props: { params: Promise<{ path?: string[] }> }) {
-  const params = await props.params;
+export async function POST(request: NextRequest, context: { params: Promise<{ path?: string[] }> }) {
+  const params = await context.params;
   try {
     const body = await request.json();
     const pathString = params.path ? params.path.join("/") : "";
@@ -40,8 +40,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ path
   }
 }
 
-export async function PUT(request: NextRequest, props: { params: Promise<{ path?: string[] }> }) {
-  const params = await props.params;
+export async function PUT(request: NextRequest, context: { params: Promise<{ path?: string[] }> }) {
+  const params = await context.params;
   try {
     const body = await request.json();
     const pathString = params.path ? params.path.join("/") : "";

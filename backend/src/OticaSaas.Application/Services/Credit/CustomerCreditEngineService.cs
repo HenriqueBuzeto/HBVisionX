@@ -43,7 +43,7 @@ public class CustomerCreditEngineService
         // Expira reservas vencidas antes de calcular a exposição
         await ExpireStaleReservationsAsync(tenantId, customerId, cancellationToken);
 
-        // 1. Recebíveis próprios em aberto (a vencer ou vencidos)
+        // 1. Recebíveis próprios em aberto (a vencer ou vencidos), desconsiderando PAID e CANCELED/CANCELLED
         var openReceivables = await _context.FinancialReceivables
             .Where(r => r.TenantId == tenantId && r.CustomerId == customerId && r.DeletedAt == null && r.Status.ToUpper() != "CANCELLED" && r.Status.ToUpper() != "CANCELED" && r.Status.ToUpper() != "PAID")
             .SumAsync(r => (decimal?)(r.Amount - r.PaidAmount), cancellationToken) ?? 0m;
@@ -281,7 +281,8 @@ public class CustomerCreditEngineService
     }
 
     /// <summary>
-    /// Cria uma reserva transacional de crédito (Anti-Overbooking no PDV) com idmepotência estrita.
+    /// Cria uma reserva transacional de crédito (Anti-Overbooking no PDV) com idempotência estrita
+    /// e bloqueio pessimista (SELECT ... FOR UPDATE) no perfil do cliente para proteção entre filiais concorrentes.
     /// </summary>
     public async Task<CreditReservationResultDto> CreateReservationAsync(
         CreditReservationRequestDto req,
@@ -290,13 +291,7 @@ public class CustomerCreditEngineService
         if (req.Amount <= 0 || req.ExpirationMinutes < 1 || req.ExpirationMinutes > 60 || string.IsNullOrWhiteSpace(req.IdempotencyKey) || string.IsNullOrWhiteSpace(req.SaleDraftId))
             throw new InvalidOperationException("Invalid credit reservation.");
 
-        // PostgreSQL serializable transaction prevents concurrent overbooking. A serialization
-        // conflict aborts the operation; the caller may retry with the same idempotency key.
-        await using var transaction = _context.Database.IsRelational() && _context.Database.CurrentTransaction == null
-            ? await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
-            : null;
-
-        // 1. Verificação de Idempotência
+        // 1. Verificação de Idempotência rápida antes do lock
         var existing = await _context.CustomerCreditReservations
             .FirstOrDefaultAsync(r => r.TenantId == req.TenantId && r.IdempotencyKey == req.IdempotencyKey, cancellationToken);
 
@@ -318,51 +313,156 @@ public class CustomerCreditEngineService
             );
         }
 
-        // 2. Transação e Reavaliação de Limite Sob Locking
-        var profile = await GetOrCreateProfileAsync(req.TenantId, req.CustomerId, cancellationToken);
-        var (currentExp, reservedExp) = await RebuildExposureAsync(req.TenantId, req.CustomerId, cancellationToken);
-        if (profile.Status == CreditStatus.BLOCKED || profile.Status == CreditStatus.SUSPENDED)
-            throw new InvalidOperationException("Credit profile blocked or suspended.");
-        decimal available = Math.Max(0m, profile.ApprovedCreditLimit - (currentExp + reservedExp));
+        // 2. Execução sob transação com bloqueio FOR UPDATE (relacional) ou in-memory
+        var isRelational = _context.Database.IsRelational();
 
-        if (req.Amount > available)
+        Func<Task<CreditReservationResultDto>> executeCoreAsync = async () =>
         {
-            throw new InvalidOperationException($"Insufficient credit available to create reservation. Available: {available:N2}, Requested: {req.Amount:N2}.");
-        }
+            Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? tx = null;
+            if (isRelational)
+            {
+                tx = await _context.Database.BeginTransactionAsync(cancellationToken);
+            }
 
-        var nowServer = DateTimeOffset.UtcNow;
-        var reservation = new CustomerCreditReservation
-        {
-            Id = Guid.NewGuid(),
-            TenantId = req.TenantId,
-            CustomerId = req.CustomerId,
-            BranchId = req.BranchId,
-            CreditProfileId = profile.Id,
-            SaleDraftId = req.SaleDraftId,
-            IdempotencyKey = req.IdempotencyKey,
-            ReservedAmount = req.Amount,
-            Status = CreditReservationStatus.ACTIVE,
-            ReservedAt = nowServer,
-            ExpiresAt = nowServer.AddMinutes(req.ExpirationMinutes),
-            Version = Guid.NewGuid().ToByteArray()
+            try
+            {
+                // Re-checar idempotência dentro da transação caso tenha ocorrido corrida imediata
+                var concurrentExisting = await _context.CustomerCreditReservations
+                    .FirstOrDefaultAsync(r => r.TenantId == req.TenantId && r.IdempotencyKey == req.IdempotencyKey, cancellationToken);
+
+                if (concurrentExisting != null)
+                {
+                    if (tx != null) await tx.RollbackAsync(cancellationToken);
+                    if (concurrentExisting.ReservedAmount != req.Amount)
+                    {
+                        throw new InvalidOperationException($"IdempotencyKey conflict: Reservation '{concurrentExisting.Id}' already exists with amount {concurrentExisting.ReservedAmount}, but request requested {req.Amount}.");
+                    }
+
+                    return new CreditReservationResultDto(
+                        concurrentExisting.Id,
+                        concurrentExisting.CustomerId,
+                        concurrentExisting.ReservedAmount,
+                        concurrentExisting.Status,
+                        concurrentExisting.ReservedAt,
+                        concurrentExisting.ExpiresAt,
+                        IsReusedExisting: true
+                    );
+                }
+
+                // FIN-07B-02: Garantir criação e lock pessimista (FOR UPDATE) do perfil sob a mesma transação
+                CustomerCreditProfile profile;
+                if (_context.Database.IsNpgsql())
+                {
+                    var lockedProfiles = await _context.CustomerCreditProfiles
+                        .FromSqlInterpolated($"SELECT * FROM customer_credit_profiles WHERE tenant_id = {req.TenantId} AND customer_id = {req.CustomerId} FOR UPDATE")
+                        .ToListAsync(cancellationToken);
+
+                    profile = lockedProfiles.FirstOrDefault() ?? await GetOrCreateProfileAsync(req.TenantId, req.CustomerId, cancellationToken);
+                }
+                else
+                {
+                    profile = await GetOrCreateProfileAsync(req.TenantId, req.CustomerId, cancellationToken);
+                }
+
+                if (profile.Status == CreditStatus.BLOCKED || profile.Status == CreditStatus.SUSPENDED)
+                    throw new InvalidOperationException("Credit profile blocked or suspended.");
+
+                // Expirar reservas vencidas
+                var nowServer = DateTimeOffset.UtcNow;
+                var staleReservations = await _context.CustomerCreditReservations
+                    .Where(r => r.TenantId == req.TenantId && r.CustomerId == req.CustomerId && r.Status == CreditReservationStatus.ACTIVE && r.ExpiresAt <= nowServer)
+                    .ToListAsync(cancellationToken);
+
+                foreach (var stale in staleReservations)
+                {
+                    stale.Status = CreditReservationStatus.EXPIRED;
+                    stale.ReleasedAt = nowServer;
+                }
+
+                // Recompor exposição a partir dos dados do banco dentro do lock
+                var openReceivables = await _context.FinancialReceivables
+                    .Where(r => r.TenantId == req.TenantId && r.CustomerId == req.CustomerId && r.DeletedAt == null
+                        && r.Status != "CANCELLED" && r.Status != "CANCELED" && r.Status != "canceled"
+                        && r.Status != "PAID" && r.Status != "paid")
+                    .SumAsync(r => (decimal?)(r.Amount - r.PaidAmount), cancellationToken) ?? 0m;
+
+                var activeReservations = await _context.CustomerCreditReservations
+                    .Where(r => r.TenantId == req.TenantId && r.CustomerId == req.CustomerId && r.Status == CreditReservationStatus.ACTIVE && r.ExpiresAt > nowServer)
+                    .SumAsync(r => (decimal?)r.ReservedAmount, cancellationToken) ?? 0m;
+
+                decimal available = Math.Max(0m, profile.ApprovedCreditLimit - (openReceivables + activeReservations));
+
+                if (req.Amount > available)
+                {
+                    if (tx != null) await tx.RollbackAsync(cancellationToken);
+                    throw new InvalidOperationException($"Insufficient credit available to create reservation. Available: {available:N2}, Requested: {req.Amount:N2}.");
+                }
+
+                var reservation = new CustomerCreditReservation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = req.TenantId,
+                    CustomerId = req.CustomerId,
+                    BranchId = req.BranchId,
+                    CreditProfileId = profile.Id,
+                    SaleDraftId = req.SaleDraftId,
+                    IdempotencyKey = req.IdempotencyKey,
+                    ReservedAmount = req.Amount,
+                    Status = CreditReservationStatus.ACTIVE,
+                    ReservedAt = nowServer,
+                    ExpiresAt = nowServer.AddMinutes(req.ExpirationMinutes),
+                    Version = Guid.NewGuid().ToByteArray()
+                };
+
+                _context.CustomerCreditReservations.Add(reservation);
+
+                // Atualiza os caches no perfil protegido pelo lock
+                profile.CachedCurrentExposure = openReceivables;
+                profile.CachedReservedExposure = activeReservations + req.Amount;
+                profile.UpdatedAt = DateTime.UtcNow;
+
+                await _context.SaveChangesAsync(cancellationToken);
+                if (tx != null)
+                {
+                    await tx.CommitAsync(cancellationToken);
+                    await tx.DisposeAsync();
+                    tx = null;
+                }
+
+                return new CreditReservationResultDto(
+                    reservation.Id,
+                    reservation.CustomerId,
+                    reservation.ReservedAmount,
+                    reservation.Status,
+                    reservation.ReservedAt,
+                    reservation.ExpiresAt,
+                    IsReusedExisting: false
+                );
+            }
+            catch
+            {
+                if (tx != null)
+                {
+                    try { await tx.RollbackAsync(cancellationToken); } catch { /* ignore if already rolled back */ }
+                }
+                throw;
+            }
+            finally
+            {
+                if (tx != null)
+                {
+                    try { await tx.DisposeAsync(); } catch { }
+                }
+            }
         };
 
-        _context.CustomerCreditReservations.Add(reservation);
+        if (isRelational)
+        {
+            var strategy = _context.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(executeCoreAsync);
+        }
 
-        // Atualiza a exposição reservada no cache
-        profile.CachedReservedExposure += req.Amount;
-        await _context.SaveChangesAsync(cancellationToken);
-        if (transaction != null) await transaction.CommitAsync(cancellationToken);
-
-        return new CreditReservationResultDto(
-            reservation.Id,
-            reservation.CustomerId,
-            reservation.ReservedAmount,
-            reservation.Status,
-            reservation.ReservedAt,
-            reservation.ExpiresAt,
-            IsReusedExisting: false
-        );
+        return await executeCoreAsync();
     }
 
     /// <summary>
@@ -460,28 +560,73 @@ public class CustomerCreditEngineService
         return staleReservations.Count;
     }
 
-    private async Task<CustomerCreditProfile> GetOrCreateProfileAsync(Guid tenantId, Guid customerId, CancellationToken cancellationToken)
+    public async Task<CustomerCreditProfile> GetOrCreateProfileAsync(Guid tenantId, Guid customerId, CancellationToken cancellationToken = default)
     {
         var profile = await _context.CustomerCreditProfiles
             .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.CustomerId == customerId, cancellationToken);
 
         if (profile == null)
         {
-            profile = new CustomerCreditProfile
+            if (_context.Database.IsNpgsql())
             {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                CustomerId = customerId,
-                ApprovedCreditLimit = 0m, // Credit requires an explicit authorized grant.
-                Score = 600,
-                ModelVersion = "v1.0",
-                RiskClass = CreditRiskClass.MEDIUM,
-                Status = CreditStatus.ACTIVE,
-                Version = Guid.NewGuid().ToByteArray()
-            };
+                var newId = Guid.NewGuid();
+                // FIN-07B-01: Perfil inicializa com limite aprovado ZERO (0.00) por política fail-closed.
+                // Limite só é concedido mediante avaliação formal de crédito ou alçada autorizada.
+                await _context.Database.ExecuteSqlInterpolatedAsync($@"
+                    INSERT INTO customer_credit_profiles (
+                        id, tenant_id, customer_id, approved_credit_limit, 
+                        cached_current_exposure, cached_reserved_exposure, score, 
+                        model_version, risk_class, status, version, created_at
+                    ) VALUES (
+                        {newId}, {tenantId}, {customerId}, 0.00, 
+                        0, 0, 600, 
+                        'v1.0', 1, 1, '\x0000000000000001'::bytea, CURRENT_TIMESTAMP
+                    )
+                    ON CONFLICT (tenant_id, customer_id) DO NOTHING;
+                ", cancellationToken);
 
-            _context.CustomerCreditProfiles.Add(profile);
-            await _context.SaveChangesAsync(cancellationToken);
+                // FIN-07B-02: Se estiver sob transação ativa no PostgreSQL, recupera com FOR UPDATE para serializar concorrentes
+                if (_context.Database.CurrentTransaction != null)
+                {
+                    var lockedProfiles = await _context.CustomerCreditProfiles
+                        .FromSqlInterpolated($"SELECT * FROM customer_credit_profiles WHERE tenant_id = {tenantId} AND customer_id = {customerId} FOR UPDATE")
+                        .ToListAsync(cancellationToken);
+
+                    profile = lockedProfiles.First();
+                }
+                else
+                {
+                    profile = await _context.CustomerCreditProfiles
+                        .FirstAsync(p => p.TenantId == tenantId && p.CustomerId == customerId, cancellationToken);
+                }
+            }
+            else
+            {
+                try
+                {
+                    profile = new CustomerCreditProfile
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        CustomerId = customerId,
+                        ApprovedCreditLimit = 0.00m, // Fail-closed: limite zero até aprovação explícita
+                        Score = 600,
+                        ModelVersion = "v1.0",
+                        RiskClass = CreditRiskClass.MEDIUM,
+                        Status = CreditStatus.ACTIVE,
+                        Version = Guid.NewGuid().ToByteArray()
+                    };
+
+                    _context.CustomerCreditProfiles.Add(profile);
+                    await _context.SaveChangesAsync(cancellationToken);
+                }
+                catch (DbUpdateException)
+                {
+                    _context.ChangeTracker.Clear();
+                    profile = await _context.CustomerCreditProfiles
+                        .FirstAsync(p => p.TenantId == tenantId && p.CustomerId == customerId, cancellationToken);
+                }
+            }
         }
 
         return profile;

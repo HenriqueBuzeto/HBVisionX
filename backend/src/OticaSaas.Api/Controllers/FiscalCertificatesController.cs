@@ -1,7 +1,13 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OticaSaas.Api.Attributes;
+using OticaSaas.Api.Contracts.Fiscal;
 using OticaSaas.Api.Security;
 using OticaSaas.Domain.Entities;
 using OticaSaas.Infrastructure.Persistence;
@@ -21,42 +27,75 @@ public sealed class FiscalCertificatesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<DigitalCertificate>>> List(CancellationToken cancellationToken)
+    [RequirePermission(Permissions.Fiscal.SettingsManage)]
+    public async Task<ActionResult<List<DigitalCertificateDto>>> List(CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
 
         var certificates = await _dbContext.DigitalCertificates
             .AsNoTracking()
             .Include(dc => dc.Branch)
-            .Where(dc => dc.Branch.TenantId == tenantId)
+            .Where(dc => dc.Branch.TenantId == tenantId && dc.DeletedAt == null)
             .OrderByDescending(dc => dc.ValidUntil)
+            .Select(dc => new DigitalCertificateDto
+            {
+                Id = dc.Id.ToString(),
+                BranchId = dc.BranchId.ToString(),
+                Type = dc.Type,
+                FileStorageKey = dc.FileStorageKey,
+                Thumbprint = dc.Thumbprint,
+                Status = dc.Status,
+                ValidFrom = dc.ValidFrom.HasValue ? dc.ValidFrom.Value.ToString("O") : null,
+                ValidUntil = dc.ValidUntil.HasValue ? dc.ValidUntil.Value.ToString("O") : null
+            })
             .ToListAsync(cancellationToken);
 
         return Ok(certificates);
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<DigitalCertificate>> Get(Guid id, CancellationToken cancellationToken)
+    [RequirePermission(Permissions.Fiscal.SettingsManage)]
+    public async Task<ActionResult<DigitalCertificateDto>> Get(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
 
-        var certificate = await _dbContext.DigitalCertificates
+        var dc = await _dbContext.DigitalCertificates
             .AsNoTracking()
-            .Include(dc => dc.Branch)
-            .FirstOrDefaultAsync(dc => dc.Id == id && dc.Branch.TenantId == tenantId, cancellationToken);
+            .Include(c => c.Branch)
+            .FirstOrDefaultAsync(c => c.Id == id && c.Branch.TenantId == tenantId && c.DeletedAt == null, cancellationToken);
 
-        if (certificate == null)
+        if (dc == null)
         {
             return NotFound(new { message = "Certificado digital não encontrado." });
         }
 
-        return Ok(certificate);
+        var dto = new DigitalCertificateDto
+        {
+            Id = dc.Id.ToString(),
+            BranchId = dc.BranchId.ToString(),
+            Type = dc.Type,
+            FileStorageKey = dc.FileStorageKey,
+            Thumbprint = dc.Thumbprint,
+            Status = dc.Status,
+            ValidFrom = dc.ValidFrom.HasValue ? dc.ValidFrom.Value.ToString("O") : null,
+            ValidUntil = dc.ValidUntil.HasValue ? dc.ValidUntil.Value.ToString("O") : null
+        };
+
+        return Ok(dto);
     }
 
     [HttpPost]
-    public async Task<ActionResult<DigitalCertificate>> Create([FromBody] CreateDigitalCertificateRequest request, CancellationToken cancellationToken)
+    [RequirePermission(Permissions.Fiscal.SettingsManage)]
+    public async Task<ActionResult<DigitalCertificateDto>> Create([FromBody] CreateDigitalCertificateRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+
+        // Validar se a filial pertence ao tenant
+        var branchExists = await _dbContext.Branches.AnyAsync(b => b.Id == request.BranchId && b.TenantId == tenantId, cancellationToken);
+        if (!branchExists)
+        {
+            return BadRequest(new { message = "Filial informada não pertence ao tenant autenticado." });
+        }
 
         var certificate = new DigitalCertificate
         {
@@ -75,17 +114,30 @@ public sealed class FiscalCertificatesController : ControllerBase
         _dbContext.DigitalCertificates.Add(certificate);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        return CreatedAtAction(nameof(Get), new { id = certificate.Id }, certificate);
+        var dto = new DigitalCertificateDto
+        {
+            Id = certificate.Id.ToString(),
+            BranchId = certificate.BranchId.ToString(),
+            Type = certificate.Type,
+            FileStorageKey = certificate.FileStorageKey,
+            Thumbprint = certificate.Thumbprint,
+            Status = certificate.Status,
+            ValidFrom = certificate.ValidFrom.HasValue ? certificate.ValidFrom.Value.ToString("O") : null,
+            ValidUntil = certificate.ValidUntil.HasValue ? certificate.ValidUntil.Value.ToString("O") : null
+        };
+
+        return CreatedAtAction(nameof(Get), new { id = certificate.Id }, dto);
     }
 
     [HttpPut("{id:guid}")]
-    public async Task<ActionResult<DigitalCertificate>> Update(Guid id, [FromBody] UpdateDigitalCertificateRequest request, CancellationToken cancellationToken)
+    [RequirePermission(Permissions.Fiscal.SettingsManage)]
+    public async Task<ActionResult<DigitalCertificateDto>> Update(Guid id, [FromBody] UpdateDigitalCertificateRequest request, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
 
         var certificate = await _dbContext.DigitalCertificates
             .Include(dc => dc.Branch)
-            .FirstOrDefaultAsync(dc => dc.Id == id && dc.Branch.TenantId == tenantId, cancellationToken);
+            .FirstOrDefaultAsync(dc => dc.Id == id && dc.Branch.TenantId == tenantId && dc.DeletedAt == null, cancellationToken);
 
         if (certificate == null)
         {
@@ -93,7 +145,10 @@ public sealed class FiscalCertificatesController : ControllerBase
         }
 
         certificate.FileStorageKey = request.FileStorageKey;
-        certificate.PasswordEncrypted = request.PasswordEncrypted;
+        if (!string.IsNullOrWhiteSpace(request.PasswordEncrypted))
+        {
+            certificate.PasswordEncrypted = request.PasswordEncrypted;
+        }
         certificate.ValidFrom = request.ValidFrom;
         certificate.ValidUntil = request.ValidUntil;
         certificate.Thumbprint = request.Thumbprint;
@@ -102,17 +157,30 @@ public sealed class FiscalCertificatesController : ControllerBase
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        return Ok(certificate);
+        var dto = new DigitalCertificateDto
+        {
+            Id = certificate.Id.ToString(),
+            BranchId = certificate.BranchId.ToString(),
+            Type = certificate.Type,
+            FileStorageKey = certificate.FileStorageKey,
+            Thumbprint = certificate.Thumbprint,
+            Status = certificate.Status,
+            ValidFrom = certificate.ValidFrom.HasValue ? certificate.ValidFrom.Value.ToString("O") : null,
+            ValidUntil = certificate.ValidUntil.HasValue ? certificate.ValidUntil.Value.ToString("O") : null
+        };
+
+        return Ok(dto);
     }
 
     [HttpDelete("{id:guid}")]
+    [RequirePermission(Permissions.Fiscal.SettingsManage)]
     public async Task<ActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
 
         var certificate = await _dbContext.DigitalCertificates
             .Include(dc => dc.Branch)
-            .FirstOrDefaultAsync(dc => dc.Id == id && dc.Branch.TenantId == tenantId, cancellationToken);
+            .FirstOrDefaultAsync(dc => dc.Id == id && dc.Branch.TenantId == tenantId && dc.DeletedAt == null, cancellationToken);
 
         if (certificate == null)
         {

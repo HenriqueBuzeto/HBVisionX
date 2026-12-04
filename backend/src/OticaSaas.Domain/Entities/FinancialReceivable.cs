@@ -69,8 +69,9 @@ public sealed class FinancialReceivable : AuditableEntity
         if (payment == null) throw new ArgumentNullException(nameof(payment));
         if (Status == "CANCELED") throw new InvalidOperationException("Cannot register payment on canceled receivable");
         
-        var effectivePayAmount = payment.Amount + payment.InterestAmount + payment.PenaltyAmount - payment.DiscountAmount;
-        if (effectivePayAmount > RemainingAmount + 0.0001m)
+        // Effective remaining amount before this payment includes the interest and penalties introduced
+        var projectedRemaining = RemainingAmount + payment.InterestAmount + payment.PenaltyAmount - payment.DiscountAmount;
+        if (payment.Amount > projectedRemaining + 0.0001m)
         {
             throw new InvalidOperationException($"Payment amount exceeds remaining amount ({RemainingAmount:C})");
         }

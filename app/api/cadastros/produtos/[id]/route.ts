@@ -336,8 +336,8 @@ function toBackendProductUpsert(raw: any) {
   };
 }
 
-export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const { res, payload } = await fetchBackendJson({
       path: `/catalog/products/${encodeURIComponent(params.id)}`,
@@ -357,8 +357,8 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
   }
 }
 
-export async function PUT(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function PUT(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const body = await request.json().catch(() => ({}));
     const payloadToSend = toBackendProductUpsert(body);
@@ -382,8 +382,12 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
   }
 }
 
-export async function DELETE(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  return PUT(request, context);
+}
+
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const { res, payload } = await fetchBackendJson({
       path: `/catalog/products/${encodeURIComponent(params.id)}`,

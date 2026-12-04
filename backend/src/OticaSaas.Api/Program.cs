@@ -59,6 +59,11 @@ if (builder.Environment.IsProduction() || builder.Environment.IsStaging())
 }
 
 
+if (string.Equals(builder.Environment.EnvironmentName, "Gate09E2E", StringComparison.OrdinalIgnoreCase))
+{
+    OticaSaas.Api.Common.Seeding.DatabaseEnvironmentPreflight.ValidateIsolationAndOwnershipAsync(connectionString!, builder.Environment.EnvironmentName).GetAwaiter().GetResult();
+}
+
 // SEGURANÇA ESTRITA MULTI-TENANT: Fail Fast em Produção se chaves de Fallback/Demo de Tenant forem configuradas
 if (builder.Environment.IsProduction())
 {
@@ -237,7 +242,9 @@ builder.Services.AddScoped<OticaSaas.Domain.Services.OS.IOpticalServiceOrderNumb
 builder.Services.AddScoped<OticaSaas.Application.OS.UseCases.IOpticalServiceOrderUseCases, OticaSaas.Application.OS.UseCases.OpticalServiceOrderUseCases>();
 
 // Inventory & Purchases
-builder.Services.AddScoped<OticaSaas.Application.Services.Inventory.IStockMovementService, OticaSaas.Application.Services.Inventory.StockMovementService>();
+builder.Services.AddScoped<OticaSaas.Domain.Services.StockOperationClassificationService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Inventory.StockMovementService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Inventory.IStockMovementService>(sp => sp.GetRequiredService<OticaSaas.Application.Services.Inventory.StockMovementService>());
 builder.Services.AddScoped<OticaSaas.Application.Services.Inventory.IInventoryQueryService, OticaSaas.Application.Services.Inventory.InventoryQueryService>();
 builder.Services.AddScoped<OticaSaas.Application.Services.Inventory.StockIntegrityChecker>();
 builder.Services.AddScoped<OticaSaas.Application.Services.Purchases.IPurchaseReceiptPostingService, OticaSaas.Application.Services.Purchases.PurchaseReceiptPostingService>();
@@ -270,6 +277,8 @@ builder.Services.AddScoped<OticaSaas.Application.Services.Budget.FinancialBudget
 builder.Services.AddScoped<OticaSaas.Application.Services.Forecast.IForecastBaselineProvider, OticaSaas.Application.Services.Forecast.ForecastBaselineProvider>();
 builder.Services.AddScoped<OticaSaas.Application.Services.Forecast.FinancialForecastEngineService>();
 builder.Services.AddScoped<OticaSaas.Application.Services.FinancialApproval.FinancialApprovalEngineService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Credit.CustomerCreditEngineService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Collection.CollectionEngineService>();
 builder.Services.AddScoped<OticaSaas.Api.Services.SilenceWindowService>();
 builder.Services.AddScoped<OticaSaas.Api.Services.TemplateValidationService>();
 builder.Services.AddScoped<OticaSaas.Api.Services.CrmAuditLogService>();
@@ -296,6 +305,33 @@ builder.Services.AddScoped<OticaSaas.Application.Common.Interfaces.IDateTime, Ot
 
 builder.Services.Configure<DemoDataOptions>(builder.Configuration.GetSection(DemoDataOptions.SectionName));
 builder.Services.AddScoped<DemoDataService>();
+
+// Enterprise SaaS & Admin Services
+builder.Services.AddScoped<OticaSaas.Application.Services.IInternalAuditService, OticaSaas.Application.Services.InternalAuditService>();
+builder.Services.AddScoped<OticaSaas.Domain.Common.IDatabaseBackupProvider, OticaSaas.Infrastructure.Security.LocalPgDumpProvider>();
+builder.Services.AddScoped<OticaSaas.Domain.Common.IBackupStorageProvider, OticaSaas.Infrastructure.Security.LocalFileStorageProvider>();
+builder.Services.AddScoped<OticaSaas.Infrastructure.Security.BackupService>();
+builder.Services.AddScoped<OticaSaas.Infrastructure.Security.RestoreService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Admin.AdminTenantService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Admin.AdminBillingService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Admin.AdminMigrationService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Admin.AdminBackupService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Admin.AdminTrustReleaseService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Admin.SupervisorApprovalService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Admin.SystemHealthService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Admin.BillingReconciliationService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Admin.IBillingReconciliationService, OticaSaas.Application.Services.Admin.BillingReconciliationService>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Admin.SaasBillingEngineService>();
+builder.Services.AddHttpClient<OticaSaas.Application.Services.Admin.AsaasBillingGateway>(http =>
+{
+    http.Timeout = TimeSpan.FromSeconds(HttpConstants.DefaultTimeoutSeconds);
+});
+builder.Services.AddHttpClient<OticaSaas.Application.Services.Admin.InfinitePayBillingGateway>(http =>
+{
+    http.Timeout = TimeSpan.FromSeconds(HttpConstants.DefaultTimeoutSeconds);
+});
+builder.Services.AddScoped<OticaSaas.Application.Services.Admin.InfinitePayBillingGateway>();
+builder.Services.AddScoped<OticaSaas.Application.Services.Admin.IBillingGateway>(sp => sp.GetRequiredService<OticaSaas.Application.Services.Admin.AsaasBillingGateway>());
 
 builder.Services.AddCors(options =>
 {
@@ -641,6 +677,7 @@ app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
 app.UseAuthentication();
 app.UseMiddleware<TenantAccessValidationMiddleware>();
 app.UseAuthorization();
+app.MapGet("/health", () => Results.Ok(new { status = "Healthy", timestamp = DateTime.UtcNow }));
 app.MapControllers();
 
 if (args.Contains("--migrate-stock-gate"))

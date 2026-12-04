@@ -13,6 +13,8 @@ public sealed class SubscriptionInvoice : AuditableEntity
     public DateTimeOffset? PaidAt { get; set; }
 
     public DateTimeOffset? OverdueAt { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
+    public DateTimeOffset? LastNotificationSentAt { get; set; }
 
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "BRL";
@@ -32,7 +34,30 @@ public sealed class SubscriptionInvoice : AuditableEntity
 
     public string? InvoiceNumber { get; set; }
     public string? BillingCycle { get; set; }
-    public DateTimeOffset? CancelledAt { get; set; }
-    public DateTimeOffset? LastNotificationSentAt { get; set; }
     public string? PixQrCode { get; set; }
+    /// <summary>
+    /// Classificação de liquidação: standard_payment, full_complimentary, partial_bonus, trust_release
+    /// </summary>
+    public string SettlementClassification { get; set; } = "standard_payment";
+
+    // Evolução Multi-filial e CNPJ Enterprise (retrocompatível)
+    public Guid? BranchId { get; set; }
+    public Branch? Branch { get; set; }
+
+    public Guid? LegalEntityId { get; set; }
+    public PlatformLegalEntity? LegalEntity { get; set; }
+
+    public Guid? BranchSubscriptionId { get; set; }
+    public BranchSubscription? BranchSubscription { get; set; }
+
+    // Snapshots históricos imutáveis (preserva rastreabilidade mesmo em exclusões lógicas)
+    public decimal BaseAmount { get; set; }
+    public decimal DiscountPercentage { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public decimal FinalAmount { get; set; }
+    public string? PlanCodeSnapshot { get; set; }
+    public string? LegalEntityCnpjSnapshot { get; set; }
+    public string? LegalEntityRazaoSocialSnapshot { get; set; }
+    public string? BranchNameSnapshot { get; set; }
+    public string? AppliedCouponCode { get; set; }
 }

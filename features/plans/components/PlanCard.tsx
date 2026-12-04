@@ -8,30 +8,22 @@ import { cn } from "@/lib/utils";
 
 export function PlanCard({ plan, highlighted }: { plan: Plan; highlighted?: boolean }) {
   const isPro = plan.id === "pro";
-  const isPlus = plan.id === "plus";
-  const isStart = plan.id === "start";
+  const isBasic = plan.id === "basic";
 
   const sellingBullets: Record<Plan["id"], string[]> = {
-    start: [
-      "PDV e gestão diária completa",
-      "Relatórios essenciais",
-      "Cadastro e estoque organizados",
-      "Entrada de nota manual",
-      "Operação simples e profissional"
+    basic: [
+      "PDV de alta performance e controle de caixa",
+      "Ordens de serviço (OS) e prescrições",
+      "Controle de estoque, produtos e compras essencial",
+      "Financeiro operacional (contas a pagar e receber)",
+      "Multi-usuário e suporte padrão especializado"
     ],
     pro: [
-      "Entrada automática de notas (XML)",
-      "Relatórios profissionais",
-      "Medições ópticas estruturadas (DNP/altura)",
-      "Dashboards mais completos",
-      "Mais produtividade e controle"
-    ],
-    plus: [
-      "Sugestão automática de compra",
-      "Condicional entre filiais",
-      "Multiunidade e governança",
-      "Inteligência operacional avançada",
-      "Suporte premium"
+      "Tudo incluído no plano Basic",
+      "DRE Gerencial e análise de lucratividade",
+      "CRM com IA e insights de recompra",
+      "Gestão de metas e comissionamento de equipe",
+      "Fila de suporte prioritário"
     ]
   };
 
@@ -42,23 +34,13 @@ export function PlanCard({ plan, highlighted }: { plan: Plan; highlighted?: bool
         "hover:-translate-y-0.5 hover:shadow-[0_26px_70px_rgba(0,0,0,0.50)]",
         highlighted &&
           "lg:scale-[1.05] border-[rgba(255,140,0,0.40)] shadow-[0_0_40px_rgba(255,140,0,0.20),0_26px_80px_rgba(0,0,0,0.55)]",
-        isPlus &&
-          "border-[rgba(255,140,0,0.25)] bg-gradient-to-b from-[rgba(255,140,0,0.16)] via-[rgba(15,23,42,0.90)] to-[#050711] shadow-[0_0_34px_rgba(255,140,0,0.10),0_22px_70px_rgba(0,0,0,0.55)]",
-        isStart && "shadow-[0_18px_50px_rgba(0,0,0,0.35)]"
+        isBasic && "shadow-[0_18px_50px_rgba(0,0,0,0.35)]"
       )}
     >
       {highlighted ? (
         <div
           className="pointer-events-none absolute -top-20 -right-20 h-56 w-56 rounded-full opacity-100 blur-3xl"
           style={{ background: "radial-gradient(circle, rgba(255,140,0,0.22) 0%, transparent 60%)" }}
-          aria-hidden
-        />
-      ) : null}
-
-      {isPlus ? (
-        <div
-          className="pointer-events-none absolute -top-24 -left-24 h-64 w-64 rounded-full opacity-100 blur-3xl"
-          style={{ background: "radial-gradient(circle, rgba(255,140,0,0.16) 0%, transparent 62%)" }}
           aria-hidden
         />
       ) : null}
@@ -103,9 +85,7 @@ export function PlanCard({ plan, highlighted }: { plan: Plan; highlighted?: bool
                     "mt-0.5 size-5 shrink-0 rounded-md ring-1 grid place-items-center text-[11px] font-bold",
                     highlighted
                       ? "bg-[rgba(255,140,0,0.18)] text-[#ffb347] ring-[rgba(255,140,0,0.25)]"
-                      : isPlus
-                        ? "bg-white/10 text-zinc-50 ring-white/15"
-                        : "bg-emerald-500/15 text-emerald-400 ring-emerald-500/20"
+                      : "bg-sky-500/15 text-sky-400 ring-sky-500/20"
                   )}
                   aria-hidden
                 >
@@ -179,11 +159,9 @@ export function PlanCard({ plan, highlighted }: { plan: Plan; highlighted?: bool
             "w-full",
             isPro &&
               "bg-gradient-to-r from-[#ff7a00] to-[#ffb347] text-black shadow-[0_18px_44px_rgba(255,140,0,0.22)] hover:from-[#ff8a1a] hover:to-[#ffc06a] hover:shadow-[0_22px_52px_rgba(255,140,0,0.28)]",
-            isPlus &&
-              "border border-[rgba(255,140,0,0.22)] bg-gradient-to-r from-[rgba(255,122,0,0.22)] to-[rgba(255,179,71,0.16)] text-zinc-50 shadow-[0_16px_40px_rgba(255,140,0,0.14)] hover:from-[rgba(255,122,0,0.28)] hover:to-[rgba(255,179,71,0.22)] hover:shadow-[0_20px_48px_rgba(255,140,0,0.18)]",
-            isStart && "border-white/15 bg-transparent text-zinc-50 hover:bg-white/5"
+            isBasic && "border-white/15 bg-white/5 text-zinc-50 hover:bg-white/10"
           )}
-          variant={highlighted || isPlus ? "default" : "outline"}
+          variant={highlighted ? "default" : "outline"}
           size="lg"
         >
           <Link href={plan.cta.href}>{plan.cta.label}</Link>

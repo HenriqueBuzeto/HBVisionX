@@ -191,7 +191,12 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
             href: "/cadastros/clientes/tabelas-desconto"
           },
           { id: "cadastros-tabelas-preco", label: "Tabelas de preço", href: "/cadastros/tabelas-preco" },
-          { id: "cadastros-servicos", label: "Serviços", href: "/cadastros/servicos" }
+          {
+            id: "cadastros-servicos",
+            label: "Serviços",
+            comingSoon: true,
+            comingSoonDescription: "O catálogo e gestão de ordens de serviços ópticos avulsos está em fase de homologação."
+          }
         ]
       },
       
@@ -246,13 +251,48 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
     icon: Eye,
     type: "submenu",
     children: [
-      { id: "optica-receitas", label: "Receitas oftalmológicas", href: "/optica/receitas" },
-      { id: "optica-historico-receitas", label: "Histórico de receitas", href: "/optica/historico-receitas" },
-      { id: "optica-medidas-cliente", label: "Medidas do cliente", href: "/optica/medidas-cliente" },
-      { id: "optica-simulacao-lentes", label: "Simulação de lentes", href: "/optica/simulacao-lentes" },
-      { id: "optica-adaptacao-lentes", label: "Adaptação de lentes", href: "/optica/adaptacao-lentes" },
-      { id: "optica-garantias", label: "Garantias", href: "/optica/garantias" },
-      { id: "optica-retornos", label: "Retornos", href: "/optica/retornos" }
+      {
+        id: "optica-receitas",
+        label: "Receitas oftalmológicas",
+        comingSoon: true,
+        comingSoonDescription: "O módulo clínico de prescrições e receitas oftalmológicas está em fase de homologação."
+      },
+      {
+        id: "optica-historico-receitas",
+        label: "Histórico de receitas",
+        comingSoon: true,
+        comingSoonDescription: "A evolução histórica e comparativo refrativo do paciente está em desenvolvimento."
+      },
+      {
+        id: "optica-medidas-cliente",
+        label: "Medidas do cliente",
+        comingSoon: true,
+        comingSoonDescription: "O registro de DNP, altura de montagem e parâmetros pupilométricos será liberado em breve."
+      },
+      {
+        id: "optica-simulacao-lentes",
+        label: "Simulação de lentes",
+        comingSoon: true,
+        comingSoonDescription: "O simulador 3D de espessuras, diâmetros e tratamentos está em desenvolvimento."
+      },
+      {
+        id: "optica-adaptacao-lentes",
+        label: "Adaptação de lentes",
+        comingSoon: true,
+        comingSoonDescription: "O protocolo clínico de adaptação de multifocais e lentes de contato está em homologação."
+      },
+      {
+        id: "optica-garantias",
+        label: "Garantias",
+        comingSoon: true,
+        comingSoonDescription: "A gestão de certificados de autenticidade e garantias ópticas será disponibilizada em breve."
+      },
+      {
+        id: "optica-retornos",
+        label: "Retornos",
+        comingSoon: true,
+        comingSoonDescription: "O agendamento e controle de revisões refrativas periódicas está em desenvolvimento."
+      }
     ]
   },
   {
@@ -262,15 +302,40 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
     icon: FlaskConical,
     type: "submenu",
     children: [
-      { id: "ordens-os", label: "Ordens de serviço", href: "/ordens-laboratorio/ordens-servico" },
-      { id: "ordens-itens", label: "Itens da ordem", href: "/ordens-laboratorio/itens-ordem" },
-      { id: "ordens-pedidos-lab", label: "Pedidos ao laboratório", href: "/ordens-laboratorio/pedidos-laboratorio" },
-      { id: "ordens-acompanhamento", label: "Acompanhamento do laboratório", href: "/ordens-laboratorio/acompanhamento" },
-      { id: "ordens-status", label: "Status de produção", href: "/ordens-laboratorio/status-producao" },
-      { id: "ordens-fila", label: "Fila de montagem", href: "/ordens-laboratorio/fila-montagem" },
-      { id: "ordens-remessas", label: "Remessas", href: "/ordens-laboratorio/remessas" },
-      { id: "ordens-conferencia", label: "Conferência", href: "/ordens-laboratorio/conferencia" },
-      { id: "ordens-entregas", label: "Entregas", href: "/ordens-laboratorio/entregas" }
+      { id: "ordens-os", label: "Ordens de serviço", href: "/comercial/ordens-servico" },
+      { id: "ordens-status", label: "Fila de produção (Kanban)", href: "/laboratorio/fila-producao" },
+      { id: "ordens-fila", label: "Bancada de montagem", href: "/comercial/montagem" },
+      { id: "ordens-conferencia", label: "Conferência técnica", href: "/laboratorio/conferencia-tecnica" },
+      {
+        id: "ordens-pedidos-lab",
+        label: "Pedidos ao laboratório",
+        comingSoon: true,
+        comingSoonDescription: "O fluxo transacional de emissão e envio de pedidos de lentes ao laboratório está em desenvolvimento. Para gerenciar os fornecedores de laboratório, acesse Cadastros > Laboratórios."
+      },
+      {
+        id: "ordens-itens",
+        label: "Itens da ordem",
+        comingSoon: true,
+        comingSoonDescription: "A visualização desagregada de componentes por lote está em desenvolvimento."
+      },
+      {
+        id: "ordens-acompanhamento",
+        label: "Acompanhamento do laboratório",
+        comingSoon: true,
+        comingSoonDescription: "O portal de tracking em tempo real de parceiros externos está em homologação."
+      },
+      {
+        id: "ordens-remessas",
+        label: "Remessas",
+        comingSoon: true,
+        comingSoonDescription: "O controle de malotes, romaneios e remessas para laboratórios terceirizados será liberado em breve."
+      },
+      {
+        id: "ordens-entregas",
+        label: "Entregas",
+        comingSoon: true,
+        comingSoonDescription: "O módulo de protocolo de entrega e conferência de retirada pelo cliente está em desenvolvimento."
+      }
     ]
   },
   {
@@ -402,19 +467,54 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
     icon: FileText,
     type: "submenu",
     children: [
-      { id: "fiscal-configuracao", label: "Configuração fiscal", href: "/fiscal/configuracoes" },
-      { id: "fiscal-natureza", label: "Natureza de operação", href: "/fiscal/natureza-operacao" },
-      { id: "fiscal-cfop", label: "CFOP", href: "/fiscal/cfop" },
-      { id: "fiscal-ncm", label: "NCM", href: "/fiscal/ncm" },
-      { id: "fiscal-regras", label: "Regras tributárias", href: "/fiscal/regras-tributarias" },
-      { id: "fiscal-nfce", label: "NFC-e", href: "/fiscal/nfce" },
-      { id: "fiscal-nfe", label: "NF-e", href: "/fiscal/nfe" },
-      { id: "fiscal-cancelamentos", label: "Cancelamentos", href: "/fiscal/cancelamentos" },
-      { id: "fiscal-carta-correcao", label: "Carta de correção", href: "/fiscal/carta-correcao" },
-      { id: "fiscal-inutilizacao", label: "Inutilização", href: "/fiscal/inutilizacao" },
-      { id: "fiscal-xml-emitidos", label: "XML emitidos", href: "/fiscal/xml-emitidos" },
-      { id: "fiscal-xml-recebidos", label: "XML recebidos", href: "/fiscal/xml-recebidos" },
-      { id: "fiscal-certificado", label: "Certificado digital", href: "/fiscal/certificado-digital" }
+      { id: "fiscal-configuracao", label: "Configuração fiscal", href: "/settings/fiscal" },
+      { id: "fiscal-certificado", label: "Certificado digital", href: "/settings/fiscal/certificate" },
+      { id: "fiscal-nfce", label: "Configuração NFC-e", href: "/settings/fiscal/nfce" },
+      { id: "fiscal-nfe", label: "Configuração NF-e", href: "/settings/fiscal/nfe" },
+      { id: "fiscal-regras", label: "Regras tributárias & Alíquotas", href: "/settings/fiscal/tax" },
+      { id: "fiscal-xml-emitidos", label: "Documentos & XMLs Emitidos", href: "/fiscal/documentos?tipo=emitidos" },
+      {
+        id: "fiscal-xml-recebidos",
+        label: "Documentos Recebidos (DF-e)",
+        comingSoon: true,
+        comingSoonDescription: "A manifestação do destinatário e importação automática de NF-e recebidas via webservice SEFAZ está em desenvolvimento."
+      },
+      {
+        id: "fiscal-natureza",
+        label: "Natureza de operação",
+        comingSoon: true,
+        comingSoonDescription: "O catálogo centralizado de naturezas de operação (CFOP/CST) está integrado nas Regras Tributárias e terá tela independente em breve."
+      },
+      {
+        id: "fiscal-cfop",
+        label: "Tabela CFOP",
+        comingSoon: true,
+        comingSoonDescription: "A tabela e validação de CFOPs está em homologação com o motor tributário nacional."
+      },
+      {
+        id: "fiscal-ncm",
+        label: "Classificação NCM",
+        comingSoon: true,
+        comingSoonDescription: "A consulta e atualização automática da tabela IBPT/NCM será disponibilizada em breve."
+      },
+      {
+        id: "fiscal-cancelamentos",
+        label: "Cancelamentos",
+        comingSoon: true,
+        comingSoonDescription: "O cancelamento de NF-e/NFC-e é realizado diretamente nos detalhes do documento em 'Documentos Fiscais'."
+      },
+      {
+        id: "fiscal-carta-correcao",
+        label: "Carta de correção",
+        comingSoon: true,
+        comingSoonDescription: "A emissão de CC-e é executada diretamente através do menu de ações do documento autorizado em 'Documentos Fiscais'."
+      },
+      {
+        id: "fiscal-inutilizacao",
+        label: "Inutilização",
+        comingSoon: true,
+        comingSoonDescription: "O processo de inutilização de numeração e quebra de sequência fiscal está em desenvolvimento."
+      }
     ]
   },
   {
@@ -595,11 +695,36 @@ const SIDEBAR_ITEMS: SidebarItemWithGroup[] = [
     icon: HelpCircle,
     type: "submenu",
     children: [
-      { id: "ajuda-base-conhecimento", label: "Base de conhecimento", href: "/ajuda/base-conhecimento" },
-      { id: "ajuda-tutoriais", label: "Tutoriais", href: "/ajuda/tutoriais" },
-      { id: "ajuda-suporte", label: "Suporte", href: "/ajuda/suporte" },
-      { id: "ajuda-sobre", label: "Sobre o sistema", href: "/ajuda/sobre" },
-      { id: "ajuda-versao", label: "Versão", href: "/ajuda/versao" }
+      {
+        id: "ajuda-base-conhecimento",
+        label: "Base de conhecimento",
+        comingSoon: true,
+        comingSoonDescription: "A central de artigos e manuais operacionais do HBVisionX está em construção."
+      },
+      {
+        id: "ajuda-tutoriais",
+        label: "Tutoriais em vídeo",
+        comingSoon: true,
+        comingSoonDescription: "Os vídeos explicativos de onboarding e rotinas diárias serão publicados em breve."
+      },
+      {
+        id: "ajuda-suporte",
+        label: "Suporte e chamados",
+        comingSoon: true,
+        comingSoonDescription: "O canal de atendimento integrado via ticket e chat corporativo está em desenvolvimento."
+      },
+      {
+        id: "ajuda-sobre",
+        label: "Sobre o sistema",
+        comingSoon: true,
+        comingSoonDescription: "HBVisionX Enterprise Cloud Edition — Gestão Especializada para Redes de Óticas."
+      },
+      {
+        id: "ajuda-versao",
+        label: "Versão e notas de atualização",
+        comingSoon: true,
+        comingSoonDescription: "Release atual: v2.1.0-enterprise. O changelog completo estará disponível nesta seção."
+      }
     ]
   }
 ];

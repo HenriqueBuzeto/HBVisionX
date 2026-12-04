@@ -3,11 +3,8 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
 export const runtime = "nodejs";
 
-export async function POST(
-  request: Request,
-  props: { params: Promise<{ branchId: string; scenarioId: string; revisionId: string }> }
-) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ branchId: string; scenarioId: string; revisionId: string }> }) {
+  const params = await context.params;
   try {
     const body = await request.json();
     const { searchParams } = new URL(request.url);
@@ -20,6 +17,6 @@ export async function POST(
     });
     return NextResponse.json(payload ?? null, { status: res.status });
   } catch (err: any) {
-    return NextResponse.json({ message: err?.message ?? "Erro interno ao executar simulação efêmera What-If" }, { status: 500 });
+    return NextResponse.json({ message: err?.message ?? "Erro interno ao executar simulaÃ§Ã£o efÃªmera What-If" }, { status: 500 });
   }
 }

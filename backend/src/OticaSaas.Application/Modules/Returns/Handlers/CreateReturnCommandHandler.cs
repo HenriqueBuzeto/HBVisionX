@@ -78,8 +78,12 @@ public class CreateReturnCommandHandler : IRequestHandler<Commands.CreateReturnC
 
             var remainingQty = saleItem.Quantity - alreadyReturnedQty;
 
+            var prodName = !string.IsNullOrWhiteSpace(saleItem.ProductNameSnapshot) 
+                ? saleItem.ProductNameSnapshot 
+                : (!string.IsNullOrWhiteSpace(saleItem.Description) ? saleItem.Description : "Produto");
+
             if (reqItem.Quantity <= 0 || reqItem.Quantity > remainingQty)
-                throw new ValidationException($"Quantidade {reqItem.Quantity} inválida para o item {saleItem.ProductNameSnapshot}. Disponível para devolução: {remainingQty}");
+                throw new ValidationException($"Quantidade {reqItem.Quantity} inválida para o item {prodName}. Disponível para devolução: {remainingQty}");
 
             // Uses original snapshot values
             var refundAmt = saleItem.UnitPriceSnapshot * reqItem.Quantity;
@@ -94,7 +98,7 @@ public class CreateReturnCommandHandler : IRequestHandler<Commands.CreateReturnC
                 ProductId = saleItem.ProductId ?? Guid.Empty,
                 ProductVariantId = saleItem.ProductVariantId,
                 SellerId = Guid.Empty,
-                ProductNameSnapshot = saleItem.ProductNameSnapshot,
+                ProductNameSnapshot = prodName,
                 Quantity = reqItem.Quantity,
                 UnitPriceSnapshot = saleItem.UnitPriceSnapshot,
                 RefundAmount = refundAmt,

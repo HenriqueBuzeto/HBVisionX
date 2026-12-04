@@ -67,6 +67,7 @@ public sealed class AdminTenantService
                 Status = t.Status,
                 SubscriptionStatus = t.SubscriptionStatus,
                 CnpjRoot = t.CnpjRoot,
+                Cnpj = t.Branches.Select(b => b.Cnpj).FirstOrDefault() ?? t.CnpjRoot,
                 BillingEmail = t.BillingEmail,
                 DomainSlug = t.DomainSlug,
                 PlanCode = t.PlanCode,
@@ -230,6 +231,7 @@ public sealed class AdminTenantDto
     public string Status { get; set; } = string.Empty;
     public string SubscriptionStatus { get; set; } = string.Empty;
     public string? CnpjRoot { get; set; }
+    public string? Cnpj { get; set; }
     public string? BillingEmail { get; set; }
     public string? DomainSlug { get; set; }
     public string? PlanCode { get; set; }

@@ -41,7 +41,8 @@ public class GetInventoryExecutionQueryHandler : IRequestHandler<GetInventoryExe
                 ProductVariantId = item.ProductVariantId,
                 ProductName = item.Product?.Name ?? "",
                 Sku = item.ProductVariant?.Sku ?? item.Product?.Sku ?? "",
-                Barcode = item.ProductVariant?.Ean ?? ""
+                Barcode = item.ProductVariant?.Ean ?? "",
+                CountedQuantity = item.FinalCountedQuantity
             }).ToList()
         };
     }

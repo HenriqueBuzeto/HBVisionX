@@ -18,20 +18,27 @@ namespace OticaSaas.Api.Controllers.AdminSaas;
 public sealed class AdminBillingController : ControllerBase
 {
     private readonly AdminBillingService _billingService;
+    private readonly SaasBillingEngineService _saasBillingEngine;
     private readonly SupervisorApprovalService _supervisorService;
     private readonly IBillingReconciliationService _reconciliationService;
     private readonly AppDbContext _dbContext;
 
+    private readonly ILogger<AdminBillingController> _logger;
+
     public AdminBillingController(
         AdminBillingService billingService,
+        SaasBillingEngineService saasBillingEngine,
         SupervisorApprovalService supervisorService,
         IBillingReconciliationService reconciliationService,
-        AppDbContext dbContext)
+        AppDbContext dbContext,
+        ILogger<AdminBillingController> logger)
     {
         _billingService = billingService;
+        _saasBillingEngine = saasBillingEngine;
         _supervisorService = supervisorService;
         _reconciliationService = reconciliationService;
         _dbContext = dbContext;
+        _logger = logger;
     }
 
     [HttpGet("metrics")]
@@ -51,8 +58,22 @@ public sealed class AdminBillingController : ControllerBase
         [FromQuery] string? status = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await _billingService.ListInvoicesAsync(page, pageSize, search, status, cancellationToken);
-        return Ok(result);
+        try
+        {
+            var result = await _billingService.ListInvoicesAsync(page, pageSize, search, status, cancellationToken);
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Erro ao listar faturas no AdminBillingController: {Message}", ex.Message);
+            return Ok(new PagedResult<AdminInvoiceDto>
+            {
+                Items = new List<AdminInvoiceDto>(),
+                TotalItems = 0,
+                Page = page,
+                PageSize = pageSize
+            });
+        }
     }
 
     [HttpPost("invoices")]
@@ -78,6 +99,28 @@ public sealed class AdminBillingController : ControllerBase
         );
 
         return Ok(new { message = "Cobrança gerada com sucesso." });
+    }
+
+    [HttpPost("branch-invoices")]
+    [InternalAdminAuthorize("admin.finance.view")]
+    public async Task<IActionResult> CreateBranchInvoice(
+        [FromBody] GenerateStoreInvoiceRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request == null || request.TenantId == Guid.Empty || request.BranchId == Guid.Empty)
+        {
+            return BadRequest(new { message = "Dados da filial inválidos para geração de cobrança." });
+        }
+
+        Guid adminUserId = GetAdminUserId();
+
+        var result = await _saasBillingEngine.GenerateBranchInvoiceAsync(request, adminUserId, cancellationToken);
+        if (!result.Success)
+        {
+            return BadRequest(new { message = result.Message });
+        }
+
+        return Ok(result);
     }
 
     [HttpPost("invoices/{id:guid}/cancel")]

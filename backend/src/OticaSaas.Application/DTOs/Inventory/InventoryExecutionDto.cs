@@ -18,5 +18,6 @@ public class InventoryExecutionItemDto
     public string ProductName { get; set; } = string.Empty;
     public string Sku { get; set; } = string.Empty;
     public string Barcode { get; set; } = string.Empty;
-    // VERY IMPORTANT: NO EXPECTED OR SNAPSHOT QUANTITIES ARE EXPOSED HERE!
+    public decimal? CountedQuantity { get; set; }
+    // VERY IMPORTANT: NO EXPECTED OR SNAPSHOT QUANTITIES ARE EXPOSED HERE! (Blind count maintained)
 }

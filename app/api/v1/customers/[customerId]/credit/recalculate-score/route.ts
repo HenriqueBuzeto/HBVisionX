@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-export async function POST(request: Request, props: { params: Promise<{ customerId: string }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ customerId: string }> }) {
+  const params = await context.params;
   const { searchParams } = new URL(request.url);
   const tenantId = searchParams.get("tenantId") || "a1b2c3d4-e5f6-7890-1234-567890abcdef";
 
@@ -26,7 +26,7 @@ export async function POST(request: Request, props: { params: Promise<{ customer
     maxDelayDays: 5,
     overdueAmount: 0,
     utilizationRate: 46,
-    positiveFactors: ["Excelente pontualidade histórica (94% dos pagamentos em dia)"],
+    positiveFactors: ["Excelente pontualidade histÃ³rica (94% dos pagamentos em dia)"],
     negativeFactors: []
   });
 }

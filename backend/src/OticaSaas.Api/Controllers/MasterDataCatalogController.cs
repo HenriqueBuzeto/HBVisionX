@@ -432,6 +432,9 @@ public sealed class MasterDataCatalogController : ControllerBase
 
         var total = await query.CountAsync(cancellationToken);
         var brands = await query
+            .Include(b => b.DefaultSupplier)
+            .Include(b => b.BrandSuppliers.Where(bs => bs.DeletedAt == null))
+                .ThenInclude(bs => bs.Supplier)
             .OrderBy(b => b.Name)
             .Skip((Math.Max(1, page) - 1) * pageSize)
             .Take(Math.Clamp(pageSize, 1, 100))
@@ -450,9 +453,27 @@ public sealed class MasterDataCatalogController : ControllerBase
             b.Name,
             b.Code,
             b.NormalizedName,
+            b.ManufacturerName,
+            b.Segment,
+            b.DefaultSupplierId,
+            b.DefaultSupplier?.Name,
+            b.DefaultWarrantyMonths,
+            b.SuggestedMarkupPercent,
+            b.RepresentativeName,
+            b.RepresentativePhone,
+            b.RepresentativeEmail,
+            b.Notes,
             b.IsActive,
             b.Version,
             usageCounts.GetValueOrDefault(b.Id, 0),
+            b.BrandSuppliers.Where(bs => bs.DeletedAt == null).Select(bs => new BrandSupplierItemDto(
+                bs.Id,
+                bs.SupplierId,
+                bs.Supplier?.Name ?? "Fornecedor",
+                bs.IsDefault,
+                bs.IsActive,
+                bs.Notes
+            )).ToList(),
             b.CreatedAt,
             b.UpdatedAt
         )).ToList();
@@ -465,12 +486,47 @@ public sealed class MasterDataCatalogController : ControllerBase
     public async Task<IActionResult> GetBrandById(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
-        var b = await _db.ProductBrands.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId && x.DeletedAt == null, cancellationToken);
+        var b = await _db.ProductBrands
+            .AsNoTracking()
+            .Include(x => x.DefaultSupplier)
+            .Include(x => x.BrandSuppliers.Where(bs => bs.DeletedAt == null))
+                .ThenInclude(bs => bs.Supplier)
+            .FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId && x.DeletedAt == null, cancellationToken);
         if (b == null) return NotFound(new { code = "NOT_FOUND", message = "Marca não encontrada." });
 
         var usageCount = await _db.Products.CountAsync(p => p.TenantId == tenantId && p.BrandId == id && p.DeletedAt == null, cancellationToken);
 
-        return Ok(new ProductBrandAdminDto(b.Id, b.Name, b.Code, b.NormalizedName, b.IsActive, b.Version, usageCount, b.CreatedAt, b.UpdatedAt));
+        var suppliers = b.BrandSuppliers.Where(bs => bs.DeletedAt == null).Select(bs => new BrandSupplierItemDto(
+            bs.Id,
+            bs.SupplierId,
+            bs.Supplier?.Name ?? "Fornecedor",
+            bs.IsDefault,
+            bs.IsActive,
+            bs.Notes
+        )).ToList();
+
+        return Ok(new ProductBrandAdminDto(
+            b.Id,
+            b.Name,
+            b.Code,
+            b.NormalizedName,
+            b.ManufacturerName,
+            b.Segment,
+            b.DefaultSupplierId,
+            b.DefaultSupplier?.Name,
+            b.DefaultWarrantyMonths,
+            b.SuggestedMarkupPercent,
+            b.RepresentativeName,
+            b.RepresentativePhone,
+            b.RepresentativeEmail,
+            b.Notes,
+            b.IsActive,
+            b.Version,
+            usageCount,
+            suppliers,
+            b.CreatedAt,
+            b.UpdatedAt
+        ));
     }
 
     [HttpPost("brands")]
@@ -489,6 +545,14 @@ public sealed class MasterDataCatalogController : ControllerBase
         if (exists)
             return Conflict(new { code = "MASTER_DATA_ALREADY_EXISTS", message = $"Já existe uma marca com o nome '{request.Name}' neste tenant." });
 
+        // Validação de DefaultSupplierId se informado
+        if (request.DefaultSupplierId.HasValue)
+        {
+            var supplierExists = await _db.Suppliers.AnyAsync(s => s.TenantId == tenantId && s.Id == request.DefaultSupplierId.Value && s.DeletedAt == null, cancellationToken);
+            if (!supplierExists)
+                return BadRequest(new { code = "VALIDATION_ERROR", message = "Fornecedor padrão selecionado não foi encontrado." });
+        }
+
         var brand = new ProductBrand
         {
             Id = Guid.NewGuid(),
@@ -496,6 +560,15 @@ public sealed class MasterDataCatalogController : ControllerBase
             Name = request.Name.Trim(),
             Code = string.IsNullOrWhiteSpace(request.Code) ? null : request.Code.Trim(),
             NormalizedName = normalizedName,
+            ManufacturerName = string.IsNullOrWhiteSpace(request.ManufacturerName) ? null : request.ManufacturerName.Trim(),
+            Segment = string.IsNullOrWhiteSpace(request.Segment) ? null : request.Segment.Trim(),
+            DefaultSupplierId = request.DefaultSupplierId,
+            DefaultWarrantyMonths = request.DefaultWarrantyMonths,
+            SuggestedMarkupPercent = request.SuggestedMarkupPercent,
+            RepresentativeName = string.IsNullOrWhiteSpace(request.RepresentativeName) ? null : request.RepresentativeName.Trim(),
+            RepresentativePhone = string.IsNullOrWhiteSpace(request.RepresentativePhone) ? null : request.RepresentativePhone.Trim(),
+            RepresentativeEmail = string.IsNullOrWhiteSpace(request.RepresentativeEmail) ? null : request.RepresentativeEmail.Trim(),
+            Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
             IsActive = true,
             Version = 1,
             CreatedAt = DateTimeOffset.UtcNow,
@@ -504,14 +577,52 @@ public sealed class MasterDataCatalogController : ControllerBase
             UpdatedBy = userId
         };
 
+        if (request.Suppliers != null && request.Suppliers.Count > 0)
+        {
+            foreach (var sup in request.Suppliers)
+            {
+                brand.BrandSuppliers.Add(new ProductBrandSupplier
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    BrandId = brand.Id,
+                    SupplierId = sup.SupplierId,
+                    IsDefault = sup.IsDefault || (brand.DefaultSupplierId == sup.SupplierId),
+                    IsActive = sup.IsActive,
+                    Notes = sup.Notes,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    CreatedBy = userId,
+                    UpdatedAt = DateTimeOffset.UtcNow,
+                    UpdatedBy = userId
+                });
+            }
+        }
+
         _db.ProductBrands.Add(brand);
         await _db.SaveChangesAsync(cancellationToken);
 
         await _audit.LogAsync(tenantId, "product_brand.created", "ProductBrand", brand.Id, userId,
-            after: new { brand.Id, brand.Name, brand.Code, brand.NormalizedName }, cancellationToken: cancellationToken);
+            after: new { brand.Id, brand.Name, brand.Code, brand.ManufacturerName, brand.DefaultSupplierId }, cancellationToken: cancellationToken);
+
+        string? defaultSupplierName = null;
+        if (brand.DefaultSupplierId.HasValue)
+        {
+            defaultSupplierName = await _db.Suppliers.Where(s => s.Id == brand.DefaultSupplierId.Value).Select(s => s.Name).FirstOrDefaultAsync(cancellationToken);
+        }
 
         return CreatedAtAction(nameof(GetBrandById), new { id = brand.Id },
-            new ProductBrandLookupDto(brand.Id, brand.Name, brand.Code, brand.IsActive, brand.Version));
+            new ProductBrandLookupDto(
+                brand.Id,
+                brand.Name,
+                brand.Code,
+                brand.DefaultSupplierId,
+                defaultSupplierName,
+                brand.Segment,
+                brand.DefaultWarrantyMonths,
+                brand.SuggestedMarkupPercent,
+                brand.IsActive,
+                brand.Version
+            ));
     }
 
     [HttpPut("brands/{id:guid}")]
@@ -521,7 +632,9 @@ public sealed class MasterDataCatalogController : ControllerBase
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
         var userId = TenantUserResolver.GetUserId(User);
 
-        var brand = await _db.ProductBrands.FirstOrDefaultAsync(b => b.Id == id && b.TenantId == tenantId && b.DeletedAt == null, cancellationToken);
+        var brand = await _db.ProductBrands
+            .Include(b => b.BrandSuppliers.Where(bs => bs.DeletedAt == null))
+            .FirstOrDefaultAsync(b => b.Id == id && b.TenantId == tenantId && b.DeletedAt == null, cancellationToken);
         if (brand == null) return NotFound(new { code = "NOT_FOUND", message = "Marca não encontrada." });
 
         if (request.Version != 0 && brand.Version != request.Version)
@@ -542,24 +655,103 @@ public sealed class MasterDataCatalogController : ControllerBase
         if (exists)
             return Conflict(new { code = "MASTER_DATA_ALREADY_EXISTS", message = $"Já existe outra marca com o nome '{request.Name}' neste tenant." });
 
-        var before = new { brand.Name, brand.Code, brand.IsActive, brand.Version };
+        if (request.DefaultSupplierId.HasValue)
+        {
+            var supplierExists = await _db.Suppliers.AnyAsync(s => s.TenantId == tenantId && s.Id == request.DefaultSupplierId.Value && s.DeletedAt == null, cancellationToken);
+            if (!supplierExists)
+                return BadRequest(new { code = "VALIDATION_ERROR", message = "Fornecedor padrão selecionado não foi encontrado." });
+        }
+
+        var before = new { brand.Name, brand.Code, brand.ManufacturerName, brand.DefaultSupplierId, brand.IsActive, brand.Version };
 
         brand.Name = request.Name.Trim();
         brand.Code = string.IsNullOrWhiteSpace(request.Code) ? null : request.Code.Trim();
         brand.NormalizedName = normalizedName;
+        brand.ManufacturerName = string.IsNullOrWhiteSpace(request.ManufacturerName) ? null : request.ManufacturerName.Trim();
+        brand.Segment = string.IsNullOrWhiteSpace(request.Segment) ? null : request.Segment.Trim();
+        brand.DefaultSupplierId = request.DefaultSupplierId;
+        brand.DefaultWarrantyMonths = request.DefaultWarrantyMonths;
+        brand.SuggestedMarkupPercent = request.SuggestedMarkupPercent;
+        brand.RepresentativeName = string.IsNullOrWhiteSpace(request.RepresentativeName) ? null : request.RepresentativeName.Trim();
+        brand.RepresentativePhone = string.IsNullOrWhiteSpace(request.RepresentativePhone) ? null : request.RepresentativePhone.Trim();
+        brand.RepresentativeEmail = string.IsNullOrWhiteSpace(request.RepresentativeEmail) ? null : request.RepresentativeEmail.Trim();
+        brand.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
         brand.IsActive = request.IsActive;
         brand.Version += 1;
         brand.UpdatedAt = DateTimeOffset.UtcNow;
         brand.UpdatedBy = userId;
 
+        // Atualizar lista de fornecedores homologados se fornecida
+        if (request.Suppliers != null)
+        {
+            // Remover fornecedores que não estão no request
+            var incomingSupplierIds = request.Suppliers.Select(s => s.SupplierId).ToHashSet();
+            foreach (var existing in brand.BrandSuppliers.ToList())
+            {
+                if (!incomingSupplierIds.Contains(existing.SupplierId))
+                {
+                    existing.DeletedAt = DateTimeOffset.UtcNow;
+                    existing.UpdatedBy = userId;
+                }
+            }
+
+            // Atualizar existentes ou inserir novos
+            foreach (var supReq in request.Suppliers)
+            {
+                var existing = brand.BrandSuppliers.FirstOrDefault(bs => bs.SupplierId == supReq.SupplierId && bs.DeletedAt == null);
+                if (existing != null)
+                {
+                    existing.IsDefault = supReq.IsDefault || (brand.DefaultSupplierId == supReq.SupplierId);
+                    existing.IsActive = supReq.IsActive;
+                    existing.Notes = supReq.Notes;
+                    existing.UpdatedAt = DateTimeOffset.UtcNow;
+                    existing.UpdatedBy = userId;
+                }
+                else
+                {
+                    brand.BrandSuppliers.Add(new ProductBrandSupplier
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        BrandId = brand.Id,
+                        SupplierId = supReq.SupplierId,
+                        IsDefault = supReq.IsDefault || (brand.DefaultSupplierId == supReq.SupplierId),
+                        IsActive = supReq.IsActive,
+                        Notes = supReq.Notes,
+                        CreatedAt = DateTimeOffset.UtcNow,
+                        CreatedBy = userId,
+                        UpdatedAt = DateTimeOffset.UtcNow,
+                        UpdatedBy = userId
+                    });
+                }
+            }
+        }
+
         await _db.SaveChangesAsync(cancellationToken);
 
         await _audit.LogAsync(tenantId, "product_brand.updated", "ProductBrand", brand.Id, userId,
             before: before,
-            after: new { brand.Name, brand.Code, brand.IsActive, brand.Version },
+            after: new { brand.Name, brand.Code, brand.ManufacturerName, brand.DefaultSupplierId, brand.IsActive, brand.Version },
             cancellationToken: cancellationToken);
 
-        return Ok(new ProductBrandLookupDto(brand.Id, brand.Name, brand.Code, brand.IsActive, brand.Version));
+        string? defaultSupplierName = null;
+        if (brand.DefaultSupplierId.HasValue)
+        {
+            defaultSupplierName = await _db.Suppliers.Where(s => s.Id == brand.DefaultSupplierId.Value).Select(s => s.Name).FirstOrDefaultAsync(cancellationToken);
+        }
+
+        return Ok(new ProductBrandLookupDto(
+            brand.Id,
+            brand.Name,
+            brand.Code,
+            brand.DefaultSupplierId,
+            defaultSupplierName,
+            brand.Segment,
+            brand.DefaultWarrantyMonths,
+            brand.SuggestedMarkupPercent,
+            brand.IsActive,
+            brand.Version
+        ));
     }
 
     [HttpDelete("brands/{id:guid}")]

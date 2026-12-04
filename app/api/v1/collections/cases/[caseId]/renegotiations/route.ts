@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-export async function POST(request: Request, props: { params: Promise<{ caseId: string }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ caseId: string }> }) {
+  const params = await context.params;
   const body = await request.json();
   const backendUrl = `http://localhost:5000/api/v1/collections/cases/${params.caseId}/renegotiations`;
 

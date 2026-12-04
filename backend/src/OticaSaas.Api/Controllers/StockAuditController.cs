@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OticaSaas.Application.DTOs.Inventory;
 using OticaSaas.Application.Features.Stock.Queries.Audit;
 using OticaSaas.Domain.Constants;
 
@@ -31,12 +33,11 @@ public class StockAuditController : ControllerBase
     {
         if (!HasPermission(InventoryPermissions.AuditView)) return Forbid();
 
-        var tenantId = User.FindFirst("tenantId")?.Value;
-        if (string.IsNullOrEmpty(tenantId)) return Unauthorized();
+        var tenantId = OticaSaas.Api.Security.TenantUserResolver.GetTenantId(User, Request.Headers);
 
         var query = new GetOperationalAuditQuery
         {
-            TenantId = Guid.Parse(tenantId),
+            TenantId = tenantId,
             BranchId = branchId,
             ProductId = productId,
             UserId = userId,
@@ -49,5 +50,51 @@ public class StockAuditController : ControllerBase
 
         var result = await sender.Send(query, cancellationToken);
         return Ok(result);
+    }
+
+    [HttpGet("kpis")]
+    public async Task<ActionResult<StockAuditKpisDto>> GetAuditKpis(
+        [FromQuery] Guid? branchId,
+        [FromQuery] DateTimeOffset? startDate,
+        [FromQuery] DateTimeOffset? endDate,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        if (!HasPermission(InventoryPermissions.AuditView)) return Forbid();
+
+        var tenantId = OticaSaas.Api.Security.TenantUserResolver.GetTenantId(User, Request.Headers);
+
+        var query = new GetStockAuditKpisQuery
+        {
+            TenantId = tenantId,
+            BranchId = branchId,
+            StartDate = startDate,
+            EndDate = endDate
+        };
+
+        var kpis = await sender.Send(query, cancellationToken);
+        return Ok(kpis);
+    }
+
+    [HttpGet("reconciliation")]
+    public async Task<ActionResult<List<StockIntegrityReconciliationDto>>> ReconcileIntegrity(
+        [FromQuery] Guid? branchId,
+        [FromQuery] Guid? productId,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        if (!HasPermission(InventoryPermissions.AuditView)) return Forbid();
+
+        var tenantId = OticaSaas.Api.Security.TenantUserResolver.GetTenantId(User, Request.Headers);
+
+        var query = new ReconcileStockIntegrityQuery
+        {
+            TenantId = tenantId,
+            BranchId = branchId,
+            ProductId = productId
+        };
+
+        var reconciliations = await sender.Send(query, cancellationToken);
+        return Ok(reconciliations);
     }
 }

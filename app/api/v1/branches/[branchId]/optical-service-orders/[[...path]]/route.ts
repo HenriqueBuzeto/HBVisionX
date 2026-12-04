@@ -3,11 +3,8 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
 export const runtime = "nodejs";
 
-export async function GET(
-  request: Request,
-  props: { params: Promise<{ branchId: string; path?: string[] }> }
-) {
-  const params = await props.params;
+export async function GET(request: Request, context: { params: Promise<{ branchId: string; path?: string[] }> }) {
+  const params = await context.params;
   try {
     const url = new URL(request.url);
     const subpath = params.path ? params.path.join("/") : "";
@@ -25,11 +22,8 @@ export async function GET(
   }
 }
 
-export async function POST(
-  request: Request,
-  props: { params: Promise<{ branchId: string; path?: string[] }> }
-) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ branchId: string; path?: string[] }> }) {
+  const params = await context.params;
   try {
     const url = new URL(request.url);
     const body = await request.json().catch(() => ({}));
@@ -49,11 +43,8 @@ export async function POST(
   }
 }
 
-export async function PUT(
-  request: Request,
-  props: { params: Promise<{ branchId: string; path?: string[] }> }
-) {
-  const params = await props.params;
+export async function PUT(request: Request, context: { params: Promise<{ branchId: string; path?: string[] }> }) {
+  const params = await context.params;
   try {
     const url = new URL(request.url);
     const body = await request.json().catch(() => ({}));

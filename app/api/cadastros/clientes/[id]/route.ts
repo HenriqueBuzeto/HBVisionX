@@ -80,8 +80,12 @@ function toClienteData(dto: BackendCustomerDto): ClienteData {
     email: dto.email ?? ""
   };
 
+  const codeTag = (dto.tags ?? []).find((t) => t.startsWith("code:"));
+  const friendlyCode = codeTag ? codeTag.replace("code:", "") : (dto.code || (dto.id?.slice(0, 8) ?? ""));
+  const cleanTags = (dto.tags ?? []).filter((t) => !t.startsWith("code:"));
+
   return {
-    code: dto.code || (dto.id?.slice(0, 8) ?? ""),
+    code: friendlyCode,
     name: dto.name ?? "",
     document: (dto.cpf ?? "").replace(/\D/g, ""),
     rg: (dto.rg ?? "").replace(/\D/g, "") || undefined,
@@ -89,7 +93,7 @@ function toClienteData(dto: BackendCustomerDto): ClienteData {
     address,
     gender: (dto.gender as any) ?? undefined,
     birthDate: dto.birthDate ?? undefined,
-    tags: dto.tags ?? [],
+    tags: cleanTags,
     notes: dto.notes ?? "",
     convenio: null,
     tipo: (dto.customerType as any) ?? undefined
@@ -166,8 +170,8 @@ async function getCustomerWithStats(
   return toRegistryRecord(dto, totalSpent, osInProgress, lastPurchase);
 }
 
-export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const { res, payload } = await fetchBackendJson({
       path: `/customers/${encodeURIComponent(params.id)}`,
@@ -187,14 +191,14 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
   }
 }
 
-export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const body = (await request.json().catch(() => null)) as CustomerPatchBody | null;
 
     const values = (body?.data ?? null) as Partial<ClienteData> | null;
     if (!values) {
-      return NextResponse.json({ message: "Body inválido" }, { status: 400 });
+      return NextResponse.json({ message: "Body invÃ¡lido" }, { status: 400 });
     }
 
     const normalizedDocument = String(values.document ?? "").replace(/\D/g, "");
@@ -245,8 +249,8 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
   }
 }
 
-export async function DELETE(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const { res, payload } = await fetchBackendRaw({
       path: `/customers/${encodeURIComponent(params.id)}`,

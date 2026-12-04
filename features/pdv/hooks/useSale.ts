@@ -80,7 +80,10 @@ export function useSale() {
     mutationFn: async ({ saleId, idempotencyKey }: { saleId: string; idempotencyKey: string }) => {
       const res = await fetch(`/api/sales/${saleId}/complete`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          "Idempotency-Key": idempotencyKey
+        },
         body: JSON.stringify({ idempotencyKey }),
       });
       const payload = await res.json().catch(() => null);

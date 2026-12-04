@@ -20,4 +20,8 @@ public class ReceiveTransferItemDto
 {
     public Guid TransferItemId { get; set; }
     public decimal ReceivedQuantity { get; set; }
+    public decimal DamagedQuantity { get; set; }
+    public decimal ShortageQuantity { get; set; }
+    public decimal ExcessQuantity { get; set; }
+    public string? Notes { get; set; }
 }

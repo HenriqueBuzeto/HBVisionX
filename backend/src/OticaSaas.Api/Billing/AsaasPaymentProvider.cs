@@ -206,6 +206,50 @@ public sealed class AsaasPaymentProvider : IPaymentProvider
 
     public Task<ParseWebhookResult> ParseWebhookAsync(ParseWebhookRequest request, CancellationToken cancellationToken)
     {
-        return Task.FromResult(new ParseWebhookResult(false, null, null, null, null, null, null, null, "Webhook Asaas ainda não implementado."));
+        if (string.IsNullOrWhiteSpace(request.BodyJson))
+        {
+            return Task.FromResult(new ParseWebhookResult(false, null, null, null, null, null, null, null, "Corpo do webhook vazio."));
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(request.BodyJson);
+            var root = doc.RootElement;
+
+            var eventName = root.TryGetProperty("event", out var evProp) ? evProp.GetString() : null;
+            var eventId = root.TryGetProperty("id", out var idProp) ? idProp.GetString() : null;
+
+            string? paymentId = null;
+            string? status = null;
+            decimal? amount = null;
+            DateTimeOffset? paidAt = null;
+
+            if (root.TryGetProperty("payment", out var paymentProp))
+            {
+                if (paymentProp.TryGetProperty("id", out var payIdProp)) paymentId = payIdProp.GetString();
+                if (paymentProp.TryGetProperty("status", out var stProp)) status = stProp.GetString();
+                if (paymentProp.TryGetProperty("value", out var valProp) && valProp.TryGetDecimal(out var val)) amount = val;
+                if (paymentProp.TryGetProperty("paymentDate", out var pDateProp) && DateTimeOffset.TryParse(pDateProp.GetString(), out var pDate)) paidAt = pDate;
+                if (paymentProp.TryGetProperty("clientPaymentDate", out var cpDateProp) && paidAt == null && DateTimeOffset.TryParse(cpDateProp.GetString(), out var cpDate)) paidAt = cpDate;
+            }
+
+            eventId ??= $"asaas_{paymentId}_{eventName}_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+
+            return Task.FromResult(new ParseWebhookResult(
+                Success: true,
+                EventId: eventId,
+                EventType: eventName,
+                ProviderInvoiceId: paymentId,
+                ProviderPaymentId: paymentId,
+                Status: status,
+                PaidAt: paidAt,
+                Amount: amount,
+                ErrorMessage: null));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "[asaas] falha ao fazer parse do webhook");
+            return Task.FromResult(new ParseWebhookResult(false, null, null, null, null, null, null, null, $"Erro no parse do webhook: {ex.Message}"));
+        }
     }
 }

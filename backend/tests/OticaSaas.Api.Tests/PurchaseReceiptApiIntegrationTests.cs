@@ -40,6 +40,7 @@ public class PurchaseReceiptApiIntegrationTests
             {
                 builder.UseEnvironment("Development");
                 builder.UseSetting("SkipMigrations", "true");
+                builder.UseSetting("ConnectionStrings:DefaultConnection", _fixture.ConnectionString);
                 builder.ConfigureTestServices(services =>
                 {
                     // Replace AppDbContext database with our PostgreSQL instance

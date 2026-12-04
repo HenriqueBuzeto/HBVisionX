@@ -2,6 +2,8 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OticaSaas.Application.Modules.Returns.Commands;
+using OticaSaas.Application.Modules.Returns.DTOs;
+using OticaSaas.Application.Modules.Returns.Queries;
 using OticaSaas.Domain.Common;
 using OticaSaas.Api.Security;
 using System;
@@ -35,10 +37,20 @@ public class ReturnsController : ControllerBase
         return Convert.ToBase64String(hash);
     }
 
+    private Guid ResolveBranchId(Guid fallbackBranchId = default)
+    {
+        if (Request.Headers.TryGetValue("X-Branch-Id", out var val) && Guid.TryParse(val.FirstOrDefault(), out var branchId) && branchId != Guid.Empty)
+        {
+            return branchId;
+        }
+        return fallbackBranchId;
+    }
+
     private async Task<ActionResult> ProcessIdempotentRequestAsync(
         string? idempotencyKey, 
         string routeName, 
         object requestPayload, 
+        Guid branchId,
         Func<Task<ActionResult>> action, 
         CancellationToken cancellationToken)
     {
@@ -46,7 +58,6 @@ public class ReturnsController : ControllerBase
 
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
         var userId = TenantUserResolver.GetUserId(User);
-        var branchId = Guid.Empty; // Resolve local branch via scope in full app
 
         var requestHash = ComputeSha256Hash(requestPayload);
 
@@ -76,55 +87,138 @@ public class ReturnsController : ControllerBase
         }
     }
 
+    [HttpGet]
+    [RequirePermission(Permissions.Returns.View)]
+    public async Task<ActionResult<GetReturnsListResult>> List(
+        [FromQuery] string? search,
+        [FromQuery] string? status,
+        [FromQuery] Guid? branchId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var effectiveBranchId = branchId.HasValue && branchId.Value != Guid.Empty 
+            ? branchId.Value 
+            : ResolveBranchId();
+
+        var query = new GetReturnsListQuery
+        {
+            TenantId = tenantId,
+            BranchId = effectiveBranchId != Guid.Empty ? effectiveBranchId : null,
+            Search = search,
+            Status = status,
+            Page = page,
+            PageSize = pageSize
+        };
+
+        var result = await _mediator.Send(query, ct);
+        return Ok(result);
+    }
+
+    [HttpGet("{id:guid}")]
+    [RequirePermission(Permissions.Returns.View)]
+    public async Task<ActionResult<ReturnDetailDto>> GetById(Guid id, CancellationToken ct)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var query = new GetReturnByIdQuery
+        {
+            TenantId = tenantId,
+            Id = id
+        };
+
+        var result = await _mediator.Send(query, ct);
+        if (result == null) return NotFound(new { message = "Devolução não encontrada." });
+
+        return Ok(result);
+    }
+
+    [HttpGet("sales/lookup")]
+    [RequirePermission(Permissions.Returns.Create)]
+    public async Task<ActionResult<SaleReturnLookupDto>> LookupSale([FromQuery] string q, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(q)) return BadRequest(new { message = "Termo de busca obrigatório." });
+
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var query = new LookupSaleForReturnQuery
+        {
+            TenantId = tenantId,
+            Query = q
+        };
+
+        var result = await _mediator.Send(query, ct);
+        if (result == null) return NotFound(new { message = "Nenhuma venda elegível encontrada para o termo informado." });
+
+        return Ok(result);
+    }
+
     [HttpPost]
-    [Authorize(Policy = "comercial.devolucoes.criar")]
+    [RequirePermission(Permissions.Returns.Create)]
     public Task<ActionResult> Create([FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CreateReturnCommand command, CancellationToken ct)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
         var userId = TenantUserResolver.GetUserId(User);
+        
         command.TenantId = tenantId;
         command.UserId = userId;
-
-        return ProcessIdempotentRequestAsync(idempotencyKey, "CreateReturn", command, async () => 
+        
+        if (command.BranchId == Guid.Empty)
         {
-            var id = await _mediator.Send(command);
-            return Ok(id);
+            command.BranchId = ResolveBranchId();
+        }
+
+        return ProcessIdempotentRequestAsync(idempotencyKey, "CreateReturn", command, command.BranchId, async () => 
+        {
+            var id = await _mediator.Send(command, ct);
+            return Ok(new { id, message = "Devolução iniciada com sucesso." });
         }, ct);
     }
 
-    [HttpPost("{id}/process")]
-    [Authorize(Policy = "comercial.devolucoes.processar")]
+    [HttpPost("{id:guid}/process")]
+    [RequirePermission(Permissions.Returns.Process)]
     public Task<ActionResult> Process([FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, Guid id, [FromBody] ProcessReturnCommand command, CancellationToken ct)
     {
-        if (id != command.ReturnId) return Task.FromResult<ActionResult>(BadRequest());
+        if (id != command.ReturnId) return Task.FromResult<ActionResult>(BadRequest(new { message = "ID incompatível com o corpo da requisição." }));
 
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
         var userId = TenantUserResolver.GetUserId(User);
+        
         command.TenantId = tenantId;
         command.UserId = userId;
 
-        return ProcessIdempotentRequestAsync(idempotencyKey, "ProcessReturn", command, async () => 
+        if (command.BranchId == Guid.Empty)
         {
-            await _mediator.Send(command);
-            return Ok(new { success = true });
+            command.BranchId = ResolveBranchId();
+        }
+
+        return ProcessIdempotentRequestAsync(idempotencyKey, "ProcessReturn", command, command.BranchId, async () => 
+        {
+            await _mediator.Send(command, ct);
+            return Ok(new { success = true, message = "Devolução processada com sucesso." });
         }, ct);
     }
 
-    [HttpPost("{id}/cancel")]
-    [Authorize(Policy = "comercial.devolucoes.cancelar")]
+    [HttpPost("{id:guid}/cancel")]
+    [RequirePermission(Permissions.Returns.Cancel)]
     public Task<ActionResult> Cancel([FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, Guid id, [FromBody] CancelReturnCommand command, CancellationToken ct)
     {
-        if (id != command.ReturnId) return Task.FromResult<ActionResult>(BadRequest());
+        if (id != command.ReturnId) return Task.FromResult<ActionResult>(BadRequest(new { message = "ID incompatível com o corpo da requisição." }));
 
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
         var userId = TenantUserResolver.GetUserId(User);
+        
         command.TenantId = tenantId;
         command.UserId = userId;
 
-        return ProcessIdempotentRequestAsync(idempotencyKey, "CancelReturn", command, async () => 
+        if (command.BranchId == Guid.Empty)
         {
-            await _mediator.Send(command);
-            return Ok(new { success = true });
+            command.BranchId = ResolveBranchId();
+        }
+
+        return ProcessIdempotentRequestAsync(idempotencyKey, "CancelReturn", command, command.BranchId, async () => 
+        {
+            await _mediator.Send(command, ct);
+            return Ok(new { success = true, message = "Devolução cancelada com sucesso." });
         }, ct);
     }
 }

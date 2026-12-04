@@ -72,6 +72,44 @@ public class StockInventoryController : ControllerBase
         return Ok(new { success = result });
     }
 
+    [HttpPost("{id:guid}/scan")]
+    [RequirePermission(Permissions.Stock.InventoryCount)]
+    public async Task<ActionResult<OticaSaas.Application.DTOs.Inventory.InventoryScanResultDto>> ScanBarcode(
+        Guid id,
+        [FromBody] ScanInventoryBarcodeCommand command,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = TenantUserResolver.GetUserId(User);
+
+        command.InventoryId = id;
+        command.TenantId = tenantId;
+        command.UserId = userId;
+
+        var result = await sender.Send(command, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost("{id:guid}/correct")]
+    [RequirePermission(Permissions.Stock.InventoryCount)]
+    public async Task<ActionResult<OticaSaas.Application.DTOs.Inventory.InventoryScanResultDto>> CorrectCount(
+        Guid id,
+        [FromBody] CorrectInventoryCountCommand command,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = TenantUserResolver.GetUserId(User);
+
+        command.InventoryId = id;
+        command.TenantId = tenantId;
+        command.UserId = userId;
+
+        var result = await sender.Send(command, cancellationToken);
+        return Ok(result);
+    }
+
     [HttpPost("{id:guid}/approve")]
     [RequirePermission(Permissions.Stock.InventoryApprove)]
     public async Task<ActionResult<object>> ApproveInventory(

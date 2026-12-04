@@ -12,8 +12,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { TrendingUp, DollarSign, Percent, ShieldCheck, ShieldAlert, RefreshCcw, Layers, Search, Plus, Filter } from "lucide-react";
+import { TrendingUp, DollarSign, Percent, ShieldCheck, ShieldAlert, RefreshCcw, Layers, Search, Plus, Filter, Building2 } from "lucide-react";
 import { toast } from "sonner";
+import { useSecurity } from "@/components/providers/SecurityProvider";
 
 type PolicyDto = {
   policyName: string;
@@ -27,31 +28,33 @@ type PolicyDto = {
 };
 
 export default function PricingCockpitPage() {
+  const { user, branches, isLoading: securityLoading } = useSecurity();
   const [loading, setLoading] = useState(true);
   const [policy, setPolicy] = useState<PolicyDto | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectedBranchId, setSelectedBranchId] = useState<string>("");
 
-  const mockBranchId = "b1b2c3d4-e5f6-7890-1234-567890abcdef";
-  const mockTenantId = "a1b2c3d4-e5f6-7890-1234-567890abcdef";
+  useEffect(() => {
+    if (user?.primaryBranchId) {
+      setSelectedBranchId(user.primaryBranchId);
+    } else if (branches && branches.length > 0) {
+      setSelectedBranchId(branches[0].id);
+    }
+  }, [user, branches]);
 
-  const fetchPricingData = async () => {
+  const activeBranchId = selectedBranchId || user?.primaryBranchId || (branches?.[0]?.id ?? "");
+
+  const fetchPricingData = async (branchId: string) => {
+    if (!branchId) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/v1/branches/${mockBranchId}/pricing/policy/effective?tenantId=${mockTenantId}`);
+      const res = await fetch(`/api/v1/branches/${branchId}/pricing/policy/effective`);
       if (res.ok) {
         const json = await res.json();
         setPolicy(json);
       } else {
-        setPolicy({
-          policyName: "Política Geral de Margem Óptica 2026",
-          scope: "TENANT",
-          priority: 100,
-          minimumContributionPercent: 20.0,
-          maximumAutomaticDiscountPercent: 15.0,
-          allowBelowCost: false,
-          requiresApprovalBelowMargin: true,
-          latestRevisionVersion: "1.0-2026"
-        });
+        setPolicy(null);
+        toast.error("Política de pricing não encontrada para a filial selecionada.");
       }
     } catch (err) {
       toast.error("Erro ao carregar governança de pricing.");
@@ -61,8 +64,10 @@ export default function PricingCockpitPage() {
   };
 
   useEffect(() => {
-    fetchPricingData();
-  }, []);
+    if (activeBranchId) {
+      fetchPricingData(activeBranchId);
+    }
+  }, [activeBranchId]);
 
   return (
     <div className="flex-1 space-y-6 p-8 pt-6">
@@ -80,7 +85,24 @@ export default function PricingCockpitPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="outline" size="sm" onClick={fetchPricingData} className="flex items-center gap-2">
+          {branches && branches.length > 1 && (
+            <div className="flex items-center gap-2 mr-2">
+              <Building2 className="h-4 w-4 text-muted-foreground" />
+              <Select value={activeBranchId} onValueChange={(val) => setSelectedBranchId(val)}>
+                <SelectTrigger className="w-[180px] h-9">
+                  <SelectValue placeholder="Selecione a Filial" />
+                </SelectTrigger>
+                <SelectContent>
+                  {branches.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>
+                      {b.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <Button variant="outline" size="sm" onClick={() => fetchPricingData(activeBranchId)} className="flex items-center gap-2">
             <RefreshCcw className="h-4 w-4" /> Atualizar
           </Button>
           <Button size="sm" className="flex items-center gap-2">

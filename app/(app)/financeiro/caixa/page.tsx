@@ -47,6 +47,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { usePermissions } from "@/hooks/usePermissions";
 import { formatBRL, toCentsFromPtBr } from "@/lib/finance/money";
 import type { CashMovement, CashSession, PaymentMethod } from "@/lib/finance/types";
 import { FinancialKpi, FinancialInsight, FinancialActionCard, FinancialFilterState } from "@/components/financial/types";
@@ -100,6 +101,8 @@ function movementTypeLabel(type: CashMovement["type"]) {
 }
 
 export default function CaixaPage() {
+  const { can } = usePermissions();
+  const canViewBalance = can("cash.balance.view") || can("cash.reports.view");
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
@@ -174,6 +177,27 @@ export default function CaixaPage() {
 
   // KPIs Mapping
   const kpis: FinancialKpi[] = useMemo(() => {
+    if (!canViewBalance) {
+      return [
+        {
+          id: "status_turno",
+          title: "Status do Turno",
+          value: activeSession?.status === "open" ? 1 : 0,
+          format: "number",
+          iconName: "piggy",
+          changeLabel: activeSession?.status === "open" ? "Caixa Aberto" : "Caixa Fechado"
+        },
+        {
+          id: "operador_ativo",
+          title: "Movimentos Registrados",
+          value: movements.length,
+          format: "number",
+          iconName: "up",
+          changeLabel: "Frente de Caixa"
+        }
+      ];
+    }
+
     const balance = totals?.netCents ? totals.netCents / 100 : 0;
     const inputs = totals?.grossInCents ? totals.grossInCents / 100 : 0;
     const outputs = totals?.grossOutCents ? totals.grossOutCents / 100 : 0;
@@ -523,7 +547,8 @@ export default function CaixaPage() {
             {dialogType === "close" && activeSession && (
               <CloseCashForm
                 session={activeSession}
-                totals={totals}
+                totals={canViewBalance ? totals : null}
+                canViewBalance={canViewBalance}
                 onClosed={(next) => {
                   setSessions((prev) => prev.map((p) => (p.id === next.id ? next : p)));
                   setIsDialogOpen(false);
@@ -629,30 +654,33 @@ function OpenCashForm({ onCreated, onClose }: { onCreated: (s: CashSession) => v
 function CloseCashForm({
   session,
   totals,
+  canViewBalance,
   onClosed,
   onClose
 }: {
   session: CashSession;
   totals: MovementsResponse["totals"] | null;
+  canViewBalance?: boolean;
   onClosed: (s: CashSession) => void;
   onClose: () => void;
 }) {
   const [submitting, setSubmitting] = useState(false);
-  const [countedCash, setCountedCash] = useState("0,00");
+  // Fechamento estritamente cego: inicia vazio sem pré-preenchimento
+  const [countedCash, setCountedCash] = useState("");
   const [justification, setJustification] = useState("");
 
-  useEffect(() => {
-    const expected = Number(totals?.byMethodCents?.dinheiro ?? 0);
-    setCountedCash(String((expected / 100).toFixed(2)).replace(".", ","));
-  }, [totals]);
-
   const submit = async () => {
+    if (!countedCash.trim()) {
+      toast.error("Informe o valor contado em dinheiro");
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch(`/api/finance/cash/sessions/${session.id}/close`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          countedAmount: toCentsFromPtBr(countedCash) / 100,
           countedByMethodCents: { dinheiro: toCentsFromPtBr(countedCash) },
           justification,
           differenceApprovalThresholdCents: 0
@@ -662,7 +690,7 @@ function CloseCashForm({
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body?.message ?? `Falha ao fechar: ${res.status}`);
 
-      onClosed(body.session as CashSession);
+      onClosed((body.session || session) as CashSession);
     } catch (e: any) {
       toast.error("Não foi possível fechar o caixa", { description: e?.message ?? "Erro inesperado" });
     } finally {
@@ -673,7 +701,7 @@ function CloseCashForm({
   const expected = Number(totals?.byMethodCents?.dinheiro ?? 0);
   const counted = (() => {
     try {
-      return toCentsFromPtBr(countedCash);
+      return toCentsFromPtBr(countedCash || "0,00");
     } catch {
       return 0;
     }
@@ -683,29 +711,52 @@ function CloseCashForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="text-base font-bold">Fechamento de caixa</DialogTitle>
-        <DialogDescription className="text-xs">Conferência final e registro de diferença (se houver).</DialogDescription>
+        <DialogTitle className="text-base font-bold">Fechamento Cego de Caixa</DialogTitle>
+        <DialogDescription className="text-xs">
+          {canViewBalance 
+            ? "Conferência gerencial de fechamento de turno." 
+            : "Informe o valor físico apurado em dinheiro na gaveta sem pré-visualização de saldo."}
+        </DialogDescription>
       </DialogHeader>
 
       <div className="grid gap-3 sm:grid-cols-2 text-xs">
-        <div className="rounded-xl border border-border/40 bg-muted/20 dark:bg-white/[0.01] p-3">
-          <div className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider">Esperado (Dinheiro)</div>
-          <div className="mt-1 text-base font-bold tabular-nums">{formatBRL(expected)}</div>
-        </div>
-        <div className="rounded-xl border border-border/40 bg-muted/20 dark:bg-white/[0.01] p-3">
-          <div className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider">Diferença</div>
-          <div className={cn("mt-1 text-base font-bold tabular-nums", diff === 0 ? "text-foreground" : diff > 0 ? "text-emerald-500" : "text-rose-500")}>
-            {formatBRL(diff)}
-          </div>
-        </div>
+        {canViewBalance && (
+          <>
+            <div className="rounded-xl border border-border/40 bg-muted/20 dark:bg-white/[0.01] p-3">
+              <div className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider">Esperado (Dinheiro)</div>
+              <div className="mt-1 text-base font-bold tabular-nums">{formatBRL(expected)}</div>
+            </div>
+            <div className="rounded-xl border border-border/40 bg-muted/20 dark:bg-white/[0.01] p-3">
+              <div className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider">Diferença</div>
+              <div className={cn("mt-1 text-base font-bold tabular-nums", diff === 0 ? "text-foreground" : diff > 0 ? "text-emerald-500" : "text-rose-500")}>
+                {formatBRL(diff)}
+              </div>
+            </div>
+          </>
+        )}
 
         <div className="sm:col-span-2">
-          <label className="text-muted-foreground block mb-1">Conferido (Dinheiro)</label>
-          <Input className="h-9 rounded-xl text-xs" value={countedCash} onChange={(e) => setCountedCash(e.target.value)} placeholder="0,00" />
+          <label className="text-muted-foreground block mb-1 font-semibold">
+            Valor Físico Contado em Dinheiro (R$) *
+          </label>
+          <Input
+            data-testid="counted-cash-input"
+            className="h-10 rounded-xl text-sm font-semibold"
+            value={countedCash}
+            onChange={(e) => setCountedCash(e.target.value)}
+            placeholder="0,00"
+            autoFocus
+          />
         </div>
         <div className="sm:col-span-2">
-          <label className="text-muted-foreground block mb-1">Justificativa (obrigatória se houver diferença)</label>
-          <Input className="h-9 rounded-xl text-xs" value={justification} onChange={(e) => setJustification(e.target.value)} placeholder="Ex.: Troco conferido..." />
+          <label className="text-muted-foreground block mb-1">Observações / Justificativa</label>
+          <Input
+            data-testid="close-justification-input"
+            className="h-9 rounded-xl text-xs"
+            value={justification}
+            onChange={(e) => setJustification(e.target.value)}
+            placeholder="Ex.: Fechamento de turno matutino sem ocorrências..."
+          />
         </div>
       </div>
 

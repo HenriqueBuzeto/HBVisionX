@@ -84,97 +84,183 @@ public sealed class AdminTrustReleaseService
         Guid adminUserId,
         CancellationToken cancellationToken)
     {
-        var tenant = await _dbContext.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
-        if (tenant == null) throw new KeyNotFoundException("Tenant não encontrado.");
-
-        // Check if there is already an active trust release
-        var hasActive = await _dbContext.TrustReleases
-            .AnyAsync(r => r.TenantId == tenantId && r.Status == "active", cancellationToken);
-
-        if (hasActive)
+        // Regra de Negócio HB Vision X: Duração máxima de 72 horas (3 dias)
+        if (days < 1 || days > 3)
         {
-            throw new InvalidOperationException("Este tenant já possui uma liberação em Modo Confiança ativa.");
+            throw new ArgumentOutOfRangeException(nameof(days), "A liberação em Modo Confiança é permitida por no máximo 72 horas (3 dias).");
         }
 
-        var now = DateTimeOffset.UtcNow;
-        var trustRelease = new TrustRelease
+        // Execução sob transação explícita com Lock Pessimista (SELECT ... FOR UPDATE) quando em banco relacional
+        var isRelational = _dbContext.Database.IsRelational();
+        
+        async Task ExecuteGrantCoreAsync()
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            Reason = reason,
-            StartDate = now,
-            EndDate = now.AddDays(days),
-            RequestedByUserId = adminUserId,
-            ApprovedByUserId = adminUserId,
-            PreviousBillingStatus = tenant.SubscriptionStatus,
-            PreviousAccessStatus = tenant.Status,
-            MaximumDaysAllowed = days,
-            Status = "active",
-            CreatedAt = now,
-            UpdatedAt = now
-        };
+            // 1. Adquire bloqueio exclusivo na linha do tenant no PostgreSQL
+            // e garante que a entidade seja recarregada do banco se já estiver sendo rastreada
+            Tenant? tenant;
+            if (isRelational)
+            {
+                tenant = await _dbContext.Tenants
+                    .FromSqlRaw("SELECT * FROM tenants WHERE id = {0} FOR UPDATE", tenantId)
+                    .AsTracking()
+                    .FirstOrDefaultAsync(cancellationToken);
+            }
+            else
+            {
+                tenant = await _dbContext.Tenants
+                    .AsTracking()
+                    .FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
+            }
 
-        _dbContext.TrustReleases.Add(trustRelease);
+            if (tenant == null)
+            {
+                throw new KeyNotFoundException("Tenant não encontrado.");
+            }
 
-        // Update Tenant State
-        tenant.SubscriptionStatus = "TrustRelease";
-        tenant.Status = "active";
-        tenant.AccessRestrictionMode = "FullAccess";
-        tenant.UpdatedAt = now;
+            if (isRelational)
+            {
+                // Forçar recarregamento caso já estivesse no ChangeTracker antes do lock
+                await _dbContext.Entry(tenant).ReloadAsync(cancellationToken);
+            }
 
-        // Invalidate access cache
-        _cache.Remove($"tenant-access-{tenantId}");
+                // 2. Proteção contra Suspensão Administrativa / Segurança / Cancelamento Definitivo
+                // Modo Confiança é instrumento EXCLUSIVO para contingência/carência financeira
+                var status = tenant.Status?.ToLowerInvariant();
+                var subStatus = tenant.SubscriptionStatus?.ToLowerInvariant();
+                var restriction = tenant.AccessRestrictionMode?.ToLowerInvariant();
 
-        // Audit Logs
-        await _auditService.LogAsync(
-            adminUserId: adminUserId,
-            action: "trust_release.granted",
-            targetEntity: "Tenant",
-            targetId: tenantId.ToString(),
-            description: $"Liberação em Modo Confiança concedida por {days} dias. Motivo: {reason}",
-            ipAddress: "0.0.0.0",
-            userAgent: "System",
-            oldValues: new { Status = trustRelease.PreviousAccessStatus, SubStatus = trustRelease.PreviousBillingStatus },
-            newValues: new { Status = "active", SubStatus = "TrustRelease" },
-            cancellationToken: cancellationToken
-        );
+                if (status == "suspended" || subStatus == "suspended")
+                {
+                    throw new InvalidOperationException("Operação não permitida: o tenant está sob suspensão administrativa ou bloqueio de segurança.");
+                }
 
-        _dbContext.AuditEvents.Add(new AuditEvent
+                if (status == "canceled" || subStatus == "canceled" || status == "terminated")
+                {
+                    throw new InvalidOperationException("Operação não permitida: o contrato deste tenant está rescindido ou cancelado definitivamente.");
+                }
+
+                // 3. Serialização: Verificar se já existe liberação ativa
+                var hasActive = await _dbContext.TrustReleases
+                    .AnyAsync(r => r.TenantId == tenantId && r.Status == "active", cancellationToken);
+
+                if (hasActive)
+                {
+                    throw new InvalidOperationException("Este tenant já possui uma liberação em Modo Confiança ativa.");
+                }
+
+                var now = DateTimeOffset.UtcNow;
+                var thirtyDaysAgo = now.AddDays(-30);
+
+                // 4. Regra de Negócio Canônica HB Vision X: Janela móvel de 30 dias
+                // Qualquer concessão anterior (ativa, expirada ou revogada) criada nos últimos 30 dias impede nova concessão
+                var alreadyGrantedInRollingWindow = await _dbContext.TrustReleases
+                    .AnyAsync(r => r.TenantId == tenantId && r.CreatedAt >= thirtyDaysAgo, cancellationToken);
+
+                if (alreadyGrantedInRollingWindow)
+                {
+                    throw new InvalidOperationException("Limite de política atingido: o tenant já recebeu uma liberação em Modo Confiança nos últimos 30 dias (janela móvel).");
+                }
+
+                var trustRelease = new TrustRelease
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    Reason = reason,
+                    StartDate = now,
+                    EndDate = now.AddDays(days),
+                    RequestedByUserId = adminUserId,
+                    ApprovedByUserId = adminUserId,
+                    PreviousBillingStatus = tenant.SubscriptionStatus,
+                    PreviousAccessStatus = tenant.Status,
+                    MaximumDaysAllowed = days,
+                    Status = "active",
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
+
+                _dbContext.TrustReleases.Add(trustRelease);
+
+                // Atualizar estado do Tenant sob lock
+                tenant.SubscriptionStatus = "TrustRelease";
+                tenant.Status = "active";
+                tenant.AccessRestrictionMode = "FullAccess";
+                tenant.UpdatedAt = now;
+
+                // Auditoria Administrativa
+                await _auditService.LogAsync(
+                    adminUserId: adminUserId,
+                    action: "trust_release.granted",
+                    targetEntity: "Tenant",
+                    targetId: tenantId.ToString(),
+                    description: $"Liberação em Modo Confiança concedida por {days} dias. Motivo: {reason}",
+                    ipAddress: "0.0.0.0",
+                    userAgent: "System",
+                    oldValues: new { Status = trustRelease.PreviousAccessStatus, SubStatus = trustRelease.PreviousBillingStatus },
+                    newValues: new { Status = "active", SubStatus = "TrustRelease" },
+                    cancellationToken: cancellationToken
+                );
+
+                _dbContext.AuditEvents.Add(new AuditEvent
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    OccurredAt = now,
+                    ActorUserId = adminUserId,
+                    Action = "TRUST_RELEASE_GRANTED",
+                    EntityType = "Tenant",
+                    EntityId = tenantId,
+                    Source = "TrustReleaseService",
+                    After = System.Text.Json.JsonSerializer.Serialize("TrustRelease")
+                });
+
+                // Lançamento de rastreabilidade no Ledger
+                var latestLedger = await _dbContext.TenantFinancialLedgers
+                    .Where(l => l.TenantId == tenantId)
+                    .OrderByDescending(l => l.PerformedAt)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                var prevBalance = latestLedger?.NewBalance ?? 0;
+                _dbContext.TenantFinancialLedgers.Add(new TenantFinancialLedger
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    TransactionType = "TrustReleaseGranted",
+                    ReferenceType = "TrustRelease",
+                    ReferenceId = trustRelease.Id,
+                    PreviousBalance = prevBalance,
+                    Amount = 0,
+                    NewBalance = prevBalance,
+                    PerformedBy = adminUserId,
+                    PerformedAt = now,
+                    Description = $"Modo Confiança ativado por {days} dias. Motivo: {reason}"
+                });
+
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                _cache.Remove($"tenant-access-{tenantId}");
+        }
+
+        if (isRelational)
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            OccurredAt = now,
-            ActorUserId = adminUserId,
-            Action = "TRUST_RELEASE_GRANTED",
-            EntityType = "Tenant",
-            EntityId = tenantId,
-            Source = "TrustReleaseService",
-            After = System.Text.Json.JsonSerializer.Serialize("TrustRelease")
-        });
-
-        // Add transaction entry to ledger
-        var latestLedger = await _dbContext.TenantFinancialLedgers
-            .Where(l => l.TenantId == tenantId)
-            .OrderByDescending(l => l.PerformedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        var prevBalance = latestLedger?.NewBalance ?? 0;
-        _dbContext.TenantFinancialLedgers.Add(new TenantFinancialLedger
+            var executionStrategy = _dbContext.Database.CreateExecutionStrategy();
+            await executionStrategy.ExecuteAsync(async () =>
+            {
+                await using var tx = await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, cancellationToken);
+                try
+                {
+                    await ExecuteGrantCoreAsync();
+                    await tx.CommitAsync(cancellationToken);
+                }
+                catch
+                {
+                    await tx.RollbackAsync(cancellationToken);
+                    throw;
+                }
+            });
+        }
+        else
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            TransactionType = "TrustReleaseGranted",
-            ReferenceType = "TrustRelease",
-            ReferenceId = trustRelease.Id,
-            PreviousBalance = prevBalance,
-            Amount = 0,
-            NewBalance = prevBalance,
-            PerformedBy = adminUserId,
-            PerformedAt = now,
-            Description = $"Modo Confiança ativado por {days} dias. Motivo: {reason}"
-        });
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
+            await ExecuteGrantCoreAsync();
+        }
     }
 
     public async Task RevokeTrustReleaseAsync(
@@ -183,50 +269,99 @@ public sealed class AdminTrustReleaseService
         Guid adminUserId,
         CancellationToken cancellationToken)
     {
-        var release = await _dbContext.TrustReleases
-            .Include(r => r.Tenant)
-            .FirstOrDefaultAsync(r => r.Id == trustReleaseId, cancellationToken);
+        var isRelational = _dbContext.Database.IsRelational();
 
-        if (release == null) throw new KeyNotFoundException("Liberação não encontrada.");
-        if (release.Status != "active") throw new InvalidOperationException("Esta liberação já não está ativa.");
-
-        var now = DateTimeOffset.UtcNow;
-        release.Status = "revoked";
-        release.Observations = $"Revogado manualmente. Motivo: {reason}";
-        release.UpdatedAt = now;
-
-        if (release.Tenant != null)
+        async Task ExecuteRevokeCoreAsync()
         {
-            // Restore previous status
-            release.Tenant.Status = release.PreviousAccessStatus;
-            release.Tenant.SubscriptionStatus = release.PreviousBillingStatus;
-            
-            if (release.Tenant.Status == "blocked" || release.Tenant.Status == "suspended")
+            var release = await _dbContext.TrustReleases
+                .Include(r => r.Tenant)
+                .FirstOrDefaultAsync(r => r.Id == trustReleaseId, cancellationToken);
+
+            if (release == null) throw new KeyNotFoundException("Liberação não encontrada.");
+            if (release.Status != "active") throw new InvalidOperationException("Esta liberação já não está ativa.");
+
+            Tenant? tenant;
+            if (isRelational)
             {
-                release.Tenant.AccessRestrictionMode = "Blocked";
+                tenant = await _dbContext.Tenants
+                    .FromSqlRaw("SELECT * FROM tenants WHERE id = {0} FOR UPDATE", release.TenantId)
+                    .AsTracking()
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (tenant != null)
+                {
+                    await _dbContext.Entry(tenant).ReloadAsync(cancellationToken);
+                }
             }
-            
-            release.Tenant.UpdatedAt = now;
-
-            // Invalidate Cache
-            _cache.Remove($"tenant-access-{release.TenantId}");
-
-            // Domain events
-            _dbContext.AuditEvents.Add(new AuditEvent
+            else
             {
-                Id = Guid.NewGuid(),
-                TenantId = release.TenantId,
-                OccurredAt = now,
-                ActorUserId = adminUserId,
-                Action = "TRUST_RELEASE_REVOKED",
-                EntityType = "Tenant",
-                EntityId = release.TenantId,
-                Source = "TrustReleaseService",
-                After = System.Text.Json.JsonSerializer.Serialize(release.Tenant.Status)
-            });
+                tenant = await _dbContext.Tenants
+                    .AsTracking()
+                    .FirstOrDefaultAsync(t => t.Id == release.TenantId, cancellationToken);
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            release.Status = "revoked";
+            release.Observations = $"Revogado manualmente. Motivo: {reason}";
+            release.UpdatedAt = now;
+
+            if (tenant != null)
+            {
+                // Restaura status anterior preservando integridade se ainda estava sob liberação
+                var isStillDelinquent = tenant.SubscriptionStatus == "TrustRelease";
+                if (isStillDelinquent)
+                {
+                    tenant.Status = release.PreviousAccessStatus;
+                    tenant.SubscriptionStatus = release.PreviousBillingStatus;
+
+                    if (tenant.Status == "blocked" || tenant.Status == "suspended")
+                    {
+                        tenant.AccessRestrictionMode = "Blocked";
+                    }
+                }
+
+                tenant.UpdatedAt = now;
+
+                _dbContext.AuditEvents.Add(new AuditEvent
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = release.TenantId,
+                    OccurredAt = now,
+                    ActorUserId = adminUserId,
+                    Action = "TRUST_RELEASE_REVOKED",
+                    EntityType = "Tenant",
+                    EntityId = release.TenantId,
+                    Source = "TrustReleaseService",
+                    After = System.Text.Json.JsonSerializer.Serialize(tenant.Status)
+                });
+            }
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            _cache.Remove($"tenant-access-{release.TenantId}");
         }
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        if (isRelational)
+        {
+            var executionStrategy = _dbContext.Database.CreateExecutionStrategy();
+            await executionStrategy.ExecuteAsync(async () =>
+            {
+                await using var tx = await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, cancellationToken);
+                try
+                {
+                    await ExecuteRevokeCoreAsync();
+                    await tx.CommitAsync(cancellationToken);
+                }
+                catch
+                {
+                    await tx.RollbackAsync(cancellationToken);
+                    throw;
+                }
+            });
+        }
+        else
+        {
+            await ExecuteRevokeCoreAsync();
+        }
     }
 }
 

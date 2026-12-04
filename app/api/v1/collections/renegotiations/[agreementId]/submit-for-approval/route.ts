@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-export async function POST(request: Request, props: { params: Promise<{ agreementId: string }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ agreementId: string }> }) {
+  const params = await context.params;
   const { searchParams } = new URL(request.url);
   const tenantId = searchParams.get("tenantId") || "a1b2c3d4-e5f6-7890-1234-567890abcdef";
 
@@ -18,7 +18,7 @@ export async function POST(request: Request, props: { params: Promise<{ agreemen
   }
 
   return NextResponse.json({
-    message: "Proposta de renegociação enviada para a Governança de Alçadas com sucesso.",
+    message: "Proposta de renegociaÃ§Ã£o enviada para a GovernanÃ§a de AlÃ§adas com sucesso.",
     approvalRequestId: "appr-reneg-554433",
     agreementId: params.agreementId,
     status: "PENDING_APPROVAL"

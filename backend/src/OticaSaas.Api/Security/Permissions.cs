@@ -153,6 +153,7 @@ public static class Permissions
         public const string PayablesSettle = "finance.payables.settle";
         public const string PayablesReverse = "finance.payables.reverse";
         public const string DreView = "finance.dre.view";
+        public const string DreViewAllBranches = "finance.dre.view_all_branches";
         public const string CashflowView = "finance.cashflow.view";
         public const string ReconciliationManage = "finance.reconciliation.manage";
         public const string PeriodCloseManage = "finance.period_close.manage";

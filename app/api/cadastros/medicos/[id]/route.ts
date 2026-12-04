@@ -86,8 +86,8 @@ function toRegistryRecord(dto: BackendDoctorDto): RegistryRecord<MedicoData> {
   };
 }
 
-export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const { res, payload } = await fetchBackendJson({
       path: `/doctors/${params.id}`,
@@ -106,14 +106,14 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
   }
 }
 
-export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
     const values = (body?.data ?? body) as Partial<MedicoData> | null;
 
     if (!values || typeof values !== "object") {
-      return NextResponse.json({ message: "Body inválido" }, { status: 400 });
+      return NextResponse.json({ message: "Body invÃ¡lido" }, { status: 400 });
     }
 
     const crm = values.crm != null ? String(values.crm ?? "").trim() : null;
@@ -153,8 +153,8 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
 
 export const PUT = PATCH;
 
-export async function DELETE(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   const { res, payload } = await fetchBackendRaw({
     path: `/doctors/${params.id}`,
     method: "DELETE",

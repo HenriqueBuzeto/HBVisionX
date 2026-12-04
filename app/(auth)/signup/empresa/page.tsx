@@ -37,28 +37,48 @@ function allSameChar(value: string) {
   return true;
 }
 
-function isValidCnpjDigits(cnpjDigits: string) {
-  if (!cnpjDigits) return false;
-  if (cnpjDigits.length !== 14) return false;
-  if (!/^\d+$/.test(cnpjDigits)) return false;
-  if (allSameChar(cnpjDigits)) return false;
+function cleanAlphanumericCnpj(v: string) {
+  return (v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
 
-  const numbers = cnpjDigits.split("").map((c) => Number(c));
+function isValidCnpj(rawCnpj: string) {
+  if (!rawCnpj) return false;
+  const clean = cleanAlphanumericCnpj(rawCnpj);
+  if (clean.length !== 14) return false;
+  if (allSameChar(clean)) return false;
+
+  // Posições 13 e 14 (DVs) devem ser dígitos numéricos estritos
+  if (!/^\d$/.test(clean[12]) || !/^\d$/.test(clean[13])) return false;
+
+  const values: number[] = new Array(14);
+  for (let i = 0; i < 12; i++) {
+    const code = clean.charCodeAt(i);
+    if (code >= 48 && code <= 57) {
+      values[i] = code - 48; // '0'-'9'
+    } else if (code >= 65 && code <= 90) {
+      values[i] = code - 48; // Regra RFB ASCII-48: 'A' (65-48=17) até 'Z' (90-48=42)
+    } else {
+      return false;
+    }
+  }
+
+  values[12] = Number(clean[12]);
+  values[13] = Number(clean[13]);
 
   const calcDigit = (weights: number[]) => {
     let sum = 0;
-    for (let i = 0; i < weights.length; i++) {
-      sum += numbers[i] * weights[i];
+    for (let i = 0; i < 12; i++) {
+      sum += values[i] * weights[i];
     }
     const mod = sum % 11;
     return mod < 2 ? 0 : 11 - mod;
   };
 
   const d1 = calcDigit([5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-  if (numbers[12] !== d1) return false;
+  if (values[12] !== d1) return false;
 
   const d2 = calcDigit([6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-  return numbers[13] === d2;
+  return values[13] === d2;
 }
 
 function isValidCpfDigits(cpfDigits: string) {
@@ -121,28 +141,20 @@ function firstSurname(fullLastName: string) {
 
 const planOptions = [
   {
-    code: "START" as const,
-    name: "Start",
-    price: "R$ 239,90/mês",
+    code: "BASIC" as const,
+    name: "Basic",
+    price: "R$ 299,00/mês",
     icon: Wallet,
-    accent: "from-slate-900 to-slate-700",
-    perks: ["PDV e retaguarda", "Cadastros e estoque", "Suporte padrão"]
+    accent: "from-sky-700 to-sky-500",
+    perks: ["PDV, OS e estoque essencial", "Vendas, caixa e financeiro básico", "Suporte padrão", "R$ 299,00/loja/mês"]
   },
   {
     code: "PRO" as const,
     name: "Pro",
-    price: "R$ 339,90/mês",
+    price: "R$ 499,00/mês",
     icon: Crown,
     accent: "from-orange-600 to-amber-500",
-    perks: ["Tudo do Start", "Fiscal e NF-e/NFC-e", "Relatórios avançados"]
-  },
-  {
-    code: "PLUS" as const,
-    name: "Plus",
-    price: "R$ 499,00/mês",
-    icon: Sparkles,
-    accent: "from-indigo-600 to-sky-500",
-    perks: ["Tudo do Pro", "Automação e integrações", "Prioridade no suporte"]
+    perks: ["Tudo do Basic", "DRE Gerencial e DRE por filial", "CRM com IA e Insights", "Gestão de metas e comissões", "Suporte prioritário"]
   }
 ];
 
@@ -163,9 +175,9 @@ const schema = z
     cnpj: z
       .string()
       .min(1, "CNPJ é obrigatório")
-      .transform((v) => digitsOnly(v))
-      .refine((v) => v.length === 14, "CNPJ deve ter 14 dígitos")
-      .refine((v) => isValidCnpjDigits(v), "CNPJ inválido"),
+      .transform((v) => cleanAlphanumericCnpj(v))
+      .refine((v) => v.length === 14, "CNPJ deve ter 14 caracteres")
+      .refine((v) => isValidCnpj(v), "CNPJ inválido"),
     stateRegistration: z.string().optional().or(z.literal("")),
     phone: z.string().optional().or(z.literal("")),
     segment: z.string().optional().or(z.literal("")),
@@ -187,7 +199,7 @@ const schema = z
     password: z.string().min(8, "A senha deve ter no mínimo 8 caracteres"),
     confirmPassword: z.string().min(8, "A confirmação deve ter no mínimo 8 caracteres"),
 
-    planCode: z.enum(["START", "PRO", "PLUS"], { required_error: "Selecione um plano" }),
+    planCode: z.enum(["BASIC", "PRO"], { error: "Selecione um plano" }),
 
     acceptTerms: z.boolean().refine((v) => v === true, { message: "Você precisa aceitar os termos" })
   })

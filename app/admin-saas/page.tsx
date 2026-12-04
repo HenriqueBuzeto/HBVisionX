@@ -8,7 +8,7 @@ export default function AdminSaasRootPage() {
 
   useEffect(() => {
     // Redireciona automaticamente para a página de login do admin
-    router.replace("/admin-saas/login");
+    router.replace("/adminhbvisionx/login");
   }, [router]);
 
   return (

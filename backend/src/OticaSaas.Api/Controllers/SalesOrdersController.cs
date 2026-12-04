@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OticaSaas.Application.Modules.SalesOrders.Commands;
 using OticaSaas.Domain.Common;
+using OticaSaas.Api.Attributes;
 using OticaSaas.Api.Security;
 using System;
 using System.Text.Json;
@@ -20,11 +21,16 @@ public class SalesOrdersController : ControllerBase
 {
     private readonly IMediator _mediator;
     private readonly IIdempotencyService _idempotency;
+    private readonly BranchScopeResolver _branchScopeResolver;
 
-    public SalesOrdersController(IMediator mediator, IIdempotencyService idempotency)
+    public SalesOrdersController(
+        IMediator mediator, 
+        IIdempotencyService idempotency,
+        BranchScopeResolver branchScopeResolver)
     {
         _mediator = mediator;
         _idempotency = idempotency;
+        _branchScopeResolver = branchScopeResolver;
     }
     
     private string ComputeSha256Hash(object payload)
@@ -33,6 +39,12 @@ public class SalesOrdersController : ControllerBase
         var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload));
         var hash = sha256.ComputeHash(bytes);
         return Convert.ToBase64String(hash);
+    }
+
+    private async Task<Guid> GetEffectiveBranchIdAsync(Guid tenantId, Guid userId, CancellationToken ct)
+    {
+        var scope = await _branchScopeResolver.ResolveAsync(tenantId, userId, Request.Headers, ct);
+        return scope.LocalBranchId ?? Guid.Empty;
     }
 
     private async Task<ActionResult> ProcessIdempotentRequestAsync(
@@ -46,7 +58,7 @@ public class SalesOrdersController : ControllerBase
 
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
         var userId = TenantUserResolver.GetUserId(User);
-        var branchId = Guid.Empty; // In a real scenario, resolved from BranchScopeResolver
+        var branchId = await GetEffectiveBranchIdAsync(tenantId, userId, cancellationToken);
 
         var requestHash = ComputeSha256Hash(requestPayload);
 
@@ -77,43 +89,69 @@ public class SalesOrdersController : ControllerBase
     }
 
     [HttpPost]
+    [RequirePermission(Permissions.Sales.Create)]
     public Task<ActionResult> Create([FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CreateSalesOrderCommand command, CancellationToken ct)
     {
         return ProcessIdempotentRequestAsync(idempotencyKey, "CreateSalesOrder", command, async () => 
         {
-            var id = await _mediator.Send(command);
+            var id = await _mediator.Send(command, ct);
             return Ok(id);
         }, ct);
     }
 
     [HttpPost("{quoteId}/convert")]
-    public Task<ActionResult> ConvertFromQuote([FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, Guid quoteId, [FromBody] ConvertQuoteToSalesOrderCommand command, CancellationToken ct)
+    [RequirePermission(Permissions.Quotes.Edit)]
+    public async Task<ActionResult> ConvertFromQuote(
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, 
+        Guid quoteId, 
+        [FromBody] ConvertQuoteToSalesOrderCommand command, 
+        CancellationToken ct)
     {
         if (quoteId != command.QuoteId)
-            return Task.FromResult<ActionResult>(BadRequest());
+            return BadRequest(new { message = "QuoteId da rota diverge do corpo da requisição." });
 
-        return ProcessIdempotentRequestAsync(idempotencyKey, "ConvertQuoteToSalesOrder", command, async () => 
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = TenantUserResolver.GetUserId(User);
+        if (command.BranchId == Guid.Empty)
         {
-            var id = await _mediator.Send(command);
+            command.BranchId = await GetEffectiveBranchIdAsync(tenantId, userId, ct);
+        }
+        command.IdempotencyKey = idempotencyKey;
+
+        return await ProcessIdempotentRequestAsync(idempotencyKey, "ConvertQuoteToSalesOrder", command, async () => 
+        {
+            var id = await _mediator.Send(command, ct);
             return Ok(id);
         }, ct);
     }
 
     [HttpPost("{id}/convert-to-sale")]
-    public Task<ActionResult> ConvertToSale([FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, Guid id, CancellationToken ct)
+    [RequirePermission(Permissions.Sales.Create)]
+    public Task<ActionResult> ConvertToSale(
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, 
+        Guid id, 
+        [FromQuery] long? version,
+        CancellationToken ct)
     {
-        var command = new ConvertSalesOrderToSaleCommand { SalesOrderId = id };
+        var command = new ConvertSalesOrderToSaleCommand 
+        { 
+            SalesOrderId = id,
+            Version = version ?? 0,
+            IdempotencyKey = idempotencyKey ?? string.Empty
+        };
+
         return ProcessIdempotentRequestAsync(idempotencyKey, "ConvertSalesOrderToSale", command, async () => 
         {
-            var saleId = await _mediator.Send(command);
+            var saleId = await _mediator.Send(command, ct);
             return Ok(saleId);
         }, ct);
     }
 
     [HttpPost("{id}/confirm")]
-    public async Task<ActionResult> Confirm(Guid id)
+    [RequirePermission(Permissions.Sales.Create)]
+    public async Task<ActionResult> Confirm(Guid id, CancellationToken ct)
     {
-        await _mediator.Send(new ConfirmSalesOrderCommand { Id = id });
+        await _mediator.Send(new ConfirmSalesOrderCommand { Id = id }, ct);
         return NoContent();
     }
 }

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: NextRequest, props: { params: Promise<{ slug: string[] }> }) {
-  const params = await props.params;
+export async function GET(request: NextRequest, context: { params: Promise<{ slug: string[] }> }) {
+  const params = await context.params;
   try {
     const slugPath = (params.slug || []).join("/");
     const backendPath = `/catalog/${slugPath}`;
@@ -20,14 +20,14 @@ export async function GET(request: NextRequest, props: { params: Promise<{ slug:
   } catch (error) {
     console.error("[catalog.proxy][GET] error", error);
     return NextResponse.json(
-      { code: "PROXY_ERROR", message: "Erro ao comunicar com serviço de catálogo." },
+      { code: "PROXY_ERROR", message: "Erro ao comunicar com serviÃ§o de catÃ¡logo." },
       { status: 502 }
     );
   }
 }
 
-export async function POST(request: NextRequest, props: { params: Promise<{ slug: string[] }> }) {
-  const params = await props.params;
+export async function POST(request: NextRequest, context: { params: Promise<{ slug: string[] }> }) {
+  const params = await context.params;
   try {
     const slugPath = (params.slug || []).join("/");
     const backendPath = `/catalog/${slugPath}`;
@@ -44,14 +44,14 @@ export async function POST(request: NextRequest, props: { params: Promise<{ slug
   } catch (error) {
     console.error("[catalog.proxy][POST] error", error);
     return NextResponse.json(
-      { code: "PROXY_ERROR", message: "Erro ao comunicar com serviço de catálogo." },
+      { code: "PROXY_ERROR", message: "Erro ao comunicar com serviÃ§o de catÃ¡logo." },
       { status: 502 }
     );
   }
 }
 
-export async function PUT(request: NextRequest, props: { params: Promise<{ slug: string[] }> }) {
-  const params = await props.params;
+export async function PUT(request: NextRequest, context: { params: Promise<{ slug: string[] }> }) {
+  const params = await context.params;
   try {
     const slugPath = (params.slug || []).join("/");
     const backendPath = `/catalog/${slugPath}`;
@@ -68,14 +68,14 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ slug:
   } catch (error) {
     console.error("[catalog.proxy][PUT] error", error);
     return NextResponse.json(
-      { code: "PROXY_ERROR", message: "Erro ao comunicar com serviço de catálogo." },
+      { code: "PROXY_ERROR", message: "Erro ao comunicar com serviÃ§o de catÃ¡logo." },
       { status: 502 }
     );
   }
 }
 
-export async function DELETE(request: NextRequest, props: { params: Promise<{ slug: string[] }> }) {
-  const params = await props.params;
+export async function DELETE(request: NextRequest, context: { params: Promise<{ slug: string[] }> }) {
+  const params = await context.params;
   try {
     const slugPath = (params.slug || []).join("/");
     const backendPath = `/catalog/${slugPath}`;
@@ -94,7 +94,7 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ sl
   } catch (error) {
     console.error("[catalog.proxy][DELETE] error", error);
     return NextResponse.json(
-      { code: "PROXY_ERROR", message: "Erro ao comunicar com serviço de catálogo." },
+      { code: "PROXY_ERROR", message: "Erro ao comunicar com serviÃ§o de catÃ¡logo." },
       { status: 502 }
     );
   }

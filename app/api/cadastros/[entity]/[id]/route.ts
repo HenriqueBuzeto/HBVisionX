@@ -9,11 +9,8 @@ import {
 import { mapCadastroEntityToBackendPath } from "@/app/api/_proxy/entityBackendMap";
 import { fetchBackendJson, fetchBackendRaw } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(
-  request: NextRequest,
-  props: { params: Promise<{ entity: string; id: string }> }
-) {
-  const params = await props.params;
+export async function GET(request: NextRequest, context: { params: Promise<{ entity: string; id: string }> }) {
+  const params = await context.params;
   try {
     const entity = sanitizeEntity(params.entity);
 
@@ -34,18 +31,15 @@ export async function GET(
     }
 
     const record = await getEntityRecord(entity, params.id);
-    if (!record) return NextResponse.json({ message: "Não encontrado" }, { status: 404 });
+    if (!record) return NextResponse.json({ message: "NÃ£o encontrado" }, { status: 404 });
     return NextResponse.json(record);
   } catch (err: any) {
     return NextResponse.json({ message: err?.message ?? "Erro" }, { status: 400 });
   }
 }
 
-export async function PATCH(
-  request: NextRequest,
-  props: { params: Promise<{ entity: string; id: string }> }
-) {
-  const params = await props.params;
+export async function PATCH(request: NextRequest, context: { params: Promise<{ entity: string; id: string }> }) {
+  const params = await context.params;
   try {
     const entity = sanitizeEntity(params.entity);
 
@@ -80,7 +74,7 @@ export async function PATCH(
 
     if (!body?.version || typeof body.version !== "number") {
       return NextResponse.json(
-        { message: "Campo `version` é obrigatório para concorrência otimista." },
+        { message: "Campo `version` Ã© obrigatÃ³rio para concorrÃªncia otimista." },
         { status: 400 }
       );
     }
@@ -102,7 +96,7 @@ export async function PATCH(
     if (res.conflict) {
       return NextResponse.json(
         {
-          message: "Conflito de versão (registro foi alterado).",
+          message: "Conflito de versÃ£o (registro foi alterado).",
           current: res.record
         },
         { status: 409 }
@@ -112,7 +106,7 @@ export async function PATCH(
     return NextResponse.json(res.record);
   } catch (err: any) {
     if (err?.message === "NotFound") {
-      return NextResponse.json({ message: "Não encontrado" }, { status: 404 });
+      return NextResponse.json({ message: "NÃ£o encontrado" }, { status: 404 });
     }
     return NextResponse.json({ message: err?.message ?? "Erro" }, { status: 400 });
   }
@@ -120,11 +114,8 @@ export async function PATCH(
 
 export const PUT = PATCH;
 
-export async function DELETE(
-  request: NextRequest,
-  props: { params: Promise<{ entity: string; id: string }> }
-) {
-  const params = await props.params;
+export async function DELETE(request: NextRequest, context: { params: Promise<{ entity: string; id: string }> }) {
+  const params = await context.params;
   try {
     const entity = sanitizeEntity(params.entity);
 
@@ -150,7 +141,7 @@ export async function DELETE(
     }
 
     const ok = await deleteEntityRecord(entity, params.id);
-    if (!ok) return NextResponse.json({ message: "Não encontrado" }, { status: 404 });
+    if (!ok) return NextResponse.json({ message: "NÃ£o encontrado" }, { status: 404 });
     return NextResponse.json({ ok: true });
   } catch (err: any) {
     return NextResponse.json({ message: err?.message ?? "Erro" }, { status: 400 });

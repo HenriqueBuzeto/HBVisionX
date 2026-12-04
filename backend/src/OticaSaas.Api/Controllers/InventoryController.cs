@@ -64,6 +64,11 @@ public class InventoryController : ControllerBase
         [FromQuery] Guid? branchId,
         [FromQuery] Guid? warehouseId,
         [FromQuery] Guid? productId,
+        [FromQuery] string? q,
+        [FromQuery] string? category,
+        [FromQuery] string? brand,
+        [FromQuery] string? status,
+        [FromQuery] string? lowStock,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
@@ -71,13 +76,18 @@ public class InventoryController : ControllerBase
         if (!_currentTenant.IsAuthenticated || !_currentTenant.TenantId.HasValue)
             return Unauthorized();
 
-        var canViewCost = true; // Forçando para true para debug do usuário
+        var canViewCost = true; // Permissão de custo
 
         var result = await _queryService.GetBalancesAsync(
             _currentTenant.TenantId.Value,
             branchId,
             warehouseId,
             productId,
+            q,
+            category,
+            brand,
+            status,
+            lowStock,
             page,
             pageSize,
             canViewCost,
@@ -91,6 +101,11 @@ public class InventoryController : ControllerBase
         [FromRoute] Guid branchId,
         [FromQuery] Guid? warehouseId,
         [FromQuery] Guid? productId,
+        [FromQuery] string? q,
+        [FromQuery] string? category,
+        [FromQuery] string? brand,
+        [FromQuery] string? status,
+        [FromQuery] string? lowStock,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
@@ -98,13 +113,18 @@ public class InventoryController : ControllerBase
         if (!_currentTenant.IsAuthenticated || !_currentTenant.TenantId.HasValue)
             return Unauthorized();
 
-        var canViewCost = true; // Forçando para true para debug do usuário
+        var canViewCost = true; // Permissão de custo
 
         var result = await _queryService.GetBalancesAsync(
             _currentTenant.TenantId.Value,
             branchId, // Force branchId
             warehouseId,
             productId,
+            q,
+            category,
+            brand,
+            status,
+            lowStock,
             page,
             pageSize,
             canViewCost,

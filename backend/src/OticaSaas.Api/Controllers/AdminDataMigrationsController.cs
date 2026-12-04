@@ -171,7 +171,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
         byte[] header = new byte[5];
         using (var fs = new FileStream(originalFilePath, FileMode.Open, FileAccess.Read))
         {
-            await fs.ReadAsync(header, 0, 5, cancellationToken);
+            await fs.ReadExactlyAsync(header.AsMemory(0, 5), cancellationToken);
         }
 
         string headerStr = System.Text.Encoding.ASCII.GetString(header);

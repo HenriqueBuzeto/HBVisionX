@@ -17,7 +17,8 @@ public sealed class FiscalNumberingService
 
     public async Task<(int Series, int Number)> EnsureNfceNumberAsync(Guid fiscalDocumentId, CancellationToken ct)
     {
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        var isRelational = _db.Database.IsRelational();
+        await using var tx = isRelational ? await _db.Database.BeginTransactionAsync(ct) : null;
 
         var doc = await _db.FiscalDocuments
             .FirstOrDefaultAsync(x => x.Id == fiscalDocumentId && x.DeletedAt == null, ct);
@@ -31,15 +32,18 @@ public sealed class FiscalNumberingService
         // Idempotência: se já tem número, não consome outro.
         if (doc.Series.HasValue && doc.Number.HasValue)
         {
-            await tx.CommitAsync(ct);
+            if (tx != null) await tx.CommitAsync(ct);
             return (doc.Series.Value, doc.Number.Value);
         }
 
         var env = string.IsNullOrWhiteSpace(doc.Environment) ? "homologation" : doc.Environment.Trim().ToLowerInvariant();
 
-        // Lock na série fiscal.
-        var locked = await _db.FiscalSeries
-            .FromSqlInterpolated($@"SELECT * FROM fiscal_series
+        // Lock na série fiscal (PostgreSQL) ou busca simples em memória/SQLite
+        FiscalSeries? seriesRow;
+        if (isRelational)
+        {
+            var locked = await _db.FiscalSeries
+                .FromSqlInterpolated($@"SELECT * FROM fiscal_series
 WHERE deleted_at IS NULL
   AND tenant_id = {doc.TenantId}
   AND branch_id = {doc.BranchId}
@@ -49,9 +53,22 @@ WHERE deleted_at IS NULL
 ORDER BY updated_at DESC
 FOR UPDATE
 LIMIT 1")
-            .ToListAsync(ct);
+                .ToListAsync(ct);
+            seriesRow = locked.FirstOrDefault();
+        }
+        else
+        {
+            seriesRow = await _db.FiscalSeries
+                .Where(x => x.DeletedAt == null
+                    && x.TenantId == doc.TenantId
+                    && x.BranchId == doc.BranchId
+                    && x.Model == doc.Model
+                    && x.Environment == env
+                    && x.Status == "active")
+                .OrderByDescending(x => x.UpdatedAt)
+                .FirstOrDefaultAsync(ct);
+        }
 
-        var seriesRow = locked.FirstOrDefault();
         if (seriesRow is null)
             throw new InvalidOperationException("Série fiscal ativa não encontrada para NFC-e.");
 
@@ -67,7 +84,7 @@ LIMIT 1")
         seriesRow.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        if (tx != null) await tx.CommitAsync(ct);
 
         _logger.LogInformation("[FiscalNumbering] assigned NFC-e series={Series} number={Number} doc={DocId}", doc.Series, doc.Number, doc.Id);
 

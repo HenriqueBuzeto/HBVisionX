@@ -8,6 +8,7 @@ type FormFieldProps = {
   error?: FieldError;
   children: ReactNode;
   className?: string;
+  required?: boolean;
 };
 
 export function FormField({
@@ -15,12 +16,14 @@ export function FormField({
   description,
   error,
   children,
-  className
+  className,
+  required
 }: FormFieldProps) {
   return (
     <div className={cn("space-y-1", className)}>
       <label className="block text-sm font-medium text-foreground">
         {label}
+        {required ? <span className="ml-1 text-destructive font-semibold">*</span> : null}
       </label>
       {description ? (
         <p className="text-xs text-muted-foreground">{description}</p>

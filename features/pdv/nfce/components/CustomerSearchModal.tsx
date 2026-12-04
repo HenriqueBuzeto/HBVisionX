@@ -45,7 +45,15 @@ export function CustomerSearchModal({
 }) {
   const [rows, setRows] = useState<CustomerRow[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState(initialQuery ?? "");
+  const [searchQuery, setSearchQuery] = useState(
+    initialQuery && initialQuery.trim().toLowerCase() !== "consumidor" ? initialQuery : ""
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const cleanInitial = initialQuery && initialQuery.trim().toLowerCase() !== "consumidor" ? initialQuery : "";
+    setSearchQuery(cleanInitial);
+  }, [open, initialQuery]);
 
   const normalizeDoc = (doc?: string) => (doc ?? "").trim();
 
@@ -56,7 +64,9 @@ export function CustomerSearchModal({
     const timer = setTimeout(async () => {
       setIsLoading(true);
       try {
-        const q = searchQuery.trim();
+        const rawQ = searchQuery.trim();
+        // Tecla '%' lista todos os clientes existentes sem filtro de texto
+        const q = rawQ === "%" ? "" : rawQ;
         const url = new URL("/api/cadastros/clientes", window.location.origin);
         if (q) url.searchParams.set("q", q);
         url.searchParams.set("page", "1");
@@ -97,15 +107,17 @@ export function CustomerSearchModal({
 
   const filterFn = useMemo(() => {
     return (row: CustomerRow, q: string) => {
+      const trimmed = q.trim();
+      if (!trimmed || trimmed === "%") return true;
       const norm = (v?: string) => (v ?? "").toLowerCase();
       const qDigits = q.replace(/\D/g, "");
       const rowDigits = `${row.cpf ?? ""} ${row.phone ?? ""}`.replace(/\D/g, "");
       return (
-        norm(row.name).includes(q) ||
-        norm(row.code).includes(q) ||
-        norm(row.cpf).includes(q) ||
-        norm(row.phone).includes(q) ||
-        norm(row.city).includes(q) ||
+        norm(row.name).includes(trimmed.toLowerCase()) ||
+        norm(row.code).includes(trimmed.toLowerCase()) ||
+        norm(row.cpf).includes(trimmed.toLowerCase()) ||
+        norm(row.phone).includes(trimmed.toLowerCase()) ||
+        norm(row.city).includes(trimmed.toLowerCase()) ||
         (qDigits.length >= 3 && rowDigits.includes(qDigits))
       );
     };
@@ -132,13 +144,13 @@ export function CustomerSearchModal({
       open={open}
       onOpenChange={onOpenChange}
       title="Selecionar cliente"
-      description="Busque por nome, CPF, telefone ou código"
-      placeholder="Digite para buscar cliente..."
+      description="Busque por nome, CPF, telefone ou código (use % para listar todos)"
+      placeholder="Digite para buscar cliente (ou % para todos)..."
       rows={uiRows}
       loading={isLoading}
-      initialQuery={initialQuery}
+      initialQuery={initialQuery && initialQuery.trim().toLowerCase() !== "consumidor" ? initialQuery : ""}
+      onQueryChange={(q) => setSearchQuery(q)}
       filter={(row, q) => {
-        setSearchQuery(q);
         const original = rowById.get(row.id);
         if (!original) return true;
         return filterFn(original, q);

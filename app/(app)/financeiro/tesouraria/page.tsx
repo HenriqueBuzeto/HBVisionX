@@ -44,6 +44,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
+import { useSecurity } from "@/components/providers/SecurityProvider";
 
 type DailyLiquidityPoint = {
   date: string;
@@ -106,10 +107,22 @@ export default function TreasuryLiquidityCockpitPage() {
 
 function TreasuryLiquidityCockpitContent() {
   const { theme } = useTheme();
+  const { user, branches, isTenantDirector } = useSecurity();
   const [loading, setLoading] = useState(true);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [horizonDays, setHorizonDays] = useState<number>(30);
   const [scopeMode, setScopeMode] = useState<"BRANCH" | "CORPORATE">("BRANCH");
+  const [selectedBranchId, setSelectedBranchId] = useState<string>("");
+
+  useEffect(() => {
+    if (user?.primaryBranchId) {
+      setSelectedBranchId(user.primaryBranchId);
+    } else if (branches && branches.length > 0) {
+      setSelectedBranchId(branches[0].id);
+    }
+  }, [user, branches]);
+
+  const activeBranchId = selectedBranchId || user?.primaryBranchId || (branches?.[0]?.id ?? "");
 
   // Parâmetros de Estresse
   const [isStressActive, setIsStressActive] = useState(false);
@@ -121,19 +134,16 @@ function TreasuryLiquidityCockpitContent() {
 
   const [data, setData] = useState<LiquidityEngineResult | null>(null);
 
-  const mockBranchId = "d3b07384-d113-4248-a6d0-e18e87d46811";
-  const mockTenantId = "a1b2c3d4-e5f6-7890-1234-567890abcdef";
-
   const fetchLiquidityData = async (stress = isStressActive) => {
+    if (!activeBranchId && scopeMode === "BRANCH") return;
     setLoading(true);
     try {
       if (stress) {
-        const res = await fetch(`/api/v1/branches/${mockBranchId}/treasury/liquidity/stress-test`, {
+        const res = await fetch(`/api/v1/branches/${activeBranchId}/treasury/liquidity/stress-test`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            tenantId: mockTenantId,
-            branchId: scopeMode === "BRANCH" ? mockBranchId : null,
+            branchId: scopeMode === "BRANCH" ? activeBranchId : null,
             asOfDate: new Date().toISOString().split("T")[0],
             projectionDays: horizonDays,
             stressRequest: {
@@ -150,9 +160,8 @@ function TreasuryLiquidityCockpitContent() {
           toast.error("Erro ao simular estresse de liquidez.");
         }
       } else {
-        const url = scopeMode === "BRANCH"
-          ? `/api/v1/branches/${mockBranchId}/treasury/liquidity/forecast?tenantId=${mockTenantId}&horizonDays=${horizonDays}`
-          : `/api/v1/branches/${mockBranchId}/treasury/liquidity/forecast?tenantId=${mockTenantId}&horizonDays=${horizonDays}`;
+        const targetBranchId = scopeMode === "BRANCH" ? activeBranchId : (branches?.[0]?.id || activeBranchId);
+        const url = `/api/v1/branches/${targetBranchId}/treasury/liquidity/forecast?horizonDays=${horizonDays}`;
 
         const res = await fetch(url);
         if (res.ok) {
@@ -171,13 +180,14 @@ function TreasuryLiquidityCockpitContent() {
 
   useEffect(() => {
     fetchLiquidityData();
-  }, [horizonDays, scopeMode]);
+  }, [activeBranchId, horizonDays, scopeMode]);
 
   const handleSubmitForApproval = async (rec: TransferRecommendation) => {
     setSubmittingId(rec.sourceAccountId);
     try {
+      const targetBranchId = activeBranchId || (branches?.[0]?.id ?? "");
       const res = await fetch(
-        `/api/v1/branches/${mockBranchId}/treasury/liquidity/transfers/recommendations/${rec.sourceAccountId}/submit-for-approval?tenantId=${mockTenantId}`,
+        `/api/v1/branches/${targetBranchId}/treasury/liquidity/transfers/recommendations/${rec.sourceAccountId}/submit-for-approval`,
         { method: "POST" }
       );
       if (res.ok) {

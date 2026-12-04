@@ -86,6 +86,12 @@ public class AppDbContext : DbContext, IDiscountResolverDbContext
     public DbSet<TenantSubscription> TenantSubscriptions => Set<TenantSubscription>();
     public DbSet<TenantSubscriptionAddOn> TenantSubscriptionAddOns => Set<TenantSubscriptionAddOn>();
     public DbSet<SubscriptionInvoice> SubscriptionInvoices => Set<SubscriptionInvoice>();
+    public DbSet<PlatformCustomerGroup> PlatformCustomerGroups => Set<PlatformCustomerGroup>();
+    public DbSet<PlatformLegalEntity> PlatformLegalEntities => Set<PlatformLegalEntity>();
+    public DbSet<SaasContract> SaasContracts => Set<SaasContract>();
+    public DbSet<BranchSubscription> BranchSubscriptions => Set<BranchSubscription>();
+    public DbSet<SubscriptionScheduledChange> SubscriptionScheduledChanges => Set<SubscriptionScheduledChange>();
+    public DbSet<PlatformCoupon> PlatformCoupons => Set<PlatformCoupon>();
     public DbSet<PartnerRepresentative> PartnerRepresentatives => Set<PartnerRepresentative>();
     public DbSet<RepresentativeCommissionLog> RepresentativeCommissionLogs => Set<RepresentativeCommissionLog>();
     public DbSet<MarketplaceCatalogItem> MarketplaceCatalogItems => Set<MarketplaceCatalogItem>();
@@ -131,6 +137,7 @@ public class AppDbContext : DbContext, IDiscountResolverDbContext
 
     public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
     public DbSet<ProductBrand> ProductBrands => Set<ProductBrand>();
+    public DbSet<ProductBrandSupplier> ProductBrandSuppliers => Set<ProductBrandSupplier>();
     public DbSet<ProductModel> ProductModels => Set<ProductModel>();
     public DbSet<ProductCollection> ProductCollections => Set<ProductCollection>();
     public DbSet<Product> Products => Set<Product>();
@@ -194,6 +201,20 @@ public class AppDbContext : DbContext, IDiscountResolverDbContext
     public DbSet<StockReservation> StockReservations => Set<StockReservation>();
     public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
     public DbSet<StockTransferItem> StockTransferItems => Set<StockTransferItem>();
+    public DbSet<StockTransferDiscrepancy> StockTransferDiscrepancies => Set<StockTransferDiscrepancy>();
+
+    // Fase 2: Condicional Óptica & Consignação Mercantil
+    public DbSet<OpticalConditional> OpticalConditionals => Set<OpticalConditional>();
+    public DbSet<OpticalConditionalItem> OpticalConditionalItems => Set<OpticalConditionalItem>();
+    public DbSet<OpticalConditionalEvent> OpticalConditionalEvents => Set<OpticalConditionalEvent>();
+
+    public DbSet<ConsignmentAgreement> ConsignmentAgreements => Set<ConsignmentAgreement>();
+    public DbSet<ConsignmentAgreementItem> ConsignmentAgreementItems => Set<ConsignmentAgreementItem>();
+    public DbSet<ConsignmentEvent> ConsignmentEvents => Set<ConsignmentEvent>();
+
+    // Fase 3: Estoque Mínimo e Reposição Inteligente
+    public DbSet<ReplenishmentPolicy> ReplenishmentPolicies => Set<ReplenishmentPolicy>();
+    public DbSet<ReplenishmentDecision> ReplenishmentDecisions => Set<ReplenishmentDecision>();
     
     public DbSet<CustomerOpticalPrescription> CustomerOpticalPrescriptions => Set<CustomerOpticalPrescription>();
 
@@ -455,6 +476,12 @@ public class AppDbContext : DbContext, IDiscountResolverDbContext
         {
             entity.Property(b => b.Version).IsConcurrencyToken();
             entity.HasIndex(b => new { b.TenantId, b.BranchId, b.FiscalYear }).IsUnique();
+        });
+
+        modelBuilder.Entity<TenantFinancialLedger>(entity =>
+        {
+            entity.HasIndex(l => new { l.ReferenceId, l.TransactionType })
+                .HasDatabaseName("ix_tenant_financial_ledgers_reference_tx_type");
         });
 
         modelBuilder.Entity<FinancialBudgetRevision>(entity =>
@@ -998,6 +1025,12 @@ public class AppDbContext : DbContext, IDiscountResolverDbContext
             entity.HasIndex(x => new { x.TenantId, x.SaleId }).IsUnique();
         });
 
+        modelBuilder.ApplyConfiguration(new Infrastructure.Persistence.Configurations.PlatformCustomerGroupConfiguration());
+        modelBuilder.ApplyConfiguration(new Infrastructure.Persistence.Configurations.PlatformLegalEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new Infrastructure.Persistence.Configurations.SaasContractConfiguration());
+        modelBuilder.ApplyConfiguration(new Infrastructure.Persistence.Configurations.BranchSubscriptionConfiguration());
+        modelBuilder.ApplyConfiguration(new Infrastructure.Persistence.Configurations.SubscriptionScheduledChangeConfiguration());
+
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
@@ -1113,6 +1146,14 @@ public class AppDbContext : DbContext, IDiscountResolverDbContext
         if (blockedMigrationAudits.Any())
         {
             throw new InvalidOperationException("Auditoria imutável: logs e aprovações de migração não podem ser modificados ou deletados.");
+        }
+
+        var blockedGiftCardLedger = ChangeTracker.Entries<GiftCardTransaction>()
+            .Where(e => e.State == EntityState.Modified || e.State == EntityState.Deleted);
+
+        if (blockedGiftCardLedger.Any())
+        {
+            throw new InvalidOperationException("Razão imutável: transações financeiras de vale-presente (gift_card_transactions) não podem ser alteradas ou excluídas.");
         }
     }
 

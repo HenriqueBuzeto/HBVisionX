@@ -1,0 +1,1086 @@
+[
+  {
+    "route": "/admin/system-health",
+    "file": "app\\(app)\\admin\\system-health\\page.tsx"
+  },
+  {
+    "route": "/administracao/api-keys",
+    "file": "app\\(app)\\administracao\\api-keys\\page.tsx"
+  },
+  {
+    "route": "/administracao/auditoria",
+    "file": "app\\(app)\\administracao\\auditoria\\page.tsx"
+  },
+  {
+    "route": "/administracao/backup",
+    "file": "app\\(app)\\administracao\\backup\\page.tsx"
+  },
+  {
+    "route": "/administracao/configuracoes",
+    "file": "app\\(app)\\administracao\\configuracoes\\page.tsx"
+  },
+  {
+    "route": "/administracao/integracoes",
+    "file": "app\\(app)\\administracao\\integracoes\\page.tsx"
+  },
+  {
+    "route": "/administracao/logs",
+    "file": "app\\(app)\\administracao\\logs\\page.tsx"
+  },
+  {
+    "route": "/administracao/migracoes",
+    "file": "app\\(app)\\administracao\\migracoes\\page.tsx"
+  },
+  {
+    "route": "/administracao/migracoes/[jobId]",
+    "file": "app\\(app)\\administracao\\migracoes\\[jobId]\\page.tsx"
+  },
+  {
+    "route": "/administracao/monitoramento",
+    "file": "app\\(app)\\administracao\\monitoramento\\page.tsx"
+  },
+  {
+    "route": "/administracao/perfis",
+    "file": "app\\(app)\\administracao\\perfis\\page.tsx"
+  },
+  {
+    "route": "/administracao/permissoes",
+    "file": "app\\(app)\\administracao\\permissoes\\page.tsx"
+  },
+  {
+    "route": "/administracao/politicas-seguranca",
+    "file": "app\\(app)\\administracao\\politicas-seguranca\\page.tsx"
+  },
+  {
+    "route": "/administracao/sessoes",
+    "file": "app\\(app)\\administracao\\sessoes\\page.tsx"
+  },
+  {
+    "route": "/administracao/usuarios-perfis/novo",
+    "file": "app\\(app)\\administracao\\usuarios-perfis\\novo\\page.tsx"
+  },
+  {
+    "route": "/administracao/usuarios-perfis",
+    "file": "app\\(app)\\administracao\\usuarios-perfis\\page.tsx"
+  },
+  {
+    "route": "/administracao/webhooks",
+    "file": "app\\(app)\\administracao\\webhooks\\page.tsx"
+  },
+  {
+    "route": "/cadastros/atributos-opticos",
+    "file": "app\\(app)\\cadastros\\atributos-opticos\\page.tsx"
+  },
+  {
+    "route": "/cadastros/catalogo-lentes",
+    "file": "app\\(app)\\cadastros\\catalogo-lentes\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/aniversariantes",
+    "file": "app\\(app)\\cadastros\\clientes\\aniversariantes\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/bloqueios",
+    "file": "app\\(app)\\cadastros\\clientes\\bloqueios\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/condicoes-pagamento",
+    "file": "app\\(app)\\cadastros\\clientes\\condicoes-pagamento\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/convenios",
+    "file": "app\\(app)\\cadastros\\clientes\\convenios\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/grupos-clientes",
+    "file": "app\\(app)\\cadastros\\clientes\\grupos-clientes\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/grupos-clientes/[id]",
+    "file": "app\\(app)\\cadastros\\clientes\\grupos-clientes\\[id]\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/lgpd",
+    "file": "app\\(app)\\cadastros\\clientes\\lgpd\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/limites-credito",
+    "file": "app\\(app)\\cadastros\\clientes\\limites-credito\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/novo",
+    "file": "app\\(app)\\cadastros\\clientes\\novo\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/origens",
+    "file": "app\\(app)\\cadastros\\clientes\\origens\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes",
+    "file": "app\\(app)\\cadastros\\clientes\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/profissoes",
+    "file": "app\\(app)\\cadastros\\clientes\\profissoes\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/tabelas-desconto",
+    "file": "app\\(app)\\cadastros\\clientes\\tabelas-desconto\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/tabelas-desconto/[id]",
+    "file": "app\\(app)\\cadastros\\clientes\\tabelas-desconto\\[id]\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/tags",
+    "file": "app\\(app)\\cadastros\\clientes\\tags\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/[id]/editar",
+    "file": "app\\(app)\\cadastros\\clientes\\[id]\\editar\\page.tsx"
+  },
+  {
+    "route": "/cadastros/clientes/[id]",
+    "file": "app\\(app)\\cadastros\\clientes\\[id]\\page.tsx"
+  },
+  {
+    "route": "/cadastros/colecoes",
+    "file": "app\\(app)\\cadastros\\colecoes\\page.tsx"
+  },
+  {
+    "route": "/cadastros/convenios/novo",
+    "file": "app\\(app)\\cadastros\\convenios\\novo\\page.tsx"
+  },
+  {
+    "route": "/cadastros/convenios",
+    "file": "app\\(app)\\cadastros\\convenios\\page.tsx"
+  },
+  {
+    "route": "/cadastros/convenios/[id]/editar",
+    "file": "app\\(app)\\cadastros\\convenios\\[id]\\editar\\page.tsx"
+  },
+  {
+    "route": "/cadastros/convenios/[id]",
+    "file": "app\\(app)\\cadastros\\convenios\\[id]\\page.tsx"
+  },
+  {
+    "route": "/cadastros/fornecedores/novo",
+    "file": "app\\(app)\\cadastros\\fornecedores\\novo\\page.tsx"
+  },
+  {
+    "route": "/cadastros/fornecedores",
+    "file": "app\\(app)\\cadastros\\fornecedores\\page.tsx"
+  },
+  {
+    "route": "/cadastros/fornecedores/[id]/editar",
+    "file": "app\\(app)\\cadastros\\fornecedores\\[id]\\editar\\page.tsx"
+  },
+  {
+    "route": "/cadastros/fornecedores/[id]",
+    "file": "app\\(app)\\cadastros\\fornecedores\\[id]\\page.tsx"
+  },
+  {
+    "route": "/cadastros/laboratorios/novo",
+    "file": "app\\(app)\\cadastros\\laboratorios\\novo\\page.tsx"
+  },
+  {
+    "route": "/cadastros/laboratorios",
+    "file": "app\\(app)\\cadastros\\laboratorios\\page.tsx"
+  },
+  {
+    "route": "/cadastros/laboratorios/[id]/editar",
+    "file": "app\\(app)\\cadastros\\laboratorios\\[id]\\editar\\page.tsx"
+  },
+  {
+    "route": "/cadastros/laboratorios/[id]",
+    "file": "app\\(app)\\cadastros\\laboratorios\\[id]\\page.tsx"
+  },
+  {
+    "route": "/cadastros/marcas",
+    "file": "app\\(app)\\cadastros\\marcas\\page.tsx"
+  },
+  {
+    "route": "/cadastros/medicos/novo",
+    "file": "app\\(app)\\cadastros\\medicos\\novo\\page.tsx"
+  },
+  {
+    "route": "/cadastros/medicos",
+    "file": "app\\(app)\\cadastros\\medicos\\page.tsx"
+  },
+  {
+    "route": "/cadastros/medicos/[id]/editar",
+    "file": "app\\(app)\\cadastros\\medicos\\[id]\\editar\\page.tsx"
+  },
+  {
+    "route": "/cadastros/medicos/[id]",
+    "file": "app\\(app)\\cadastros\\medicos\\[id]\\page.tsx"
+  },
+  {
+    "route": "/cadastros",
+    "file": "app\\(app)\\cadastros\\page.tsx"
+  },
+  {
+    "route": "/cadastros/produtos/novo",
+    "file": "app\\(app)\\cadastros\\produtos\\novo\\page.tsx"
+  },
+  {
+    "route": "/cadastros/produtos",
+    "file": "app\\(app)\\cadastros\\produtos\\page.tsx"
+  },
+  {
+    "route": "/cadastros/produtos/[id]/editar",
+    "file": "app\\(app)\\cadastros\\produtos\\[id]\\editar\\page.tsx"
+  },
+  {
+    "route": "/cadastros/produtos/[id]",
+    "file": "app\\(app)\\cadastros\\produtos\\[id]\\page.tsx"
+  },
+  {
+    "route": "/cadastros/taxonomia",
+    "file": "app\\(app)\\cadastros\\taxonomia\\page.tsx"
+  },
+  {
+    "route": "/cadastros/usuarios",
+    "file": "app\\(app)\\cadastros\\usuarios\\page.tsx"
+  },
+  {
+    "route": "/cadastros/usuarios/[id]/editar",
+    "file": "app\\(app)\\cadastros\\usuarios\\[id]\\editar\\page.tsx"
+  },
+  {
+    "route": "/cadastros/usuarios/[id]",
+    "file": "app\\(app)\\cadastros\\usuarios\\[id]\\page.tsx"
+  },
+  {
+    "route": "/cadastros/[entity]/novo",
+    "file": "app\\(app)\\cadastros\\[entity]\\novo\\page.tsx"
+  },
+  {
+    "route": "/cadastros/[entity]",
+    "file": "app\\(app)\\cadastros\\[entity]\\page.tsx"
+  },
+  {
+    "route": "/cadastros/[entity]/[id]/editar",
+    "file": "app\\(app)\\cadastros\\[entity]\\[id]\\editar\\page.tsx"
+  },
+  {
+    "route": "/cadastros/[entity]/[id]",
+    "file": "app\\(app)\\cadastros\\[entity]\\[id]\\page.tsx"
+  },
+  {
+    "route": "/clientes",
+    "file": "app\\(app)\\clientes\\page.tsx"
+  },
+  {
+    "route": "/comercial/comissoes",
+    "file": "app\\(app)\\comercial\\comissoes\\page.tsx"
+  },
+  {
+    "route": "/comercial/convenios",
+    "file": "app\\(app)\\comercial\\convenios\\page.tsx"
+  },
+  {
+    "route": "/comercial/metas",
+    "file": "app\\(app)\\comercial\\metas\\page.tsx"
+  },
+  {
+    "route": "/comercial/montagem",
+    "file": "app\\(app)\\comercial\\montagem\\page.tsx"
+  },
+  {
+    "route": "/comercial/montagem/tv",
+    "file": "app\\(app)\\comercial\\montagem\\tv\\page.tsx"
+  },
+  {
+    "route": "/comercial/orcamentos/novo",
+    "file": "app\\(app)\\comercial\\orcamentos\\novo\\page.tsx"
+  },
+  {
+    "route": "/comercial/orcamentos",
+    "file": "app\\(app)\\comercial\\orcamentos\\page.tsx"
+  },
+  {
+    "route": "/comercial/orcamentos/[id]/editar",
+    "file": "app\\(app)\\comercial\\orcamentos\\[id]\\editar\\page.tsx"
+  },
+  {
+    "route": "/comercial/orcamentos/[id]",
+    "file": "app\\(app)\\comercial\\orcamentos\\[id]\\page.tsx"
+  },
+  {
+    "route": "/comercial/ordens-servico",
+    "file": "app\\(app)\\comercial\\ordens-servico\\page.tsx"
+  },
+  {
+    "route": "/comercial/ordens-servico/[id]/imprimir",
+    "file": "app\\(app)\\comercial\\ordens-servico\\[id]\\imprimir\\page.tsx"
+  },
+  {
+    "route": "/comercial/ordens-servico/[id]",
+    "file": "app\\(app)\\comercial\\ordens-servico\\[id]\\page.tsx"
+  },
+  {
+    "route": "/comercial/pdv",
+    "file": "app\\(app)\\comercial\\pdv\\page.tsx"
+  },
+  {
+    "route": "/comercial/pedidos/novo",
+    "file": "app\\(app)\\comercial\\pedidos\\novo\\page.tsx"
+  },
+  {
+    "route": "/comercial/pedidos",
+    "file": "app\\(app)\\comercial\\pedidos\\page.tsx"
+  },
+  {
+    "route": "/comercial/pedidos/[id]",
+    "file": "app\\(app)\\comercial\\pedidos\\[id]\\page.tsx"
+  },
+  {
+    "route": "/comercial/pre-vendas",
+    "file": "app\\(app)\\comercial\\pre-vendas\\page.tsx"
+  },
+  {
+    "route": "/comercial/pricing",
+    "file": "app\\(app)\\comercial\\pricing\\page.tsx"
+  },
+  {
+    "route": "/comercial/relatorios",
+    "file": "app\\(app)\\comercial\\relatorios\\page.tsx"
+  },
+  {
+    "route": "/comercial/trocas-devolucoes/nova",
+    "file": "app\\(app)\\comercial\\trocas-devolucoes\\nova\\page.tsx"
+  },
+  {
+    "route": "/comercial/trocas-devolucoes",
+    "file": "app\\(app)\\comercial\\trocas-devolucoes\\page.tsx"
+  },
+  {
+    "route": "/comercial/vale-presente",
+    "file": "app\\(app)\\comercial\\vale-presente\\page.tsx"
+  },
+  {
+    "route": "/comercial/vales-presente",
+    "file": "app\\(app)\\comercial\\vales-presente\\page.tsx"
+  },
+  {
+    "route": "/comercial/vendas/manutencao",
+    "file": "app\\(app)\\comercial\\vendas\\manutencao\\page.tsx"
+  },
+  {
+    "route": "/comercial/vendas",
+    "file": "app\\(app)\\comercial\\vendas\\page.tsx"
+  },
+  {
+    "route": "/compras/aprovacoes",
+    "file": "app\\(app)\\compras\\aprovacoes\\page.tsx"
+  },
+  {
+    "route": "/compras/conferencias",
+    "file": "app\\(app)\\compras\\conferencias\\page.tsx"
+  },
+  {
+    "route": "/compras/dashboard",
+    "file": "app\\(app)\\compras\\dashboard\\page.tsx"
+  },
+  {
+    "route": "/compras/devolucoes",
+    "file": "app\\(app)\\compras\\devolucoes\\page.tsx"
+  },
+  {
+    "route": "/compras/fornecedores",
+    "file": "app\\(app)\\compras\\fornecedores\\page.tsx"
+  },
+  {
+    "route": "/compras/historico-precos",
+    "file": "app\\(app)\\compras\\historico-precos\\page.tsx"
+  },
+  {
+    "route": "/compras/importacao-xml",
+    "file": "app\\(app)\\compras\\importacao-xml\\page.tsx"
+  },
+  {
+    "route": "/compras/pedidos-compra",
+    "file": "app\\(app)\\compras\\pedidos-compra\\page.tsx"
+  },
+  {
+    "route": "/compras/recebimentos/novo",
+    "file": "app\\(app)\\compras\\recebimentos\\novo\\page.tsx"
+  },
+  {
+    "route": "/compras/recebimentos",
+    "file": "app\\(app)\\compras\\recebimentos\\page.tsx"
+  },
+  {
+    "route": "/compras/recebimentos/[id]",
+    "file": "app\\(app)\\compras\\recebimentos\\[id]\\page.tsx"
+  },
+  {
+    "route": "/crm/agenda",
+    "file": "app\\(app)\\crm\\agenda\\page.tsx"
+  },
+  {
+    "route": "/crm/aniversariantes",
+    "file": "app\\(app)\\crm\\aniversariantes\\page.tsx"
+  },
+  {
+    "route": "/crm/automacoes",
+    "file": "app\\(app)\\crm\\automacoes\\page.tsx"
+  },
+  {
+    "route": "/crm/campanhas/nova",
+    "file": "app\\(app)\\crm\\campanhas\\nova\\page.tsx"
+  },
+  {
+    "route": "/crm/campanhas",
+    "file": "app\\(app)\\crm\\campanhas\\page.tsx"
+  },
+  {
+    "route": "/crm/carteira-clientes",
+    "file": "app\\(app)\\crm\\carteira-clientes\\page.tsx"
+  },
+  {
+    "route": "/crm/clientes/[id]",
+    "file": "app\\(app)\\crm\\clientes\\[id]\\page.tsx"
+  },
+  {
+    "route": "/crm/clientes-360",
+    "file": "app\\(app)\\crm\\clientes-360\\page.tsx"
+  },
+  {
+    "route": "/crm/clv-fidelizacao",
+    "file": "app\\(app)\\crm\\clv-fidelizacao\\page.tsx"
+  },
+  {
+    "route": "/crm/dashboard",
+    "file": "app\\(app)\\crm\\dashboard\\page.tsx"
+  },
+  {
+    "route": "/crm/fidelidade",
+    "file": "app\\(app)\\crm\\fidelidade\\page.tsx"
+  },
+  {
+    "route": "/crm/historico-cliente",
+    "file": "app\\(app)\\crm\\historico-cliente\\page.tsx"
+  },
+  {
+    "route": "/crm/inbox",
+    "file": "app\\(app)\\crm\\inbox\\page.tsx"
+  },
+  {
+    "route": "/crm/indicacoes",
+    "file": "app\\(app)\\crm\\indicacoes\\page.tsx"
+  },
+  {
+    "route": "/crm/jornadas",
+    "file": "app\\(app)\\crm\\jornadas\\page.tsx"
+  },
+  {
+    "route": "/crm/lembretes-retorno",
+    "file": "app\\(app)\\crm\\lembretes-retorno\\page.tsx"
+  },
+  {
+    "route": "/crm/pesquisa-satisfacao",
+    "file": "app\\(app)\\crm\\pesquisa-satisfacao\\page.tsx"
+  },
+  {
+    "route": "/crm/pipeline",
+    "file": "app\\(app)\\crm\\pipeline\\page.tsx"
+  },
+  {
+    "route": "/crm/playbooks",
+    "file": "app\\(app)\\crm\\playbooks\\page.tsx"
+  },
+  {
+    "route": "/crm/pos-venda",
+    "file": "app\\(app)\\crm\\pos-venda\\page.tsx"
+  },
+  {
+    "route": "/crm/segmentos",
+    "file": "app\\(app)\\crm\\segmentos\\page.tsx"
+  },
+  {
+    "route": "/crm/templates",
+    "file": "app\\(app)\\crm\\templates\\page.tsx"
+  },
+  {
+    "route": "/dashboard/agenda",
+    "file": "app\\(app)\\dashboard\\agenda\\page.tsx"
+  },
+  {
+    "route": "/dashboard/alertas",
+    "file": "app\\(app)\\dashboard\\alertas\\page.tsx"
+  },
+  {
+    "route": "/dashboard/indicadores",
+    "file": "app\\(app)\\dashboard\\indicadores\\page.tsx"
+  },
+  {
+    "route": "/dashboard",
+    "file": "app\\(app)\\dashboard\\page.tsx"
+  },
+  {
+    "route": "/dashboard/pedidos-pendentes",
+    "file": "app\\(app)\\dashboard\\pedidos-pendentes\\page.tsx"
+  },
+  {
+    "route": "/dashboard/resumo-financeiro",
+    "file": "app\\(app)\\dashboard\\resumo-financeiro\\page.tsx"
+  },
+  {
+    "route": "/dashboard-executivo/alertas",
+    "file": "app\\(app)\\dashboard-executivo\\alertas\\page.tsx"
+  },
+  {
+    "route": "/dashboard-executivo/clientes",
+    "file": "app\\(app)\\dashboard-executivo\\clientes\\page.tsx"
+  },
+  {
+    "route": "/dashboard-executivo/comercial",
+    "file": "app\\(app)\\dashboard-executivo\\comercial\\page.tsx"
+  },
+  {
+    "route": "/dashboard-executivo/estoque",
+    "file": "app\\(app)\\dashboard-executivo\\estoque\\page.tsx"
+  },
+  {
+    "route": "/dashboard-executivo/filiais",
+    "file": "app\\(app)\\dashboard-executivo\\filiais\\page.tsx"
+  },
+  {
+    "route": "/dashboard-executivo/financeiro",
+    "file": "app\\(app)\\dashboard-executivo\\financeiro\\page.tsx"
+  },
+  {
+    "route": "/dashboard-executivo/forecast",
+    "file": "app\\(app)\\dashboard-executivo\\forecast\\page.tsx"
+  },
+  {
+    "route": "/dashboard-executivo/laboratorio",
+    "file": "app\\(app)\\dashboard-executivo\\laboratorio\\page.tsx"
+  },
+  {
+    "route": "/dashboard-executivo/metas",
+    "file": "app\\(app)\\dashboard-executivo\\metas\\page.tsx"
+  },
+  {
+    "route": "/dashboard-executivo/operacoes",
+    "file": "app\\(app)\\dashboard-executivo\\operacoes\\page.tsx"
+  },
+  {
+    "route": "/dashboard-executivo/visao-geral",
+    "file": "app\\(app)\\dashboard-executivo\\visao-geral\\page.tsx"
+  },
+  {
+    "route": "/estoque/ajustes",
+    "file": "app\\(app)\\estoque\\ajustes\\page.tsx"
+  },
+  {
+    "route": "/estoque/alertas",
+    "file": "app\\(app)\\estoque\\alertas\\page.tsx"
+  },
+  {
+    "route": "/estoque/auditoria",
+    "file": "app\\(app)\\estoque\\auditoria\\page.tsx"
+  },
+  {
+    "route": "/estoque/auditoria/technical",
+    "file": "app\\(app)\\estoque\\auditoria\\technical\\page.tsx"
+  },
+  {
+    "route": "/estoque/condicional",
+    "file": "app\\(app)\\estoque\\condicional\\page.tsx"
+  },
+  {
+    "route": "/estoque/consignacao",
+    "file": "app\\(app)\\estoque\\consignacao\\page.tsx"
+  },
+  {
+    "route": "/estoque/dashboard",
+    "file": "app\\(app)\\estoque\\dashboard\\page.tsx"
+  },
+  {
+    "route": "/estoque/enderecos",
+    "file": "app\\(app)\\estoque\\enderecos\\page.tsx"
+  },
+  {
+    "route": "/estoque/geral",
+    "file": "app\\(app)\\estoque\\geral\\page.tsx"
+  },
+  {
+    "route": "/estoque/giro",
+    "file": "app\\(app)\\estoque\\giro\\page.tsx"
+  },
+  {
+    "route": "/estoque/inventario",
+    "file": "app\\(app)\\estoque\\inventario\\page.tsx"
+  },
+  {
+    "route": "/estoque/inventario/[id]/executar",
+    "file": "app\\(app)\\estoque\\inventario\\[id]\\executar\\page.tsx"
+  },
+  {
+    "route": "/estoque/minimo",
+    "file": "app\\(app)\\estoque\\minimo\\page.tsx"
+  },
+  {
+    "route": "/estoque/movimentacoes",
+    "file": "app\\(app)\\estoque\\movimentacoes\\page.tsx"
+  },
+  {
+    "route": "/estoque/parados",
+    "file": "app\\(app)\\estoque\\parados\\page.tsx"
+  },
+  {
+    "route": "/estoque/por-filial",
+    "file": "app\\(app)\\estoque\\por-filial\\page.tsx"
+  },
+  {
+    "route": "/estoque/produtos",
+    "file": "app\\(app)\\estoque\\produtos\\page.tsx"
+  },
+  {
+    "route": "/estoque/reservas",
+    "file": "app\\(app)\\estoque\\reservas\\page.tsx"
+  },
+  {
+    "route": "/estoque/transferencias",
+    "file": "app\\(app)\\estoque\\transferencias\\page.tsx"
+  },
+  {
+    "route": "/financeiro/alcadas",
+    "file": "app\\(app)\\financeiro\\alcadas\\page.tsx"
+  },
+  {
+    "route": "/financeiro/caixa",
+    "file": "app\\(app)\\financeiro\\caixa\\page.tsx"
+  },
+  {
+    "route": "/financeiro/centro-custos",
+    "file": "app\\(app)\\financeiro\\centro-custos\\page.tsx"
+  },
+  {
+    "route": "/financeiro/cobranca",
+    "file": "app\\(app)\\financeiro\\cobranca\\page.tsx"
+  },
+  {
+    "route": "/financeiro/conciliacao",
+    "file": "app\\(app)\\financeiro\\conciliacao\\page.tsx"
+  },
+  {
+    "route": "/financeiro/contas-pagar/manutencao",
+    "file": "app\\(app)\\financeiro\\contas-pagar\\manutencao\\page.tsx"
+  },
+  {
+    "route": "/financeiro/contas-pagar",
+    "file": "app\\(app)\\financeiro\\contas-pagar\\page.tsx"
+  },
+  {
+    "route": "/financeiro/contas-receber/manutencao",
+    "file": "app\\(app)\\financeiro\\contas-receber\\manutencao\\page.tsx"
+  },
+  {
+    "route": "/financeiro/contas-receber",
+    "file": "app\\(app)\\financeiro\\contas-receber\\page.tsx"
+  },
+  {
+    "route": "/financeiro/dashboard-gerencial",
+    "file": "app\\(app)\\financeiro\\dashboard-gerencial\\page.tsx"
+  },
+  {
+    "route": "/financeiro/dre",
+    "file": "app\\(app)\\financeiro\\dre\\page.tsx"
+  },
+  {
+    "route": "/financeiro/fechamento",
+    "file": "app\\(app)\\financeiro\\fechamento\\page.tsx"
+  },
+  {
+    "route": "/financeiro/fluxo-caixa",
+    "file": "app\\(app)\\financeiro\\fluxo-caixa\\page.tsx"
+  },
+  {
+    "route": "/financeiro/forecast",
+    "file": "app\\(app)\\financeiro\\forecast\\page.tsx"
+  },
+  {
+    "route": "/financeiro/mensalidades",
+    "file": "app\\(app)\\financeiro\\mensalidades\\page.tsx"
+  },
+  {
+    "route": "/financeiro/orcamento",
+    "file": "app\\(app)\\financeiro\\orcamento\\page.tsx"
+  },
+  {
+    "route": "/financeiro/pagar",
+    "file": "app\\(app)\\financeiro\\pagar\\page.tsx"
+  },
+  {
+    "route": "/financeiro",
+    "file": "app\\(app)\\financeiro\\page.tsx"
+  },
+  {
+    "route": "/financeiro/plano-contas",
+    "file": "app\\(app)\\financeiro\\plano-contas\\page.tsx"
+  },
+  {
+    "route": "/financeiro/receber",
+    "file": "app\\(app)\\financeiro\\receber\\page.tsx"
+  },
+  {
+    "route": "/financeiro/relatorios",
+    "file": "app\\(app)\\financeiro\\relatorios\\page.tsx"
+  },
+  {
+    "route": "/financeiro/tesouraria",
+    "file": "app\\(app)\\financeiro\\tesouraria\\page.tsx"
+  },
+  {
+    "route": "/fiscal/documentos",
+    "file": "app\\(app)\\fiscal\\documentos\\page.tsx"
+  },
+  {
+    "route": "/fiscal/jobs",
+    "file": "app\\(app)\\fiscal\\jobs\\page.tsx"
+  },
+  {
+    "route": "/fornecedores",
+    "file": "app\\(app)\\fornecedores\\page.tsx"
+  },
+  {
+    "route": "/laboratorio/conferencia-tecnica",
+    "file": "app\\(app)\\laboratorio\\conferencia-tecnica\\page.tsx"
+  },
+  {
+    "route": "/laboratorio/configuracoes",
+    "file": "app\\(app)\\laboratorio\\configuracoes\\page.tsx"
+  },
+  {
+    "route": "/laboratorio/controle-qualidade",
+    "file": "app\\(app)\\laboratorio\\controle-qualidade\\page.tsx"
+  },
+  {
+    "route": "/laboratorio/dashboard",
+    "file": "app\\(app)\\laboratorio\\dashboard\\page.tsx"
+  },
+  {
+    "route": "/laboratorio/fila-producao",
+    "file": "app\\(app)\\laboratorio\\fila-producao\\page.tsx"
+  },
+  {
+    "route": "/laboratorio/laboratorios-externos",
+    "file": "app\\(app)\\laboratorio\\laboratorios-externos\\page.tsx"
+  },
+  {
+    "route": "/laboratorio/ordens-servico",
+    "file": "app\\(app)\\laboratorio\\ordens-servico\\page.tsx"
+  },
+  {
+    "route": "/laboratorio/retrabalhos",
+    "file": "app\\(app)\\laboratorio\\retrabalhos\\page.tsx"
+  },
+  {
+    "route": "/medicos",
+    "file": "app\\(app)\\medicos\\page.tsx"
+  },
+  {
+    "route": "/onboarding/empresa",
+    "file": "app\\(app)\\onboarding\\empresa\\page.tsx"
+  },
+  {
+    "route": "/ordens-servico",
+    "file": "app\\(app)\\ordens-servico\\page.tsx"
+  },
+  {
+    "route": "/pdv/balcao",
+    "file": "app\\(app)\\pdv\\balcao\\page.tsx"
+  },
+  {
+    "route": "/pdv/nfce",
+    "file": "app\\(app)\\pdv\\nfce\\page.tsx"
+  },
+  {
+    "route": "/pdv/orcamentos",
+    "file": "app\\(app)\\pdv\\orcamentos\\page.tsx"
+  },
+  {
+    "route": "/pdv",
+    "file": "app\\(app)\\pdv\\page.tsx"
+  },
+  {
+    "route": "/produtos",
+    "file": "app\\(app)\\produtos\\page.tsx"
+  },
+  {
+    "route": "/relatorios/bi",
+    "file": "app\\(app)\\relatorios\\bi\\page.tsx"
+  },
+  {
+    "route": "/relatorios/clientes",
+    "file": "app\\(app)\\relatorios\\clientes\\page.tsx"
+  },
+  {
+    "route": "/relatorios/comercial",
+    "file": "app\\(app)\\relatorios\\comercial\\page.tsx"
+  },
+  {
+    "route": "/relatorios/estoque",
+    "file": "app\\(app)\\relatorios\\estoque\\page.tsx"
+  },
+  {
+    "route": "/relatorios/financeiro",
+    "file": "app\\(app)\\relatorios\\financeiro\\page.tsx"
+  },
+  {
+    "route": "/relatorios/governanca",
+    "file": "app\\(app)\\relatorios\\governanca\\page.tsx"
+  },
+  {
+    "route": "/relatorios/laboratorio",
+    "file": "app\\(app)\\relatorios\\laboratorio\\page.tsx"
+  },
+  {
+    "route": "/settings/audit",
+    "file": "app\\(app)\\settings\\audit\\page.tsx"
+  },
+  {
+    "route": "/settings/branches/config",
+    "file": "app\\(app)\\settings\\branches\\config\\page.tsx"
+  },
+  {
+    "route": "/settings/branches",
+    "file": "app\\(app)\\settings\\branches\\page.tsx"
+  },
+  {
+    "route": "/settings/branches/rules",
+    "file": "app\\(app)\\settings\\branches\\rules\\page.tsx"
+  },
+  {
+    "route": "/settings/branches/[id]",
+    "file": "app\\(app)\\settings\\branches\\[id]\\page.tsx"
+  },
+  {
+    "route": "/settings/cash",
+    "file": "app\\(app)\\settings\\cash\\page.tsx"
+  },
+  {
+    "route": "/settings/cash/reconciliation",
+    "file": "app\\(app)\\settings\\cash\\reconciliation\\page.tsx"
+  },
+  {
+    "route": "/settings/cash/reports",
+    "file": "app\\(app)\\settings\\cash\\reports\\page.tsx"
+  },
+  {
+    "route": "/settings/cash/withdraw-supply",
+    "file": "app\\(app)\\settings\\cash\\withdraw-supply\\page.tsx"
+  },
+  {
+    "route": "/settings/company/branding",
+    "file": "app\\(app)\\settings\\company\\branding\\page.tsx"
+  },
+  {
+    "route": "/settings/company",
+    "file": "app\\(app)\\settings\\company\\page.tsx"
+  },
+  {
+    "route": "/settings/company/preferences",
+    "file": "app\\(app)\\settings\\company\\preferences\\page.tsx"
+  },
+  {
+    "route": "/settings/finance",
+    "file": "app\\(app)\\settings\\finance\\page.tsx"
+  },
+  {
+    "route": "/settings/fiscal/certificate",
+    "file": "app\\(app)\\settings\\fiscal\\certificate\\page.tsx"
+  },
+  {
+    "route": "/settings/fiscal/contingency",
+    "file": "app\\(app)\\settings\\fiscal\\contingency\\page.tsx"
+  },
+  {
+    "route": "/settings/fiscal/nfce",
+    "file": "app\\(app)\\settings\\fiscal\\nfce\\page.tsx"
+  },
+  {
+    "route": "/settings/fiscal/nfe",
+    "file": "app\\(app)\\settings\\fiscal\\nfe\\page.tsx"
+  },
+  {
+    "route": "/settings/fiscal",
+    "file": "app\\(app)\\settings\\fiscal\\page.tsx"
+  },
+  {
+    "route": "/settings/fiscal/series",
+    "file": "app\\(app)\\settings\\fiscal\\series\\page.tsx"
+  },
+  {
+    "route": "/settings/fiscal/tax",
+    "file": "app\\(app)\\settings\\fiscal\\tax\\page.tsx"
+  },
+  {
+    "route": "/settings/integrations",
+    "file": "app\\(app)\\settings\\integrations\\page.tsx"
+  },
+  {
+    "route": "/settings",
+    "file": "app\\(app)\\settings\\page.tsx"
+  },
+  {
+    "route": "/settings/pdv/cancel-reprint",
+    "file": "app\\(app)\\settings\\pdv\\cancel-reprint\\page.tsx"
+  },
+  {
+    "route": "/settings/pdv/default-customer",
+    "file": "app\\(app)\\settings\\pdv\\default-customer\\page.tsx"
+  },
+  {
+    "route": "/settings/pdv/discounts",
+    "file": "app\\(app)\\settings\\pdv\\discounts\\page.tsx"
+  },
+  {
+    "route": "/settings/pdv",
+    "file": "app\\(app)\\settings\\pdv\\page.tsx"
+  },
+  {
+    "route": "/settings/pdv/sale",
+    "file": "app\\(app)\\settings\\pdv\\sale\\page.tsx"
+  },
+  {
+    "route": "/settings/printing/coupon-80mm",
+    "file": "app\\(app)\\settings\\printing\\coupon-80mm\\page.tsx"
+  },
+  {
+    "route": "/settings/printing/danfe-nfce",
+    "file": "app\\(app)\\settings\\printing\\danfe-nfce\\page.tsx"
+  },
+  {
+    "route": "/settings/printing/layout",
+    "file": "app\\(app)\\settings\\printing\\layout\\page.tsx"
+  },
+  {
+    "route": "/settings/printing",
+    "file": "app\\(app)\\settings\\printing\\page.tsx"
+  },
+  {
+    "route": "/settings/printing/receipts",
+    "file": "app\\(app)\\settings\\printing\\receipts\\page.tsx"
+  },
+  {
+    "route": "/settings/sales",
+    "file": "app\\(app)\\settings\\sales\\page.tsx"
+  },
+  {
+    "route": "/settings/stock",
+    "file": "app\\(app)\\settings\\stock\\page.tsx"
+  },
+  {
+    "route": "/settings/users-permissions",
+    "file": "app\\(app)\\settings\\users-permissions\\page.tsx"
+  },
+  {
+    "route": "/upgrade-plano",
+    "file": "app\\(app)\\upgrade-plano\\page.tsx"
+  },
+  {
+    "route": "/forgot-password",
+    "file": "app\\(auth)\\forgot-password\\page.tsx"
+  },
+  {
+    "route": "/login",
+    "file": "app\\(auth)\\login\\page.tsx"
+  },
+  {
+    "route": "/signup/empresa",
+    "file": "app\\(auth)\\signup\\empresa\\page.tsx"
+  },
+  {
+    "route": "/signup",
+    "file": "app\\(auth)\\signup\\page.tsx"
+  },
+  {
+    "route": "/admin-saas/audit",
+    "file": "app\\admin-saas\\audit\\page.tsx"
+  },
+  {
+    "route": "/admin-saas/backups",
+    "file": "app\\admin-saas\\backups\\page.tsx"
+  },
+  {
+    "route": "/admin-saas/contracts",
+    "file": "app\\admin-saas\\contracts\\page.tsx"
+  },
+  {
+    "route": "/admin-saas/coupons",
+    "file": "app\\admin-saas\\coupons\\page.tsx"
+  },
+  {
+    "route": "/admin-saas/dashboard",
+    "file": "app\\admin-saas\\dashboard\\page.tsx"
+  },
+  {
+    "route": "/admin-saas/finance/cobrancas",
+    "file": "app\\admin-saas\\finance\\cobrancas\\page.tsx"
+  },
+  {
+    "route": "/admin-saas/finance/modo-confianca",
+    "file": "app\\admin-saas\\finance\\modo-confianca\\page.tsx"
+  },
+  {
+    "route": "/admin-saas/finance",
+    "file": "app\\admin-saas\\finance\\page.tsx"
+  },
+  {
+    "route": "/admin-saas/login",
+    "file": "app\\admin-saas\\login\\page.tsx"
+  },
+  {
+    "route": "/admin-saas",
+    "file": "app\\admin-saas\\page.tsx"
+  },
+  {
+    "route": "/admin-saas/tenants",
+    "file": "app\\admin-saas\\tenants\\page.tsx"
+  },
+  {
+    "route": "/admin-saas/tenants/[id]",
+    "file": "app\\admin-saas\\tenants\\[id]\\page.tsx"
+  },
+  {
+    "route": "/admin-saas/transfer",
+    "file": "app\\admin-saas\\transfer\\page.tsx"
+  },
+  {
+    "route": "/admin-saas/users",
+    "file": "app\\admin-saas\\users\\page.tsx"
+  },
+  {
+    "route": "/comercial/dashboard",
+    "file": "app\\comercial\\dashboard\\page.tsx"
+  },
+  {
+    "route": "/comercial/os/nova",
+    "file": "app\\comercial\\os\\nova\\page.tsx"
+  },
+  {
+    "route": "/comercial/os",
+    "file": "app\\comercial\\os\\page.tsx"
+  },
+  {
+    "route": "/comercial/os/[id]",
+    "file": "app\\comercial\\os\\[id]\\page.tsx"
+  },
+  {
+    "route": "/",
+    "file": "app\\page.tsx"
+  },
+  {
+    "route": "/planos",
+    "file": "app\\planos\\page.tsx"
+  },
+  {
+    "route": "/sem-permissao",
+    "file": "app\\sem-permissao\\page.tsx"
+  }
+]

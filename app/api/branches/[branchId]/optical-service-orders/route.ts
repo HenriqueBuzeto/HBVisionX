@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000';
 
-export async function GET(request: NextRequest, props: { params: Promise<{ branchId: string }> }) {
-  const params = await props.params;
+export async function GET(request: NextRequest, context: { params: Promise<{ branchId: string }> }) {
+  const params = await context.params;
   const { searchParams } = new URL(request.url);
   const authHeader = request.headers.get('authorization');
 
@@ -22,14 +22,14 @@ export async function GET(request: NextRequest, props: { params: Promise<{ branc
     return NextResponse.json(data, { status: res.status });
   } catch (error) {
     return NextResponse.json(
-      { code: 'PROXY_ERROR', message: 'Erro de comunicação com o servidor backend.' },
+      { code: 'PROXY_ERROR', message: 'Erro de comunicaÃ§Ã£o com o servidor backend.' },
       { status: 502 }
     );
   }
 }
 
-export async function POST(request: NextRequest, props: { params: Promise<{ branchId: string }> }) {
-  const params = await props.params;
+export async function POST(request: NextRequest, context: { params: Promise<{ branchId: string }> }) {
+  const params = await context.params;
   const authHeader = request.headers.get('authorization');
   const idempotencyKey = request.headers.get('idempotency-key');
   const body = await request.json();
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ bran
     return NextResponse.json(data, { status: res.status });
   } catch (error) {
     return NextResponse.json(
-      { code: 'PROXY_ERROR', message: 'Erro de comunicação com o servidor backend.' },
+      { code: 'PROXY_ERROR', message: 'Erro de comunicaÃ§Ã£o com o servidor backend.' },
       { status: 502 }
     );
   }

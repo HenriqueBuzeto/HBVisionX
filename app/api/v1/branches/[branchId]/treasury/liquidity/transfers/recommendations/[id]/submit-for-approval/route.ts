@@ -1,30 +1,25 @@
 import { NextResponse } from "next/server";
+import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function POST(
-  request: Request,
-  props: { params: Promise<{ branchId: string; id: string }> }
-) {
-  const params = await props.params;
+export const runtime = "nodejs";
+
+export async function POST(request: Request, context: { params: Promise<{ branchId: string; id: string }> }) {
+  const params = await context.params;
   const { searchParams } = new URL(request.url);
-  const tenantId = searchParams.get("tenantId") || "a1b2c3d4-e5f6-7890-1234-567890abcdef";
-  const branchId = params.branchId;
-  const recommendationId = params.id;
-
-  const backendUrl = `http://localhost:5000/api/v1/branches/${branchId}/treasury/liquidity/transfers/recommendations/${recommendationId}/submit-for-approval?tenantId=${tenantId}`;
 
   try {
-    const res = await fetch(backendUrl, { method: "POST" });
-    if (res.ok) {
-      const data = await res.json();
-      return NextResponse.json(data);
-    }
-  } catch (err) {
-    // Fallback Mock
-  }
+    const { res, payload } = await fetchBackendJson({
+      path: `/api/v1/branches/${params.branchId}/treasury/liquidity/transfers/recommendations/${params.id}/submit-for-approval`,
+      method: "POST",
+      query: searchParams,
+      requestHeaders: request.headers,
+    });
 
-  return NextResponse.json({
-    message: "Solicitação enviada para a Governança de Alçadas com sucesso.",
-    approvalRequestId: "f1e2d3c4-b5a6-7890-1234-567890abcdef",
-    status: "PENDING_APPROVAL"
-  });
+    return NextResponse.json(payload ?? null, { status: res.status });
+  } catch (err: any) {
+    return NextResponse.json(
+      { message: err?.message ?? "Erro interno ao submeter transferÃªncia para aprovaÃ§Ã£o" },
+      { status: 500 }
+    );
+  }
 }

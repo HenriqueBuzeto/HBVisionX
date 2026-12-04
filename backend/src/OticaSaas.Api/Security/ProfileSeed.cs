@@ -58,7 +58,7 @@ public static class ProfileSeed
                 Permissions.Dashboard.KpiSalesCountView, Permissions.Dashboard.KpiRevenueView, Permissions.Dashboard.KpiReceivedTodayView, Permissions.Dashboard.KpiCashBalanceView,
                 Permissions.Customers.View, Permissions.Customers.FinancialView,
                 Permissions.Sales.View, Permissions.Sales.Create, Permissions.Sales.Complete, Permissions.Sales.Print,
-                Permissions.Cash.Access, Permissions.Cash.SessionView, Permissions.Cash.SessionOpen, Permissions.Cash.SessionClose, Permissions.Cash.BalanceView, Permissions.Cash.WithdrawCreate, Permissions.Cash.SupplyCreate, Permissions.Cash.ReportsView,
+                Permissions.Cash.Access, Permissions.Cash.SessionView, Permissions.Cash.SessionOpen, Permissions.Cash.SessionClose, Permissions.Cash.WithdrawCreate, Permissions.Cash.SupplyCreate, Permissions.Cash.ReportsView,
                 Permissions.OS.View, Permissions.OS.Deliver, Permissions.OS.Print,
                 Permissions.Finance.DashboardView, Permissions.Finance.ReceivablesView, Permissions.Finance.ReceivablesSettle,
                 Permissions.Fiscal.DocumentsView, Permissions.Fiscal.DocumentIssue, Permissions.Fiscal.XmlDownload,
@@ -86,7 +86,7 @@ public static class ProfileSeed
                 Permissions.Finance.DashboardView, Permissions.Finance.ReceivablesView, Permissions.Finance.PayablesView,
                 Permissions.Finance.DreView, Permissions.Finance.CashflowView, Permissions.Finance.ReconciliationManage, Permissions.Finance.PeriodCloseManage,
                 Permissions.Reports.FinancialView, Permissions.Reports.FinancialExport, Permissions.Reports.ProfitView, Permissions.Reports.CommissionsView, Permissions.Reports.StockView, Permissions.Reports.SalesView,
-                Permissions.Stock.CostView, Permissions.Sales.CostView, Permissions.OS.CostView,
+                Permissions.Stock.View, Permissions.Stock.CostView, Permissions.Sales.View, Permissions.Sales.CostView, Permissions.OS.View, Permissions.OS.CostView,
                 Permissions.Pricing.TablesView, Permissions.Pricing.TablesManage, Permissions.Pricing.Manage
             ]),
 

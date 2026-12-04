@@ -9,7 +9,7 @@
       "applicationUrl": "https://localhost:7001;http://localhost:7000",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "DemoData__Enabled": "true",
+        "DemoData__Enabled": "false",
         "DemoData__AdminKey": "henrique03@"
       }
     }

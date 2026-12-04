@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createRegistryAdapter, type RegistryListResponse, type RegistryRecord } from "@/features/registry/adapters";
 import type { ProdutoData } from "@/features/registry/entities/produtos/types";
-import { mockProdutos } from "@/features/registry/entities/produtos/mocks";
 import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
 import { RegistryHeader } from "@/components/registry/RegistryHeader";
 import { RegistryActionsBar } from "@/components/registry/RegistryActionsBar";
@@ -126,15 +125,11 @@ export default function ProdutosListPage() {
       .list({ page, pageSize: 20, q })
       .then((res) => {
         if (!alive) return;
-        if (res.total === 0) {
-          const filtered = mockProdutos.filter((p) => {
-            const hay = `${p.data.nome} ${p.data.codigoInterno} ${p.data.sku} ${p.data.codigoBarras ?? ""}`.toLowerCase();
-            return hay.includes(q.toLowerCase());
-          });
-          setData({ items: filtered, total: filtered.length, page: 1, pageSize: 20 });
-          return;
-        }
         setData(res);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setData({ items: [], total: 0, page: 1, pageSize: 20 });
       })
       .finally(() => {
         if (!alive) return;

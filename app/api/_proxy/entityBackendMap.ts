@@ -4,7 +4,7 @@ const entityBackendMap: Record<string, string> = {
   medicos: "/doctors",
   fornecedores: "/suppliers",
   laboratorios: "/catalog/laboratories",
-  convenios: "/insurances",
+  convenios: "/api/conventions",
   usuarios: "/users",
 };
 

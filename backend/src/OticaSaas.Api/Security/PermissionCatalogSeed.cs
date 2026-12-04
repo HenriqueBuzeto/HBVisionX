@@ -132,6 +132,7 @@ public static class PermissionCatalogSeed
         ("finance.payables.settle", "Baixar Conta a Pagar", "Registrar pagamento de despesa/fornecedor", "Finance", "Payables", "Settle", "HIGH", true, false, null, "finance.payables.view", 807),
         ("finance.payables.reverse", "Estornar Pagamento", "Cancelar baixa de conta paga", "Finance", "Payables", "Reverse", "HIGH", true, false, null, "finance.payables.settle", 808),
         ("finance.dre.view", "Visualizar DRE Gerencial", "Consultar receitas, custos, margens e lucro liquido", "Finance", "DRE", "View", "CRITICAL", true, false, null, "finance.dashboard.view", 809),
+        ("finance.dre.view_all_branches", "Consolidar DRE Multi-Filial", "Consultar DRE consolidado de todas as filiais autorizadas", "Finance", "DRE", "View", "CRITICAL", true, false, null, "finance.dre.view", 8091),
         ("finance.cashflow.view", "Visualizar Fluxo de Caixa Global", "Consultar tesouraria e projecao consolidada", "Finance", "CashFlow", "View", "CRITICAL", true, false, null, "finance.dashboard.view", 810),
         ("finance.reconciliation.manage", "Conciliacao Bancaria/Cartoes", "Importar OFX e conciliar extratos de adquirentes", "Finance", "Reconciliation", "Manage", "HIGH", true, false, null, "finance.dashboard.view", 811),
         ("finance.period_close.manage", "Fechamento Contabil de Mes", "Trancar competencia contabil de movimentacoes", "Finance", "PeriodClose", "Manage", "CRITICAL", true, false, null, "finance.dashboard.view", 812),

@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function POST(
-  request: Request,
-  props: { params: Promise<{ id: string; divergenceId: string }> }
-) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ id: string; divergenceId: string }> }) {
+  const params = await context.params;
   try {
     const body = await request.json();
 
@@ -17,7 +14,7 @@ export async function POST(
     });
 
     if (!res.ok) {
-      return NextResponse.json(payload ?? { error: "Erro ao resolver divergência." }, { status: res.status });
+      return NextResponse.json(payload ?? { error: "Erro ao resolver divergÃªncia." }, { status: res.status });
     }
 
     return NextResponse.json(payload, { status: 200 });

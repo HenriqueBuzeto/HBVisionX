@@ -69,6 +69,11 @@ type InvoiceDto = {
   paymentLinkUrl?: string | null;
   boletoUrl?: string | null;
   pixCopyPaste?: string | null;
+  branchName?: string | null;
+  legalEntityCnpj?: string | null;
+  planCodeSnapshot?: string | null;
+  baseAmount?: number | null;
+  discountAmount?: number | null;
 };
 
 function formatDateTime(date: string | null | undefined) {
@@ -235,6 +240,36 @@ export default function MensalidadesPage() {
 
   // Columns definition
   const columns: ColumnDef<InvoiceDto>[] = [
+    {
+      id: "filial",
+      header: "Loja / CNPJ",
+      cell: (row) => (
+        <div className="flex flex-col gap-0.5">
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-800 dark:text-slate-100">
+              {row.branchName || "Matriz Principal"}
+            </span>
+            {row.planCodeSnapshot && (
+              <span className={cn(
+                "text-[10px] uppercase font-bold px-1.5 py-0.5 rounded tracking-wider",
+                row.planCodeSnapshot.toUpperCase() === "PRO"
+                  ? "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200"
+                  : "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200"
+              )}>
+                {row.planCodeSnapshot}
+              </span>
+            )}
+          </div>
+          {row.legalEntityCnpj && (
+            <span className="text-xs text-muted-foreground font-mono">
+              CNPJ: {row.legalEntityCnpj}
+            </span>
+          )}
+        </div>
+      ),
+      enableSorting: true,
+      sortingKey: "branchName"
+    },
     {
       id: "competencia",
       header: "Competência",

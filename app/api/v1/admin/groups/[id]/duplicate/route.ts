@@ -1,8 +1,8 @@
 import { jsonAction, jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const body = await request.json().catch(() => null);
     const { res, payload } = await fetchBackendJson({

@@ -14,7 +14,9 @@ import {
   Percent,
   Calendar,
   AlertCircle,
-  Link as LinkIcon
+  Link as LinkIcon,
+  Ticket,
+  Sparkles
 } from "lucide-react";
 import Link from "next/link";
 import SupervisorAuthModal from "@/components/admin-saas/SupervisorAuthModal";
@@ -32,6 +34,12 @@ interface Invoice {
   competence: string;
   boletoUrl: string | null;
   paymentLinkUrl: string | null;
+  branchName?: string | null;
+  legalEntityCnpj?: string | null;
+  planCode?: string | null;
+  appliedCouponCode?: string | null;
+  discountAmount?: number | null;
+  originalAmount?: number | null;
 }
 
 interface PagedResult {
@@ -67,6 +75,14 @@ export default function SaaSInvoicesGrid() {
   const [createError, setCreateError] = useState("");
   const [createSuccess, setCreateSuccess] = useState("");
 
+  // Coupon application modal state
+  const [couponModalOpen, setCouponModalOpen] = useState(false);
+  const [couponInvoice, setCouponInvoice] = useState<Invoice | null>(null);
+  const [couponCode, setCouponCode] = useState("");
+  const [couponSubmitting, setCouponSubmitting] = useState(false);
+  const [couponError, setCouponError] = useState("");
+  const [couponSuccess, setCouponSuccess] = useState("");
+
   async function fetchInvoices() {
     setLoading(true);
     setError("");
@@ -79,7 +95,10 @@ export default function SaaSInvoicesGrid() {
       const res = await fetch(url, {
         headers: { "Authorization": `Bearer ${token}` }
       });
-      if (!res.ok) throw new Error("Erro ao carregar cobranças.");
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.message || errJson?.error || `Erro ao carregar cobranças (HTTP ${res.status}).`);
+      }
       const resData = await res.json();
       setData(resData);
     } catch (err: any) {
@@ -155,6 +174,49 @@ export default function SaaSInvoicesGrid() {
     setChallengeTitle("Alterar Data de Vencimento");
     setChallengeDescription(`Esta ação alterará a data de vencimento da cobrança ${inv.invoiceNumber} para ${newDueStr}.`);
     setChallengeOpen(true);
+  };
+
+  const triggerApplyCoupon = (inv: Invoice) => {
+    setCouponInvoice(inv);
+    setCouponCode("");
+    setCouponError("");
+    setCouponSuccess("");
+    setCouponModalOpen(true);
+  };
+
+  const handleApplyCouponSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!couponInvoice || !couponCode.trim()) return;
+
+    setCouponSubmitting(true);
+    setCouponError("");
+    setCouponSuccess("");
+
+    try {
+      const res = await fetch("/api/admin-saas/coupons/apply-to-invoice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invoiceId: couponInvoice.id,
+          couponCode: couponCode.trim().toUpperCase()
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Erro ao aplicar cupom.");
+      }
+
+      setCouponSuccess(`Cupom ${couponCode.toUpperCase()} aplicado com sucesso! Desconto: R$ ${data.discountAmount?.toFixed(2)} | Novo Total: R$ ${data.finalAmount?.toFixed(2)}`);
+      setTimeout(() => {
+        setCouponModalOpen(false);
+        fetchInvoices();
+      }, 1500);
+    } catch (err: any) {
+      setCouponError(err.message || "Erro de conexão ao aplicar cupom.");
+    } finally {
+      setCouponSubmitting(false);
+    }
   };
 
   // Challenge confirmation callback
@@ -251,11 +313,11 @@ export default function SaaSInvoicesGrid() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <Link href="/admin-saas/finance" className="text-xs text-slate-500 hover:text-slate-300 flex items-center gap-1">
+          <Link href="/adminhbvisionx/finance" className="text-xs text-slate-500 hover:text-slate-300 flex items-center gap-1">
             <ArrowLeft size={12} /> Voltar ao Painel Financeiro
           </Link>
           <h1 className="text-xl font-bold tracking-tight text-slate-100 flex items-center gap-2">
-            Grid de Cobranças SaaS
+            Grid de Cobranças HBVision X
           </h1>
         </div>
 
@@ -327,11 +389,38 @@ export default function SaaSInvoicesGrid() {
                 {data.items.map((inv) => (
                   <tr key={inv.id} className="hover:bg-slate-950/20 text-slate-300">
                     <td className="p-4 font-mono font-semibold text-slate-100">{inv.invoiceNumber}</td>
-                    <td className="p-4 font-semibold text-slate-200">{inv.tenantName}</td>
+                    <td className="p-4">
+                      <div className="flex flex-col gap-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold text-slate-100">{inv.tenantName}</span>
+                          {inv.planCode && (
+                            <span className="text-[9px] uppercase px-1 py-0.2 rounded font-bold bg-purple-950 text-purple-300 border border-purple-800">
+                              {inv.planCode}
+                            </span>
+                          )}
+                          {inv.appliedCouponCode && (
+                            <span className="text-[9px] uppercase px-1.5 py-0.5 rounded font-bold bg-indigo-950 text-indigo-300 border border-indigo-700/60 flex items-center gap-1">
+                              <Ticket size={10} /> {inv.appliedCouponCode}
+                            </span>
+                          )}
+                        </div>
+                        {(inv.branchName || inv.legalEntityCnpj) && (
+                          <span className="text-[11px] text-slate-400">
+                            {inv.branchName ? `Loja: ${inv.branchName}` : ""} 
+                            {inv.legalEntityCnpj ? ` • CNPJ: ${inv.legalEntityCnpj}` : ""}
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="p-4">{inv.competence}</td>
                     <td className="p-4">{new Date(inv.dueDate).toLocaleDateString("pt-BR")}</td>
                     <td className="p-4 font-semibold text-slate-100">
-                      R$ {inv.amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                      <div>R$ {inv.amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</div>
+                      {inv.discountAmount && inv.discountAmount > 0 && (
+                        <div className="text-[10px] text-emerald-400 font-normal">
+                          (-R$ {inv.discountAmount.toFixed(2)})
+                        </div>
+                      )}
                     </td>
                     <td className="p-4">
                       <span className={`px-2.5 py-0.5 rounded text-[10px] font-semibold ${getStatusBadge(inv.status)}`}>
@@ -347,6 +436,13 @@ export default function SaaSInvoicesGrid() {
                             title="Baixar Manual"
                           >
                             <CheckCircle size={12} /> Baixar
+                          </button>
+                          <button
+                            onClick={() => triggerApplyCoupon(inv)}
+                            className="px-2 py-1 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 rounded flex items-center gap-1 transition-colors font-semibold border border-indigo-500/20"
+                            title="Inserir Cupom de Desconto"
+                          >
+                            <Ticket size={12} /> Cupom
                           </button>
                           <button
                             onClick={() => triggerDiscount(inv)}
@@ -498,6 +594,109 @@ export default function SaaSInvoicesGrid() {
                   className="px-4 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 rounded text-sm font-semibold"
                 >
                   Confirmar Emissão
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL INSERIR CUPOM */}
+      {couponModalOpen && couponInvoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-indigo-500/10 border border-indigo-500/20 rounded-lg text-indigo-400">
+                  <Ticket className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white">Aplicar Cupom de Desconto</h3>
+                  <p className="text-xs text-slate-400">Cobrança #{couponInvoice.invoiceNumber}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setCouponModalOpen(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800/80 text-xs text-slate-300 space-y-1">
+              <div className="flex justify-between">
+                <span className="text-slate-400">Cliente:</span>
+                <span className="font-semibold text-white">{couponInvoice.tenantName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Valor Base da Cobrança:</span>
+                <span className="font-mono font-semibold text-indigo-300">
+                  R$ {couponInvoice.amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+              {couponInvoice.appliedCouponCode && (
+                <div className="flex justify-between pt-1 border-t border-slate-800 text-amber-400">
+                  <span>Cupom Atual:</span>
+                  <span className="font-mono font-bold">{couponInvoice.appliedCouponCode}</span>
+                </div>
+              )}
+            </div>
+
+            {couponError && (
+              <div className="p-3 bg-red-950/40 border border-red-800/40 rounded-xl text-red-300 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{couponError}</span>
+              </div>
+            )}
+
+            {couponSuccess && (
+              <div className="p-3 bg-emerald-950/40 border border-emerald-800/40 rounded-xl text-emerald-300 text-xs flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 shrink-0" />
+                <span>{couponSuccess}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleApplyCouponSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Código do Cupom
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    required
+                    placeholder="DIGITE O CUPOM (EX: PROMO100)"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                    className="w-full px-3 py-2 bg-slate-950/70 border border-slate-800 rounded-xl text-sm font-mono font-bold text-indigo-400 focus:outline-none focus:border-indigo-500 uppercase tracking-wider"
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  O sistema calculará automaticamente o desconto percentual ou fixo e registrará a auditoria.
+                </p>
+              </div>
+
+              <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setCouponModalOpen(false)}
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-xl transition"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={couponSubmitting || !couponCode.trim()}
+                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-indigo-600/30 transition disabled:opacity-50 flex items-center gap-2"
+                >
+                  {couponSubmitting ? (
+                    <span>Validando e Aplicando...</span>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      <span>Aplicar Cupom</span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>

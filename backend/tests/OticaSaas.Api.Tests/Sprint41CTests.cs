@@ -28,7 +28,19 @@ public sealed class Sprint41CTests
         return new TestAppDbContext(options);
     }
 
-    private CommunicationOrchestrator CreateOrchestrator(AppDbContext db, IEnumerable<ICommunicationProvider>? customProviders = null)
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    // Horário comercial determinístico (14:00 UTC, fora de quiet hours 21:00-08:00)
+    private static readonly TimeProvider DefaultBusinessHoursClock =
+        new FixedTimeProvider(new DateTimeOffset(2026, 10, 15, 14, 0, 0, TimeSpan.Zero));
+
+    private CommunicationOrchestrator CreateOrchestrator(
+        AppDbContext db,
+        IEnumerable<ICommunicationProvider>? customProviders = null,
+        TimeProvider? timeProvider = null)
     {
         var consentService = new CustomerConsentService(db);
         var providers = customProviders ?? new List<ICommunicationProvider>
@@ -38,7 +50,7 @@ public sealed class Sprint41CTests
             new SmsProvider()
         };
         var encryptionService = new global::Moq.Mock<OticaSaas.Domain.Common.IEncryptionService>().Object; // standard simulated decryption
-        return new CommunicationOrchestrator(db, consentService, providers, encryptionService);
+        return new CommunicationOrchestrator(db, consentService, providers, encryptionService, timeProvider ?? DefaultBusinessHoursClock);
     }
 
     private async Task SeedBaseDataAsync(AppDbContext db, Guid tenantId, Guid customerId, string name, string email, string phone)

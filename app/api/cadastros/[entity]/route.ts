@@ -8,8 +8,8 @@ import {
 import { mapCadastroEntityToBackendPath } from "@/app/api/_proxy/entityBackendMap";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: NextRequest, props: { params: Promise<{ entity: string }> }) {
-  const params = await props.params;
+export async function GET(request: NextRequest, context: { params: Promise<{ entity: string }> }) {
+  const params = await context.params;
   try {
     const entity = sanitizeEntity(params.entity);
 
@@ -67,7 +67,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ entit
 
       if (entity === "clientes") {
         rawItems = rawItems.map((c: any) => {
-          if (c.data && c.id) return c; // já envelopado
+          if (c.data && c.id) return c; // jÃ¡ envelopado
           return {
             id: c.id || c.Id,
             version: 1,
@@ -152,8 +152,8 @@ export async function GET(request: NextRequest, props: { params: Promise<{ entit
   }
 }
 
-export async function POST(request: NextRequest, props: { params: Promise<{ entity: string }> }) {
-  const params = await props.params;
+export async function POST(request: NextRequest, context: { params: Promise<{ entity: string }> }) {
+  const params = await context.params;
   try {
     const entity = sanitizeEntity(params.entity);
 
@@ -214,7 +214,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ enti
     };
 
     if (!body || typeof body !== "object") {
-      return NextResponse.json({ message: "Body inválido" }, { status: 400 });
+      return NextResponse.json({ message: "Body invÃ¡lido" }, { status: 400 });
     }
 
     const record = await createEntityRecord({

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: Request, props: { params: Promise<{ path: string[] }> }) {
-  const params = await props.params;
+export async function GET(request: Request, context: { params: Promise<{ path: string[] }> }) {
+  const params = await context.params;
   try {
     const { searchParams } = new URL(request.url);
     const path = params.path.join("/");
@@ -24,8 +24,8 @@ export async function GET(request: Request, props: { params: Promise<{ path: str
   }
 }
 
-export async function POST(request: Request, props: { params: Promise<{ path: string[] }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ path: string[] }> }) {
+  const params = await context.params;
   try {
     const path = params.path.join("/");
     let bodyText = "";
@@ -50,7 +50,7 @@ export async function POST(request: Request, props: { params: Promise<{ path: st
     });
 
     if (!res.ok) {
-      return NextResponse.json(payload ?? { error: "Erro ao processar requisição." }, { status: res.status });
+      return NextResponse.json(payload ?? { error: "Erro ao processar requisiÃ§Ã£o." }, { status: res.status });
     }
 
     return NextResponse.json(payload, { status: res.status === 204 ? 200 : res.status });

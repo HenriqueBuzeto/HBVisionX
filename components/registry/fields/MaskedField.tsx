@@ -13,7 +13,8 @@ export function MaskedField<T extends FieldValues>({
   description,
   placeholder,
   format,
-  unformat
+  unformat,
+  required
 }: {
   name: Path<T>;
   label: string;
@@ -23,11 +24,10 @@ export function MaskedField<T extends FieldValues>({
   placeholder?: string;
   format: (raw: string) => string;
   unformat?: (masked: string) => string;
+  required?: boolean;
 }) {
-  const error = (errors as any)?.[name] as any;
-
   return (
-    <FieldBase label={label} description={description} error={error}>
+    <FieldBase label={label} description={description} errors={errors} name={name} required={required}>
       <Controller
         name={name}
         control={control}

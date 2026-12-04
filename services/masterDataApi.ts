@@ -31,10 +31,24 @@ export interface ProductCategoryNodeDto {
   children: ProductCategoryNodeDto[];
 }
 
+export interface BrandSupplierItemDto {
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  isDefault: boolean;
+  isActive: boolean;
+  notes?: string | null;
+}
+
 export interface ProductBrandLookupDto {
   id: string;
   name: string;
   code?: string | null;
+  defaultSupplierId?: string | null;
+  defaultSupplierName?: string | null;
+  segment?: string | null;
+  defaultWarrantyMonths?: number | null;
+  suggestedMarkupPercent?: number | null;
   isActive: boolean;
   version: number;
 }
@@ -44,9 +58,20 @@ export interface ProductBrandAdminDto {
   name: string;
   code?: string | null;
   normalizedName: string;
+  manufacturerName?: string | null;
+  segment?: string | null;
+  defaultSupplierId?: string | null;
+  defaultSupplierName?: string | null;
+  defaultWarrantyMonths?: number | null;
+  suggestedMarkupPercent?: number | null;
+  representativeName?: string | null;
+  representativePhone?: string | null;
+  representativeEmail?: string | null;
+  notes?: string | null;
   isActive: boolean;
   version: number;
   usageCount: number;
+  suppliers: BrandSupplierItemDto[];
   createdAt: string;
   updatedAt: string;
 }
@@ -187,17 +212,44 @@ export interface PaginatedResult<T> {
   pageSize: number;
 }
 
+export interface BrandSupplierInputRequest {
+  supplierId: string;
+  isDefault: boolean;
+  isActive: boolean;
+  notes?: string | null;
+}
+
 // Request Types
 export interface CreateProductBrandRequest {
   name: string;
   code?: string | null;
+  manufacturerName?: string | null;
+  segment?: string | null;
+  defaultSupplierId?: string | null;
+  defaultWarrantyMonths?: number | null;
+  suggestedMarkupPercent?: number | null;
+  representativeName?: string | null;
+  representativePhone?: string | null;
+  representativeEmail?: string | null;
+  notes?: string | null;
+  suppliers?: BrandSupplierInputRequest[] | null;
 }
 
 export interface UpdateProductBrandRequest {
   name: string;
   code?: string | null;
+  manufacturerName?: string | null;
+  segment?: string | null;
+  defaultSupplierId?: string | null;
+  defaultWarrantyMonths?: number | null;
+  suggestedMarkupPercent?: number | null;
+  representativeName?: string | null;
+  representativePhone?: string | null;
+  representativeEmail?: string | null;
+  notes?: string | null;
   isActive: boolean;
   version: number;
+  suppliers?: BrandSupplierInputRequest[] | null;
 }
 
 export interface CreateProductModelRequest {

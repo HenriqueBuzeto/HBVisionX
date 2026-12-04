@@ -10,8 +10,8 @@ import type { CashMovementType, FinanceOrigin, PaymentMethod } from "@/lib/finan
 import { assertSafeMoneyCents } from "@/lib/finance/money";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     try {
       const url = new URL(request.url);
@@ -19,16 +19,16 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
       const { res, payload } = await fetchBackendJson({
         path: `/finance/cash-sessions/${encodeURIComponent(params.id)}/movements`,
         method: "GET",
+        requestHeaders: request.headers,
         query
       });
       if (res.ok) {
         const data = payload?.data ?? payload;
-        if (data && Array.isArray(data.items) && data.totals) {
-          return NextResponse.json({ items: data.items, totals: data.totals });
+        if (data && Array.isArray(data.items)) {
+          return NextResponse.json({ items: data.items, totals: data.totals ?? null });
         }
-        if (Array.isArray(data)) return NextResponse.json({ items: data, totals: {} });
-        if (data && Array.isArray(data.items)) return NextResponse.json({ items: data.items, totals: data.totals ?? {} });
-        return NextResponse.json({ items: [], totals: {} });
+        if (Array.isArray(data)) return NextResponse.json({ items: data, totals: null });
+        return NextResponse.json({ items: [], totals: null });
       }
       if (res.status !== 404) {
         return NextResponse.json(payload ?? { message: "Erro" }, { status: res.status });
@@ -42,18 +42,19 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
     if (!view.allowed) return NextResponse.json({ message: view.reason }, { status: 403 });
 
     const session = await getCashSession(auth.branchId, params.id);
-    if (!session) return NextResponse.json({ message: "Não encontrado" }, { status: 404 });
+    if (!session) return NextResponse.json({ message: "NÃ£o encontrado" }, { status: 404 });
 
     const items = await listCashMovements(auth.branchId, params.id);
-    const totals = await computeCashSessionTotals(auth.branchId, params.id);
+    const canViewBalance = auth.role === "administrador" || auth.role === "gerente";
+    const totals = canViewBalance ? await computeCashSessionTotals(auth.branchId, params.id) : null;
     return NextResponse.json({ items, totals });
   } catch (err: any) {
     return NextResponse.json({ message: err?.message ?? "Erro" }, { status: 400 });
   }
 }
 
-export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
     try {
@@ -84,9 +85,9 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
     if (!decision.allowed) return NextResponse.json({ message: decision.reason }, { status: 403 });
 
     const session = await getCashSession(auth.branchId, params.id);
-    if (!session) return NextResponse.json({ message: "Não encontrado" }, { status: 404 });
+    if (!session) return NextResponse.json({ message: "NÃ£o encontrado" }, { status: 404 });
     if (session.status !== "open") {
-      return NextResponse.json({ message: "Caixa não está aberto para movimentações." }, { status: 409 });
+      return NextResponse.json({ message: "Caixa nÃ£o estÃ¡ aberto para movimentaÃ§Ãµes." }, { status: 409 });
     }
 
     const legacyBody = (body ?? {}) as {
@@ -103,12 +104,12 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
       reference?: { kind: string; id: string; document?: string };
     };
 
-    if (!legacyBody?.type) return NextResponse.json({ message: "Campo `type` é obrigatório." }, { status: 400 });
+    if (!legacyBody?.type) return NextResponse.json({ message: "Campo `type` Ã© obrigatÃ³rio." }, { status: 400 });
     if (!legacyBody?.paymentMethod)
-      return NextResponse.json({ message: "Campo `paymentMethod` é obrigatório." }, { status: 400 });
+      return NextResponse.json({ message: "Campo `paymentMethod` Ã© obrigatÃ³rio." }, { status: 400 });
 
     const grossCents = assertSafeMoneyCents(Number(legacyBody.grossCents ?? 0));
-    if (grossCents <= 0) return NextResponse.json({ message: "Informe um valor válido." }, { status: 400 });
+    if (grossCents <= 0) return NextResponse.json({ message: "Informe um valor vÃ¡lido." }, { status: 400 });
 
     const movement = await addCashMovement({
       branchId: auth.branchId,

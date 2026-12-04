@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-export async function POST(request: Request, props: { params: Promise<{ customerId: string }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ customerId: string }> }) {
+  const params = await context.params;
   const { searchParams } = new URL(request.url);
   const tenantId = searchParams.get("tenantId") || "a1b2c3d4-e5f6-7890-1234-567890abcdef";
   const branchId = searchParams.get("branchId");
@@ -21,7 +21,7 @@ export async function POST(request: Request, props: { params: Promise<{ customer
   }
 
   return NextResponse.json({
-    message: "Exceção de crédito enviada à Governança de Alçadas com sucesso.",
+    message: "ExceÃ§Ã£o de crÃ©dito enviada Ã  GovernanÃ§a de AlÃ§adas com sucesso.",
     approvalRequestId: "appr-credit-ex-123456",
     status: "PENDING_APPROVAL",
     saleDraftId

@@ -22,6 +22,7 @@ vi.mock('next/navigation', () => ({
     push: mockPush,
     back: mockBack,
   }),
+  usePathname: () => '/dashboard',
 }));
 
 // Mock do apiFetch

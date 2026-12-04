@@ -1,8 +1,8 @@
 import { jsonAction, jsonBackendError, jsonData } from "@/app/api/_proxy/responseNormalization";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const { res, payload } = await fetchBackendJson({
       path: `/api/v1/admin/enterprise-groups/${encodeURIComponent(params.id)}`,
@@ -23,8 +23,8 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
   }
 }
 
-export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const body = await request.json().catch(() => null);
     const { res, payload } = await fetchBackendJson({

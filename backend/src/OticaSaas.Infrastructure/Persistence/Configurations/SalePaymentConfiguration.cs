@@ -38,7 +38,7 @@ public class SalePaymentConfiguration : IEntityTypeConfiguration<SalePayment>
         b.ToTable(t =>
         {
             t.HasCheckConstraint("ck_sale_payments_amount_positive", "amount > 0");
-            t.HasCheckConstraint("ck_sale_payments_method_valid", "method IN ('pix','cash','card','transfer','boleto','other')");
+            t.HasCheckConstraint("ck_sale_payments_method_valid", "method IN ('pix','cash','card','transfer','boleto','other','gift_card','giftcard')");
         });
     }
 }

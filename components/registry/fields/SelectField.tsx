@@ -20,10 +20,8 @@ export function SelectField<T extends FieldValues>({
   placeholder?: string;
   options: Array<{ value: string; label: string }>;
 }) {
-  const error = (errors as any)?.[name] as any;
-
   return (
-    <FieldBase label={label} description={description} error={error}>
+    <FieldBase label={label} description={description} errors={errors} name={name}>
       <select
         {...register(name)}
         className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"

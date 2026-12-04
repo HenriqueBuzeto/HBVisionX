@@ -12,11 +12,8 @@ import {
   getUploadFilePath
 } from "../../../../_registry/storage";
 
-export async function POST(
-  request: Request,
-  props: { params: Promise<{ entity: string; id: string }> }
-) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ entity: string; id: string }> }) {
+  const params = await context.params;
   try {
     const entity = sanitizeEntity(params.entity);
 
@@ -47,7 +44,7 @@ export async function POST(
     const file = formData.get("file") as unknown as File | null;
 
     if (!file) {
-      return NextResponse.json({ message: "Campo `file` é obrigatório." }, { status: 400 });
+      return NextResponse.json({ message: "Campo `file` Ã© obrigatÃ³rio." }, { status: 400 });
     }
 
     const fileId = randomUUID();

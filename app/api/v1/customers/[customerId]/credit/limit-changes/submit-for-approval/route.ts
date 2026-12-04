@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-export async function POST(request: Request, props: { params: Promise<{ customerId: string }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ customerId: string }> }) {
+  const params = await context.params;
   const { searchParams } = new URL(request.url);
   const tenantId = searchParams.get("tenantId") || "a1b2c3d4-e5f6-7890-1234-567890abcdef";
   const newLimit = parseFloat(searchParams.get("newLimit") || "0");
@@ -20,7 +20,7 @@ export async function POST(request: Request, props: { params: Promise<{ customer
   }
 
   return NextResponse.json({
-    message: "Solicitação de alteração de limite enviada para a Governança de Alçadas com sucesso.",
+    message: "SolicitaÃ§Ã£o de alteraÃ§Ã£o de limite enviada para a GovernanÃ§a de AlÃ§adas com sucesso.",
     approvalRequestId: "appr-limit-chg-987654",
     newLimit,
     reason

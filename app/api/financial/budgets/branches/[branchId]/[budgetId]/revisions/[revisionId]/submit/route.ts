@@ -3,11 +3,8 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
 export const runtime = "nodejs";
 
-export async function POST(
-  request: Request,
-  props: { params: Promise<{ branchId: string; budgetId: string; revisionId: string }> }
-) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ branchId: string; budgetId: string; revisionId: string }> }) {
+  const params = await context.params;
   try {
     const body = await request.json();
     const { res, payload } = await fetchBackendJson({
@@ -18,6 +15,6 @@ export async function POST(
     });
     return NextResponse.json(payload ?? null, { status: res.status });
   } catch (err: any) {
-    return NextResponse.json({ message: err?.message ?? "Erro interno ao submeter revisão" }, { status: 500 });
+    return NextResponse.json({ message: err?.message ?? "Erro interno ao submeter revisÃ£o" }, { status: 500 });
   }
 }

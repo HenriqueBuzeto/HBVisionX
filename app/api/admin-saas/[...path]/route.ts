@@ -27,7 +27,10 @@ async function proxyJson(request: Request, backendPath: string) {
     });
   }
 
-  return jsonBackendError({ res, payload, defaultMessage: "Falha ao processar requisição administrativa" });
+  return new Response(JSON.stringify(payload), {
+    status: res.status,
+    headers: { "content-type": "application/json" }
+  });
 }
 
 export async function GET(request: Request, ctx: { params: Promise<{ path?: string[] }> }) {

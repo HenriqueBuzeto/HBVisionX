@@ -215,8 +215,6 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
   headers.set("Accept", "application/json");
   headers.set("Content-Type", "application/json");
   headers.set("X-Correlation-Id", correlationId);
-  const idempotencyKey = input.requestHeaders?.get("Idempotency-Key");
-  if (idempotencyKey) headers.set("Idempotency-Key", idempotencyKey);
 
   if (tenantId) {
     headers.set("X-Tenant-Id", tenantId);
@@ -224,6 +222,12 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
 
   if (branchId) {
     headers.set("X-Branch-Id", branchId);
+  }
+
+  const idempotencyKey = input.requestHeaders?.get("idempotency-key") || 
+    input.requestHeaders?.get("Idempotency-Key");
+  if (idempotencyKey) {
+    headers.set("Idempotency-Key", idempotencyKey);
   }
 
   // Use Authorization header from client request if available, otherwise use cookie token
@@ -245,7 +249,15 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
       signal: AbortSignal.timeout(15 * 60 * 1000),
     });
 
-    if (res.status === 401 && !isAuthRoute && mayRefresh) {
+    // SEGURANÇA CONTRA REPETIÇÃO DUPLICADA EM OPERAÇÕES DE ESCRITA:
+    // Apenas requisições idempotentes (GET, HEAD, OPTIONS) ou que possuam chave explícita de idempotência
+    // são elegíveis para retry automático transparente após 401.
+    const methodUpper = input.method.toUpperCase();
+    const isIdempotentMethod = methodUpper === "GET" || methodUpper === "HEAD" || methodUpper === "OPTIONS";
+    const hasIdempotencyKey = Boolean(idempotencyKey);
+    const isSafeToRetry = isIdempotentMethod || hasIdempotencyKey;
+
+    if (res.status === 401 && !isAuthRoute && mayRefresh && isSafeToRetry) {
       attemptedRefresh = true;
       const nextAccessToken = await tryRefreshTokens(input.requestHeaders);
       if (nextAccessToken) {
@@ -296,7 +308,7 @@ export async function fetchBackendJson(input: FetchBackendJsonInput) {
 }
 
 export async function fetchBackendRaw(input: FetchBackendRawInput) {
-  const token = await getAccessTokenFromCookies();
+  const token = await getAccessTokenFromCookies(input.requestHeaders);
   const tenantId = await getTenantId(input.requestHeaders);
   const url = buildUrl(input.path, input.query);
 

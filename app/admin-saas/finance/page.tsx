@@ -124,7 +124,7 @@ export default function SaaSFinanceDashboard() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-100 flex items-center gap-2">
             <DollarSign className="text-cyan-400" size={24} />
-            Financeiro SaaS & Faturamento
+            Financeiro HBVision X & Faturamento
           </h1>
           <p className="text-xs text-slate-400 mt-1">
             Painel administrativo global para controle de faturamento, inadimplência e liberações em confiança do ERP.

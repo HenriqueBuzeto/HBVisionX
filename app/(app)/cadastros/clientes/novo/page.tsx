@@ -68,6 +68,7 @@ export default function ClientesCreatePage() {
       code: "",
       name: "",
       document: "",
+      rg: "",
       contact: {
         name: "",
         phone: "",
@@ -91,6 +92,7 @@ export default function ClientesCreatePage() {
 
   const { register, control, handleSubmit, formState, setValue, watch } = form;
   const notesValue = watch("notes");
+  const birthDateValue = watch("birthDate");
 
   const { can } = usePermissions();
   const canCreate = can("customers.create");
@@ -148,6 +150,17 @@ export default function ClientesCreatePage() {
     }
   };
 
+  const onInvalid = (errors: any) => {
+    console.warn("Validação do formulário de cliente falhou:", errors);
+    const errorMessages = Object.entries(errors)
+      .map(([k, v]: [string, any]) => v?.message || `${k} inválido`)
+      .filter(Boolean);
+    
+    toast.error("Verifique os campos do formulário", {
+      description: errorMessages[0] || "Existem campos obrigatórios não preenchidos ou inválidos."
+    });
+  };
+
   const codeValue = watch("code");
 
   return (
@@ -159,14 +172,14 @@ export default function ClientesCreatePage() {
           actions={
             <RegistryActionsBar
               onBack={() => router.push("/cadastros/clientes")}
-              onSave={canCreate ? () => handleSubmit(onSubmit)() : undefined}
+              onSave={canCreate ? () => handleSubmit(onSubmit, onInvalid)() : undefined}
               isSaving={saving}
             />
           }
           breadcrumbs={[
             { label: "Dashboard", href: "/dashboard" },
-            { label: "Cadastros", href: "/cadastros" },
-            { label: "Clientes" },
+            { label: "Cadastros", href: "/cadastros/clientes" },
+            { label: "Clientes", href: "/cadastros/clientes" },
             { label: "Novo" }
           ]}
         />
@@ -206,6 +219,7 @@ export default function ClientesCreatePage() {
                   errors={formState.errors}
                   placeholder="Nome completo"
                   disabled={false}
+                  required={true}
                 />
               </div>
 
@@ -216,10 +230,21 @@ export default function ClientesCreatePage() {
                   control={control}
                   errors={formState.errors}
                   placeholder="000.000.000-00"
+                  required={true}
                 />
                 {documentAccess.mode === "approval_required" ? (
                   <PermissionBadge kind="approval">Documento sensível</PermissionBadge>
                 ) : null}
+              </div>
+
+              <div>
+                <TextField
+                  name="rg"
+                  label="RG"
+                  register={register}
+                  errors={formState.errors}
+                  placeholder="Registro Geral (somente números)"
+                />
               </div>
 
               <SelectField
@@ -235,6 +260,8 @@ export default function ClientesCreatePage() {
                 label="Data de nascimento"
                 register={register}
                 errors={formState.errors}
+                value={birthDateValue}
+                showAge={true}
               />
 
               <TagInput
@@ -251,7 +278,7 @@ export default function ClientesCreatePage() {
           </RegistrySectionCard>
 
           <RegistrySectionCard title="Endereço">
-            <AddressBlock prefix="address" register={register} errors={formState.errors} />
+            <AddressBlock prefix="address" register={register} setValue={setValue} errors={formState.errors} />
           </RegistrySectionCard>
 
           <RegistryNotesPanel

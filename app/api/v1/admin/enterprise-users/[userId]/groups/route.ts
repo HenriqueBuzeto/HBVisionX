@@ -1,8 +1,8 @@
 import { jsonAction, jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function PUT(request: Request, props: { params: Promise<{ userId: string }> }) {
-  const params = await props.params;
+export async function PUT(request: Request, context: { params: Promise<{ userId: string }> }) {
+  const params = await context.params;
   try {
     const body = await request.json().catch(() => null);
 
@@ -18,7 +18,7 @@ export async function PUT(request: Request, props: { params: Promise<{ userId: s
       return jsonAction(data);
     }
 
-    return jsonBackendError({ res, payload, defaultMessage: "Falha ao atualizar grupos do usuário" });
+    return jsonBackendError({ res, payload, defaultMessage: "Falha ao atualizar grupos do usuÃ¡rio" });
   } catch (err: any) {
     return jsonBackendError({
       res: new Response(null, { status: 400, statusText: "Bad Request" }),

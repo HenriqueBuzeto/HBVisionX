@@ -1,0 +1,7 @@
+﻿[extend]
+useDefault = true
+
+[[rules]]
+id = "asaas-api-token"
+description = "Asaas API Token (sandbox or production)"
+regex = '''\[A-Za-z0-9_=\-]{20,}'''

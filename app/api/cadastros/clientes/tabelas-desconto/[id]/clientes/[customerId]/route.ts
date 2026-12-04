@@ -1,11 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function POST(
-  request: NextRequest,
-  props: { params: Promise<{ id: string; customerId: string }> }
-) {
-  const params = await props.params;
+export async function POST(request: NextRequest, context: { params: Promise<{ id: string; customerId: string }> }) {
+  const params = await context.params;
   const { res, payload } = await fetchBackendJson({
     path: `/discount-tables/${params.id}/customers/${params.customerId}`,
     method: "POST",
@@ -15,11 +12,8 @@ export async function POST(
   return NextResponse.json(payload ?? null, { status: res.status });
 }
 
-export async function DELETE(
-  request: NextRequest,
-  props: { params: Promise<{ id: string; customerId: string }> }
-) {
-  const params = await props.params;
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string; customerId: string }> }) {
+  const params = await context.params;
   const { res, payload } = await fetchBackendJson({
     path: `/discount-tables/${params.id}/customers/${params.customerId}`,
     method: "DELETE",

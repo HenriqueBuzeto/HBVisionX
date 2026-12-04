@@ -3,9 +3,9 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
 export const runtime = "nodejs";
 
-export async function GET(request: Request, context: { params: Promise<Promise<{ id: string }> | { id: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const params = await ((await context.params) as any);
+    const params = await context.params;
     const id = String(params?.id ?? "");
 
     const { res, payload } = await fetchBackendJson({

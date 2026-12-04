@@ -33,6 +33,7 @@ public class PurchaseReconciliationApiRbacTests
             {
                 builder.UseEnvironment("Development");
                 builder.UseSetting("SkipMigrations", "true");
+                builder.UseSetting("ConnectionStrings:DefaultConnection", _fixture.ConnectionString);
                 builder.ConfigureTestServices(services =>
                 {
                     var descriptor = services.SingleOrDefault(d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));

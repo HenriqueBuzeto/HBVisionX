@@ -91,5 +91,31 @@ public sealed class SubscriptionInvoiceConfiguration : IEntityTypeConfiguration<
             .WithMany()
             .HasForeignKey(x => x.SubscriptionId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(x => x.Branch)
+            .WithMany()
+            .HasForeignKey(x => x.BranchId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.Property(x => x.BaseAmount).HasPrecision(12, 2).HasDefaultValue(0.00m);
+        builder.Property(x => x.DiscountPercentage).HasPrecision(5, 2).HasDefaultValue(0.00m);
+        builder.Property(x => x.DiscountAmount).HasPrecision(12, 2).HasDefaultValue(0.00m);
+        builder.Property(x => x.FinalAmount).HasPrecision(12, 2).HasDefaultValue(0.00m);
+        builder.Property(x => x.SettlementClassification).HasMaxLength(30).HasDefaultValue("standard_payment");
+        builder.Property(x => x.PlanCodeSnapshot).HasMaxLength(50);
+        builder.Property(x => x.LegalEntityCnpjSnapshot).HasMaxLength(14);
+        builder.Property(x => x.LegalEntityRazaoSocialSnapshot).HasMaxLength(200);
+        builder.Property(x => x.BranchNameSnapshot).HasMaxLength(150);
+        builder.Property(x => x.AppliedCouponCode).HasMaxLength(50);
+
+        builder.HasOne(x => x.BranchSubscription)
+            .WithMany()
+            .HasForeignKey(x => x.BranchSubscriptionId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne(x => x.LegalEntity)
+            .WithMany()
+            .HasForeignKey(x => x.LegalEntityId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

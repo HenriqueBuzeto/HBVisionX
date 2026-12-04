@@ -1,11 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function DELETE(
-  request: NextRequest,
-  props: { params: Promise<{ id: string; barcodeId: string }> }
-) {
-  const params = await props.params;
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string; barcodeId: string }> }) {
+  const params = await context.params;
   try {
     const { res, payload } = await fetchBackendJson({
       path: `/catalog/products/${encodeURIComponent(params.id)}/barcodes/${encodeURIComponent(params.barcodeId)}`,
@@ -14,7 +11,7 @@ export async function DELETE(
     });
 
     if (!res.ok) {
-      return NextResponse.json(payload ?? { message: "Erro ao excluir código de barras" }, { status: res.status });
+      return NextResponse.json(payload ?? { message: "Erro ao excluir cÃ³digo de barras" }, { status: res.status });
     }
 
     return NextResponse.json(payload);

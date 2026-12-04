@@ -6,7 +6,6 @@ import { toast } from "sonner";
 
 import { createRegistryAdapter, type RegistryListResponse, type RegistryRecord } from "@/features/registry/adapters";
 import type { LaboratorioData } from "@/features/registry/entities/laboratorios/types";
-import { mockLaboratorios } from "@/features/registry/entities/laboratorios/mocks";
 
 import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
 import { RegistryHeader } from "@/components/registry/RegistryHeader";
@@ -62,15 +61,12 @@ export default function LaboratoriosListPage() {
       })
       .then((res) => {
         if (!alive) return;
-        if (res.total === 0) {
-          setData({ items: mockLaboratorios, total: mockLaboratorios.length, page: 1, pageSize });
-          return;
-        }
         setData(res);
       })
-      .catch(() => {
+      .catch((e) => {
         if (!alive) return;
-        setData({ items: mockLaboratorios, total: mockLaboratorios.length, page: 1, pageSize });
+        setError(e instanceof Error ? e.message : "Erro ao carregar");
+        setData({ items: [], total: 0, page: 1, pageSize });
       })
       .finally(() => {
         if (!alive) return;

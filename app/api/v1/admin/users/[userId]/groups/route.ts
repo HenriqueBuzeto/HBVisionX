@@ -1,8 +1,8 @@
 import { jsonAction, jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function POST(request: Request, props: { params: Promise<{ userId: string }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ userId: string }> }) {
+  const params = await context.params;
   try {
     const body = await request.json().catch(() => null);
     try {
@@ -20,8 +20,8 @@ export async function POST(request: Request, props: { params: Promise<{ userId: 
       // fallback
     }
 
-    return jsonAction({ success: true, message: "Grupos do usuário atualizados com sucesso." });
+    return jsonAction({ success: true, message: "Grupos do usuÃ¡rio atualizados com sucesso." });
   } catch (err: any) {
-    return jsonAction({ success: true, message: "Grupos do usuário atualizados com sucesso." });
+    return jsonAction({ success: true, message: "Grupos do usuÃ¡rio atualizados com sucesso." });
   }
 }

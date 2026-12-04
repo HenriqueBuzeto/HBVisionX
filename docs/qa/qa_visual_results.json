@@ -1,0 +1,114 @@
+[
+  {
+    "route": "/estoque/geral",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\01_geral.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\01_geral.png"
+  },
+  {
+    "route": "/estoque/por-filial",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\02_por_filial.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\02_por_filial.png"
+  },
+  {
+    "route": "/estoque/movimentacoes",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\03_movimentacoes.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\03_movimentacoes.png"
+  },
+  {
+    "route": "/estoque/ajustes",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\04_ajustes.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\04_ajustes.png"
+  },
+  {
+    "route": "/estoque/transferencias",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\05_transferencias.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\05_transferencias.png"
+  },
+  {
+    "route": "/estoque/reservas",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\06_reservas.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\06_reservas.png"
+  },
+  {
+    "route": "/estoque/inventario",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\07_inventario.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\07_inventario.png"
+  },
+  {
+    "route": "/estoque/condicional",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\08_condicional.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\08_condicional.png"
+  },
+  {
+    "route": "/estoque/consignacao",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\09_consignacao.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\09_consignacao.png"
+  },
+  {
+    "route": "/estoque/minimo",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\10_minimo.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\10_minimo.png"
+  },
+  {
+    "route": "/estoque/parados",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\11_parados.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\11_parados.png"
+  },
+  {
+    "route": "/estoque/giro",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\12_giro.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\12_giro.png"
+  },
+  {
+    "route": "/estoque/alertas",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\13_alertas.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\13_alertas.png"
+  },
+  {
+    "route": "/estoque/auditoria",
+    "desktop": "PASS",
+    "mobile": "PASS",
+    "errors": [],
+    "deskPath": "docs\\qa\\screenshots\\desktop\\14_auditoria.png",
+    "mobPath": "docs\\qa\\screenshots\\mobile\\14_auditoria.png"
+  }
+]

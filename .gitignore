@@ -42,3 +42,19 @@ secrets/
 .DS_Store
 Thumbs.db
 
+
+# Playwright E2E testing artifacts & auth states
+playwright-report/
+test-results/
+.auth/
+*.auth.json
+
+# Python & AI Service
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+
+

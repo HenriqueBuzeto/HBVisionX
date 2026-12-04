@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const { searchParams } = new URL(request.url);
     const purchaseOrderId = searchParams.get("purchaseOrderId");
 
     if (!purchaseOrderId) {
-      return NextResponse.json({ error: "O parâmetro 'purchaseOrderId' é obrigatório." }, { status: 400 });
+      return NextResponse.json({ error: "O parÃ¢metro 'purchaseOrderId' Ã© obrigatÃ³rio." }, { status: 400 });
     }
 
     const query = new URLSearchParams();
@@ -22,7 +22,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
     });
 
     if (!res.ok) {
-      return NextResponse.json(payload ?? { error: "Erro ao executar checagem de divergências." }, { status: res.status });
+      return NextResponse.json(payload ?? { error: "Erro ao executar checagem de divergÃªncias." }, { status: res.status });
     }
 
     return NextResponse.json(payload, { status: 200 });

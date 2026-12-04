@@ -30,7 +30,7 @@ public sealed class EnterprisePermissionEngineTests
     public void PermissionCatalog_HasExactly153CanonicalPermissions()
     {
         var count = PermissionCatalogSeed.AllPermissions.Length;
-        Assert.Equal(153, count);
+        Assert.Equal(154, count);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class EnterprisePermissionEngineTests
             .Select(f => (string)f.GetValue(null)!)
             .ToList();
 
-        Assert.Equal(153, extractedConstants.Count);
+        Assert.Equal(154, extractedConstants.Count);
 
         foreach (var constant in extractedConstants)
         {
@@ -125,12 +125,12 @@ public sealed class EnterprisePermissionEngineTests
         // 1ª Execução
         await PermissionCatalogSeed.SeedPermissionsAsync(db, logger);
         var countFirst = await db.Permissions.CountAsync();
-        Assert.Equal(153, countFirst);
+        Assert.Equal(154, countFirst);
 
         // 2ª Execução consecutiva
         await PermissionCatalogSeed.SeedPermissionsAsync(db, logger);
         var countSecond = await db.Permissions.CountAsync();
-        Assert.Equal(153, countSecond);
+        Assert.Equal(154, countSecond);
     }
 
     #endregion

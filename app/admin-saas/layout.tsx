@@ -14,7 +14,14 @@ import {
   Menu,
   X,
   Bell,
-  Search
+  FileText,
+  KeyRound,
+  Receipt,
+  Clock,
+  History,
+  ShieldCheck,
+  Search,
+  Ticket
 } from "lucide-react";
 
 export default function AdminSaasLayout({ children }: { children: React.ReactNode }) {
@@ -24,7 +31,28 @@ export default function AdminSaasLayout({ children }: { children: React.ReactNod
   const [adminName, setAdminName] = useState("Admin Master");
 
   useEffect(() => {
-    document.title = "HBVisionX - Admin";
+    document.title = "HBVisionX - Admin Control Plane";
+    
+    function loadAdminName() {
+      try {
+        const userStr = localStorage.getItem("admin_user");
+        if (userStr) {
+          const u = JSON.parse(userStr);
+          if (u.name) setAdminName(u.name);
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    loadAdminName();
+    window.addEventListener("admin_user_updated", loadAdminName);
+    window.addEventListener("storage", loadAdminName);
+
+    return () => {
+      window.removeEventListener("admin_user_updated", loadAdminName);
+      window.removeEventListener("storage", loadAdminName);
+    };
   }, []);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState([
@@ -35,24 +63,30 @@ export default function AdminSaasLayout({ children }: { children: React.ReactNod
   const hasUnread = notifications.some(n => n.unread);
 
   // Skip layout on login page
-  if (pathname === "/admin-saas/login") {
+  if (pathname === "/admin-saas/login" || pathname === "/adminhbvisionx/login") {
     return <>{children}</>;
   }
 
   const menuItems = [
-    { label: "Dashboard", href: "/admin-saas/dashboard", icon: LayoutDashboard },
-    { label: "Clientes / Tenants", href: "/admin-saas/tenants", icon: Users },
-    { label: "Financeiro Global", href: "/admin-saas/finance", icon: DollarSign },
-    { label: "Backups SaaS", href: "/admin-saas/backups", icon: Database },
-    { label: "Transfer / Migração", href: "/admin-saas/transfer", icon: RefreshCw },
-    { label: "Equipe de Suporte", href: "/admin-saas/users", icon: Shield }
+    { label: "Dashboard CEO", href: "/adminhbvisionx/dashboard", icon: LayoutDashboard },
+    { label: "Empresas & Redes", href: "/adminhbvisionx/tenants", icon: Users },
+    { label: "Contratos HBVision X", href: "/adminhbvisionx/contracts", icon: FileText },
+    { label: "Cobranças & Pix", href: "/adminhbvisionx/finance/cobrancas", icon: Receipt },
+    { label: "Cupons", href: "/adminhbvisionx/coupons", icon: Ticket },
+    { label: "Modo Confiança", href: "/adminhbvisionx/finance/modo-confianca", icon: Clock },
+    { label: "Backups HBVision X", href: "/adminhbvisionx/backups", icon: Database },
+    { label: "Transfer & Migração", href: "/adminhbvisionx/transfer", icon: RefreshCw },
+    { label: "Equipe & Perfis", href: "/adminhbvisionx/users", icon: Shield },
+    { label: "Trilha de Auditoria", href: "/adminhbvisionx/audit", icon: History }
   ];
 
   const handleLogout = () => {
     localStorage.removeItem("admin_token");
     localStorage.removeItem("admin_user");
-    router.push("/admin-saas/login");
+    router.push("/adminhbvisionx/login");
   };
+
+  const initialLetter = adminName.trim().charAt(0).toUpperCase() || "A";
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
@@ -68,10 +102,10 @@ export default function AdminSaasLayout({ children }: { children: React.ReactNod
           </button>
           <div className="flex items-center gap-2">
             <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center font-bold text-slate-950">
-              A
+              {initialLetter}
             </div>
             <span className="font-semibold tracking-wide text-lg bg-gradient-to-r from-slate-100 to-slate-400 bg-clip-text text-transparent">
-              HBVisionX <span className="text-cyan-400 text-xs font-mono ml-1 px-1.5 py-0.5 rounded border border-cyan-500/30 bg-cyan-950/30">ADMIN</span>
+              HBVisionX
             </span>
           </div>
         </div>
@@ -134,7 +168,7 @@ export default function AdminSaasLayout({ children }: { children: React.ReactNod
               <p className="text-sm font-medium text-slate-200">{adminName}</p>
             </div>
             <div className="h-9 w-9 rounded-full bg-gradient-to-tr from-cyan-500/20 to-blue-600/20 border border-cyan-500/40 flex items-center justify-center font-bold text-cyan-400">
-              M
+              {initialLetter}
             </div>
           </div>
         </div>
@@ -152,7 +186,9 @@ export default function AdminSaasLayout({ children }: { children: React.ReactNod
             <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 px-3">Navegação Geral</p>
             <nav className="space-y-1">
               {menuItems.map((item) => {
-                const isActive = pathname?.startsWith(item.href) ?? false;
+                const targetKey = item.href.replace("/adminhbvisionx/", "").replace("/admin-saas/", "");
+                const currentKey = (pathname || "").replace("/adminhbvisionx/", "").replace("/admin-saas/", "");
+                const isActive = currentKey.startsWith(targetKey);
                 return (
                   <Link
                     key={item.href}

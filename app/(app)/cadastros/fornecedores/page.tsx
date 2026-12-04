@@ -6,7 +6,6 @@ import { toast } from "sonner";
 
 import { createRegistryAdapter, type RegistryListResponse, type RegistryRecord } from "@/features/registry/adapters";
 import type { FornecedorData } from "@/features/registry/entities/fornecedores/types";
-import { mockFornecedores } from "@/features/registry/entities/fornecedores/mocks";
 
 import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
 import { RegistryHeader } from "@/components/registry/RegistryHeader";
@@ -46,15 +45,12 @@ export default function FornecedoresListPage() {
       })
       .then((res) => {
         if (!alive) return;
-        if (res.total === 0) {
-          setData({ items: mockFornecedores, total: mockFornecedores.length, page: 1, pageSize });
-          return;
-        }
         setData(res);
       })
-      .catch(() => {
+      .catch((e) => {
         if (!alive) return;
-        setData({ items: mockFornecedores, total: mockFornecedores.length, page: 1, pageSize });
+        setError(e instanceof Error ? e.message : "Erro ao carregar");
+        setData({ items: [], total: 0, page: 1, pageSize });
       })
       .finally(() => {
         if (!alive) return;

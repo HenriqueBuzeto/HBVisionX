@@ -44,11 +44,14 @@ public sealed class CustomersController : ControllerBase
         if (!string.IsNullOrWhiteSpace(q))
         {
             var searchTerm = q.Trim().ToLower();
-            query = query.Where(c =>
-                c.Name.ToLower().Contains(searchTerm) ||
-                (c.Cpf != null && c.Cpf.Contains(searchTerm)) ||
-                (c.Phone != null && c.Phone.Contains(searchTerm)) ||
-                (c.Email != null && c.Email.ToLower().Contains(searchTerm)));
+            if (searchTerm != "%")
+            {
+                query = query.Where(c =>
+                    c.Name.ToLower().Contains(searchTerm) ||
+                    (c.Cpf != null && c.Cpf.Contains(searchTerm)) ||
+                    (c.Phone != null && c.Phone.Contains(searchTerm)) ||
+                    (c.Email != null && c.Email.ToLower().Contains(searchTerm)));
+            }
         }
 
         var total = await query.CountAsync(cancellationToken);

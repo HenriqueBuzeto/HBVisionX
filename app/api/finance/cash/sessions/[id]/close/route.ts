@@ -11,8 +11,8 @@ import type { PaymentMethod } from "@/lib/finance/types";
 import { assertSafeMoneyCents } from "@/lib/finance/money";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
     try {
@@ -23,8 +23,6 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
       });
       if (res.ok) {
         const data = payload?.data ?? payload;
-        if (data && data.session && data.totals) return NextResponse.json({ session: data.session, totals: data.totals });
-        if (data && data.totals && data.cashSession) return NextResponse.json({ session: data.cashSession, totals: data.totals });
         return NextResponse.json(data);
       }
       if (res.status !== 404) {
@@ -39,9 +37,9 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
     if (!decision.allowed) return NextResponse.json({ message: decision.reason }, { status: 403 });
 
     const session = await getCashSession(auth.branchId, params.id);
-    if (!session) return NextResponse.json({ message: "Não encontrado" }, { status: 404 });
+    if (!session) return NextResponse.json({ message: "NÃ£o encontrado" }, { status: 404 });
     if (session.status !== "open") {
-      return NextResponse.json({ message: "Caixa já está fechado." }, { status: 409 });
+      return NextResponse.json({ message: "Caixa jÃ¡ estÃ¡ fechado." }, { status: 409 });
     }
 
     const legacyBody = (body ?? {}) as {
@@ -54,8 +52,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
 
     const totals = await computeCashSessionTotals(auth.branchId, session.id);
 
-    const expectedByMethod: Partial<Record<PaymentMethod, number>> =
-      legacyBody.expectedByMethodCents ?? totals.byMethodCents;
+    const expectedByMethod: Partial<Record<PaymentMethod, number>> = totals.byMethodCents;
     const countedByMethod: Partial<Record<PaymentMethod, number>> = legacyBody.countedByMethodCents ?? {};
 
     const normalizedExpected: Partial<Record<PaymentMethod, number>> = {};
@@ -84,7 +81,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
     const requiresApproval = threshold > 0 && Math.abs(totalDiff) > threshold;
     if (totalDiff !== 0 && !(legacyBody.justification ?? "").trim()) {
       return NextResponse.json(
-        { message: "Justificativa é obrigatória quando houver diferença no fechamento." },
+        { message: "Justificativa Ã© obrigatÃ³ria quando houver diferenÃ§a no fechamento." },
         { status: 400 }
       );
     }
@@ -110,12 +107,18 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
     }, audit);
 
     if (res.conflict) {
-      return NextResponse.json({ message: "Conflito de versão (registro foi alterado).", current: res.current }, { status: 409 });
+      return NextResponse.json({ message: "Conflito de versÃ£o (registro foi alterado).", current: res.current }, { status: 409 });
+    }
+
+    // Se o usuÃ¡rio nÃ£o tem permissÃ£o para ver saldo, omite totals do retorno
+    const canViewBalance = auth.role === "administrador" || auth.role === "gerente";
+    if (!canViewBalance) {
+      return NextResponse.json({ session: res.session });
     }
 
     return NextResponse.json({ session: res.session, totals });
   } catch (err: any) {
-    if (err?.message === "NotFound") return NextResponse.json({ message: "Não encontrado" }, { status: 404 });
+    if (err?.message === "NotFound") return NextResponse.json({ message: "NÃ£o encontrado" }, { status: 404 });
     return NextResponse.json({ message: err?.message ?? "Erro" }, { status: 400 });
   }
 }

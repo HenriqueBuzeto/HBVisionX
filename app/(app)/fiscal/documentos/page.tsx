@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { NfceDanfePrint } from "@/components/fiscal/NfceDanfePrint";
+import { Printer } from "lucide-react";
 
 type FiscalDocument = {
   id: string;
@@ -54,6 +56,8 @@ function FiscalDocumentosContent() {
   const [status, setStatus] = useState("");
   const [model, setModel] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedDoc, setSelectedDoc] = useState<FiscalDocument | null>(null);
+  const [showDanfe, setShowDanfe] = useState(false);
   const [files, setFiles] = useState<FiscalFile[]>([]);
   const [dash, setDash] = useState<FiscalDashboard | null>(null);
 
@@ -159,7 +163,11 @@ function FiscalDocumentosContent() {
                 <button
                   key={d.id}
                   type="button"
-                  onClick={() => setSelectedId(d.id)}
+                  onClick={() => {
+                    setSelectedId(d.id);
+                    setSelectedDoc(d);
+                    setShowDanfe(false);
+                  }}
                   className={`w-full rounded-xl border px-4 py-3 text-left transition ${selectedId === d.id ? "border-primary" : "border-border hover:bg-muted/30"}`}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -180,8 +188,40 @@ function FiscalDocumentosContent() {
         </div>
 
         <div className="rounded-2xl border border-border bg-background p-6">
-          <h2 className="text-sm font-semibold">Arquivos</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Selecione um documento para ver XML/DANFE.</p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold">Arquivos & Impressão</h2>
+              <p className="mt-1 text-xs text-muted-foreground">Selecione um documento para ver XML/DANFE.</p>
+            </div>
+            {selectedDoc?.accessKey || selectedDoc?.status === "authorized" || selectedDoc?.status === "contingency" ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowDanfe((v) => !v)}
+              >
+                <Printer className="mr-1 h-3.5 w-3.5" />
+                {showDanfe ? "Ocultar DANFE" : "Visualizar DANFE"}
+              </Button>
+            ) : null}
+          </div>
+
+          {showDanfe && selectedDoc ? (
+            <div className="mt-4 p-3 bg-neutral-100 rounded-xl border border-border max-h-96 overflow-y-auto">
+              <NfceDanfePrint
+                document={{
+                  id: selectedDoc.id,
+                  model: selectedDoc.model,
+                  number: selectedDoc.number,
+                  series: selectedDoc.series,
+                  accessKey: selectedDoc.accessKey,
+                  status: selectedDoc.status,
+                  environment: selectedDoc.environment
+                }}
+                compact={false}
+              />
+            </div>
+          ) : null}
 
           <div className="mt-3 space-y-2">
             {selectedId && files.length === 0 ? (

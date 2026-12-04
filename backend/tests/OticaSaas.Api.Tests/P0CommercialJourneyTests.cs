@@ -57,13 +57,21 @@ public sealed class P0CommercialJourneyTests : PostgresTestBase
         {
             tradeName = "P0 Test", legalName = "P0 Test Ltda", cnpj = "11222333000181",
             domainSlug = slug, firstName = "P0", lastName = "Operator",
-            secondaryEmail = slug + "@example.invalid", password, planCode = "starter", acceptTerms = true
+            secondaryEmail = slug + "@example.invalid", password, planCode = "BASIC", acceptTerms = true
         }), "signup");
         var identity = signup.GetProperty("data").GetProperty("auth").GetProperty("user");
         var tenantId = identity.GetProperty("tenantId").GetGuid();
         var branchId = identity.GetProperty("branchId").GetGuid();
         var userId = identity.GetProperty("id").GetGuid();
         var email = identity.GetProperty("email").GetString();
+
+        // Gate 10: Signup-v2 creates tenants as pending_approval; approve the test tenant before login.
+        using (var db = CreateContext())
+        {
+            var createdTenant = await db.Tenants.FirstAsync(t => t.Id == tenantId);
+            createdTenant.Status = "active";
+            await db.SaveChangesAsync();
+        }
 
         var login = (await ReadSuccessAsync(await client.PostAsJsonAsync("/auth/login",
             new { email, password, tenantId }), "login")).GetProperty("data");

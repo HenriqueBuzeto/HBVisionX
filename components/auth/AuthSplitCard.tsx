@@ -21,7 +21,14 @@ import {
   Phone,
   ShieldCheck,
   Sparkles,
-  User
+  Tag,
+  User,
+  ExternalLink,
+  Clock,
+  MessageSquare,
+  Download,
+  FileText,
+  Info
 } from "lucide-react";
 
 import { cn } from "@/utils/cn";
@@ -65,28 +72,49 @@ function allSameChar(value: string) {
   return true;
 }
 
-function isValidCnpjDigits(cnpjDigits: string) {
-  if (!cnpjDigits) return false;
-  if (cnpjDigits.length !== 14) return false;
-  if (!/^\d+$/.test(cnpjDigits)) return false;
-  if (allSameChar(cnpjDigits)) return false;
+function cleanAlphanumericCnpj(v: string) {
+  return (v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
 
-  const numbers = cnpjDigits.split("").map((c) => Number(c));
+function isValidCnpj(rawCnpj: string) {
+  if (!rawCnpj) return false;
+  const clean = cleanAlphanumericCnpj(rawCnpj);
+  if (clean.length !== 14) return false;
+  if (allSameChar(clean)) return false;
+
+  // Posições 13 e 14 (DVs) devem ser dígitos numéricos estritos
+  if (!/^\d$/.test(clean[12]) || !/^\d$/.test(clean[13])) return false;
+
+  const values: number[] = new Array(14);
+  for (let i = 0; i < 12; i++) {
+    const code = clean.charCodeAt(i);
+    if (code >= 48 && code <= 57) {
+      values[i] = code - 48; // '0'-'9'
+    } else if (code >= 65 && code <= 90) {
+      values[i] = code - 48; // Regra RFB ASCII-48: 'A' (65-48=17) até 'Z' (90-48=42)
+    } else {
+      return false;
+    }
+  }
+
+  values[12] = Number(clean[12]);
+  values[13] = Number(clean[13]);
 
   const calcDigit = (weights: number[]) => {
     let sum = 0;
-    for (let i = 0; i < weights.length; i++) {
-      sum += numbers[i] * weights[i];
+    for (let i = 0; i < 12; i++) {
+      sum += values[i] * weights[i];
     }
     const mod = sum % 11;
     return mod < 2 ? 0 : 11 - mod;
   };
 
   const d1 = calcDigit([5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-  if (numbers[12] !== d1) return false;
+  if (values[12] !== d1) return false;
 
+  // Para o 2º DV, o cálculo considera as posições 1 a 12 com seus pesos
   const d2 = calcDigit([6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-  return numbers[13] === d2;
+  return values[13] === d2;
 }
 
 function isValidCpfDigits(cpfDigits: string) {
@@ -154,9 +182,9 @@ const signupSchema = z
     cnpj: z
       .string()
       .min(1, "CNPJ é obrigatório")
-      .transform((v) => digitsOnly(v))
-      .refine((v) => v.length === 14, "CNPJ deve ter 14 dígitos")
-      .refine((v) => isValidCnpjDigits(v), "CNPJ inválido"),
+      .transform((v) => cleanAlphanumericCnpj(v))
+      .refine((v) => v.length === 14, "CNPJ deve ter 14 caracteres")
+      .refine((v) => isValidCnpj(v), "CNPJ inválido"),
     stateRegistration: z.string().optional().or(z.literal("")),
     phone: z
       .string()
@@ -187,7 +215,8 @@ const signupSchema = z
     password: z.string().min(8, "A senha deve ter no mínimo 8 caracteres"),
     confirmPassword: z.string().min(8, "A confirmação deve ter no mínimo 8 caracteres"),
 
-    planCode: z.enum(["START", "PRO", "PLUS"], { required_error: "Selecione um plano" }),
+    planCode: z.enum(["BASIC", "PRO"], { error: "Selecione um plano" }),
+    billingDay: z.number().int().refine((val) => [1, 5, 10, 15, 25].includes(val), "Dia de vencimento inválido").default(10),
 
     acceptTerms: z.boolean().refine((v) => v === true, { message: "Você precisa aceitar os termos" })
   })
@@ -219,7 +248,7 @@ function maskCpf(value: string) {
 }
 
 function maskCnpj(value: string) {
-  const v = digitsOnly(value).slice(0, 14);
+  const v = cleanAlphanumericCnpj(value).slice(0, 14);
   const p1 = v.slice(0, 2);
   const p2 = v.slice(2, 5);
   const p3 = v.slice(5, 8);
@@ -772,6 +801,30 @@ function SignupForm({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
+  const [couponInput, setCouponInput] = useState("");
+  const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    description: string;
+    discountType: string;
+    discountValue: number;
+    durationMonths: number | null;
+    calculated: {
+      baseAmount: number;
+      discountPercentage: number;
+      discountAmount: number;
+      finalAmount: number;
+    };
+  } | null>(null);
+
+  const [submittedSuccess, setSubmittedSuccess] = useState<{
+    companyName: string;
+    email: string;
+    plan: string;
+    billingDay: number;
+    contractNumber?: string;
+    contractTerms?: string;
+  } | null>(null);
 
   const {
     register,
@@ -804,6 +857,7 @@ function SignupForm({
       password: "",
       confirmPassword: "",
       planCode: "PRO",
+      billingDay: 10,
       acceptTerms: false
     }
   });
@@ -815,6 +869,7 @@ function SignupForm({
   const firstName = watch("firstName");
   const lastName = watch("lastName");
   const planCode = watch("planCode");
+  const billingDay = watch("billingDay");
 
   const baseDomain = String(process.env.NEXT_PUBLIC_INTERNAL_EMAIL_BASE_DOMAIN ?? "oticasaas.com")
     .trim()
@@ -932,6 +987,47 @@ function SignupForm({
     setStep((s) => (s > 0 ? ((s - 1) as 0 | 1 | 2 | 3) : s));
   }, []);
 
+  const handleApplyCoupon = async () => {
+    if (!couponInput.trim()) {
+      toast.error("Digite o código do cupom.");
+      return;
+    }
+
+    setIsValidatingCoupon(true);
+    try {
+      const basePrice = planCode === "BASIC" ? 299.00 : 499.00;
+      const res = await fetch("/api/auth/validate-coupon", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: couponInput.trim().toUpperCase(),
+          planCode: planCode,
+          baseAmount: basePrice
+        })
+      });
+
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok || !data?.valid) {
+        toast.error(data?.message || "Cupom inválido ou expirado.");
+        return;
+      }
+
+      setAppliedCoupon(data);
+      toast.success(`Cupom "${data.code}" aplicado com sucesso!`);
+    } catch (err: any) {
+      toast.error(err?.message || "Erro ao validar cupom.");
+    } finally {
+      setIsValidatingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    toast.info("Cupom removido.");
+  };
+
   const onSubmit = async (values: SignupFormValues) => {
     try {
       setValue("domainSlug", computedSlug, { shouldDirty: true, shouldValidate: true });
@@ -958,7 +1054,9 @@ function SignupForm({
           jobTitle: values.jobTitle || null,
 
           planCode: values.planCode,
-          acceptTerms: values.acceptTerms
+          billingDay: values.billingDay || 10,
+          acceptTerms: values.acceptTerms,
+          couponCode: appliedCoupon?.code || null
         })
       });
 
@@ -969,11 +1067,111 @@ function SignupForm({
         return;
       }
 
-      router.replace("/dashboard");
+      const returnedContract = payload?.data?.contract || payload?.contract;
+
+      setSubmittedSuccess({
+        companyName: values.tradeName || values.legalName,
+        email: values.secondaryEmail,
+        plan: values.planCode === "BASIC" ? "Basic" : "Pro",
+        billingDay: values.billingDay || 10,
+        contractNumber: returnedContract?.contractNumber,
+        contractTerms: returnedContract?.termsContent
+      });
+      toast.success("Conta criada com sucesso! Aguardando liberação da equipe HBVisionX.");
     } catch (err: any) {
       toast.error(String(err?.message ?? "Não foi possível criar a conta."));
     }
   };
+
+  const handleDownloadContract = () => {
+    if (!submittedSuccess) return;
+    const content = submittedSuccess.contractTerms || `CONTRATO HBVISION X\n\nContratante: ${submittedSuccess.companyName}\nPlano: ${submittedSuccess.plan}\nVencimento: Todo dia ${submittedSuccess.billingDay}\n\nAguardando liberação de acesso pela equipe HBVisionX.`;
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Contrato-HBVisionX-${submittedSuccess.companyName.replace(/[^a-zA-Z0-9]/g, "_")}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success("Download do contrato formal realizado!");
+  };
+
+  if (submittedSuccess) {
+    const whatsappMessage = encodeURIComponent(
+      `Olá equipe de suporte da HBVisionX! Acabei de criar a conta para minha ótica (${submittedSuccess.companyName} - E-mail: ${submittedSuccess.email}). Gostaria de solicitar a liberação do meu acesso ao sistema para começar a usar a conta gratuita por 1 mês.`
+    );
+    const whatsappUrl = `https://wa.me/5511999998888?text=${whatsappMessage}`;
+
+    return (
+      <div className="flex h-full w-full flex-col justify-center animate-in fade-in duration-300">
+        <div className="rounded-3xl border border-orange-200 bg-white p-6 shadow-xl shadow-orange-500/5 text-center">
+          <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-amber-100 text-amber-700 shadow-sm mb-4">
+            <Clock className="h-8 w-8 animate-pulse text-orange-600" />
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-orange-100 text-orange-800 border border-orange-200 mb-3">
+            Acesso em Análise
+          </span>
+
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
+            Conta Criada com Sucesso!
+          </h2>
+
+          <div className="mt-3 rounded-2xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-700 text-left space-y-2.5">
+            <p className="font-semibold text-slate-900 flex items-center gap-1.5">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              Sua conta gratuita por 30 dias foi registrada!
+            </p>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              <strong>Aguarde até a liberação de acesso pela equipe HBVisionX...</strong>
+              {" "}Nossa equipe já recebeu sua solicitação e está liberando sua licença para uso completo do sistema.
+            </p>
+            <div className="pt-2 border-t border-slate-200 text-xs text-slate-500 flex justify-between">
+              <span>Plano: <strong>{submittedSuccess.plan}</strong></span>
+              <span>Vencimento: <strong>Todo dia {submittedSuccess.billingDay}</strong></span>
+            </div>
+            {submittedSuccess.contractNumber && (
+              <p className="text-[11px] font-mono text-cyan-700 bg-cyan-50 px-2 py-1 rounded border border-cyan-100">
+                Registro do Contrato: <strong>{submittedSuccess.contractNumber}</strong>
+              </p>
+            )}
+          </div>
+
+          <div className="mt-6 flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={handleDownloadContract}
+              className="inline-flex items-center justify-center gap-2 h-11 w-full rounded-xl bg-slate-900 text-white font-semibold text-xs shadow-md hover:bg-slate-800 transition-all cursor-pointer"
+            >
+              <Download className="h-4 w-4 text-cyan-400" />
+              Baixar Contrato Formal (.txt)
+            </button>
+
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 h-11 w-full rounded-xl bg-emerald-600 text-white font-semibold text-xs shadow-lg shadow-emerald-600/20 hover:bg-emerald-700 transition-all"
+            >
+              <MessageSquare className="h-4 w-4" />
+              Agilizar Liberação de Acesso via WhatsApp
+            </a>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onToggle}
+              className="w-full h-10 text-xs border-slate-300 hover:bg-slate-50 text-slate-700 mt-1"
+            >
+              Já foi liberado? Fazer Login
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full w-full flex-col justify-center">
@@ -1292,91 +1490,279 @@ function SignupForm({
 
             {step === 2 ? (
               <div className="rounded-2xl border border-border/70 bg-white p-4 shadow-sm">
-            <p className="text-[13px] font-semibold text-foreground/80">Plano</p>
-            <p className="mt-1 text-[12px] text-muted-foreground">Você poderá solicitar troca de plano futuramente.</p>
+                <div className="flex items-center justify-between">
+                  <p className="text-[13px] font-semibold text-foreground/80">Escolha seu plano</p>
+                  <Link
+                    href="/planos"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:text-orange-700 hover:underline"
+                  >
+                    Saiba mais sobre os planos
+                    <ExternalLink className="h-3 w-3" />
+                  </Link>
+                </div>
+                <p className="mt-1 text-[12px] text-muted-foreground">Preços por filial/loja ao mês. Você poderá adicionar filiais e alterar planos futuramente.</p>
 
-            <div className="mt-3 grid gap-2">
-              <button
-                type="button"
-                onClick={() => setValue("planCode", "START", { shouldDirty: true, shouldValidate: true })}
-                className={cn(
-                  "group relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border px-3 py-2 text-left transition-colors",
-                  "shadow-sm hover:shadow-md",
-                  planCode === "START" ? "border-sky-300/70 bg-sky-50" : "border-border/60 bg-white hover:bg-sky-50/40"
-                )}
-              >
-                <div className={cn("absolute inset-y-0 left-0 w-1", planCode === "START" ? "bg-sky-500" : "bg-sky-500/30")} />
-                <span className="inline-flex items-center gap-2 text-sm font-medium">
-                  <Sparkles className={cn("h-4 w-4", planCode === "START" ? "text-sky-600" : "text-sky-600/70")} />
-                  Start
-                </span>
-                {planCode === "START" ? <CheckCircle2 className="h-4 w-4 text-sky-600" /> : null}
-              </button>
+                <div className="mt-3 grid gap-3">
+                  {/* Plano Basic */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setValue("planCode", "BASIC", { shouldDirty: true, shouldValidate: true });
+                      if (appliedCoupon) setAppliedCoupon(null);
+                    }}
+                    className={cn(
+                      "group relative flex flex-col gap-2 overflow-hidden rounded-2xl border p-3.5 text-left transition-all",
+                      "shadow-sm hover:shadow-md",
+                      planCode === "BASIC"
+                        ? "border-sky-400/80 bg-sky-50/60 ring-2 ring-sky-400/30"
+                        : "border-border/70 bg-white hover:bg-sky-50/30"
+                    )}
+                  >
+                    <div className={cn("absolute inset-y-0 left-0 w-1.5", planCode === "BASIC" ? "bg-sky-500" : "bg-sky-500/20")} />
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className={cn("grid size-8 place-items-center rounded-xl", planCode === "BASIC" ? "bg-sky-500 text-white shadow-sm" : "bg-sky-100 text-sky-700")}>
+                          <Sparkles className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <div className="text-sm font-bold text-foreground">Basic</div>
+                          <div className="text-[11px] text-muted-foreground">Operação essencial completa</div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-base font-extrabold text-foreground">R$ 299<span className="text-xs font-normal text-muted-foreground">,90</span></div>
+                        <div className="text-[10px] text-muted-foreground">por loja / mês</div>
+                      </div>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between border-t border-border/50 pt-2 text-[11px] text-muted-foreground">
+                      <span>PDV rápido, OS, Estoque, Vendas e Caixa</span>
+                      {planCode === "BASIC" ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-sky-600">
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Selecionado
+                        </span>
+                      ) : null}
+                    </div>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => setValue("planCode", "PRO", { shouldDirty: true, shouldValidate: true })}
-                className={cn(
-                  "group relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border px-3 py-2 text-left transition-colors",
-                  "shadow-sm hover:shadow-md",
-                  planCode === "PRO" ? "border-orange-300/70 bg-orange-50" : "border-border/60 bg-white hover:bg-orange-50/40"
-                )}
-              >
-                <span className="inline-flex items-center gap-2 text-sm font-medium">
-                  <Crown className={cn("h-4 w-4", planCode === "PRO" ? "text-orange-600" : "text-orange-600/70")} />
-                  Pro
-                  <span className="ml-1 rounded-full bg-orange-200/70 px-2 py-0.5 text-[11px] font-semibold text-orange-950">Recomendado</span>
-                </span>
-                <div className={cn("absolute inset-y-0 left-0 w-1", planCode === "PRO" ? "bg-orange-500" : "bg-orange-500/30")} />
-                {planCode === "PRO" ? <CheckCircle2 className="h-4 w-4 text-orange-600" /> : null}
-              </button>
+                  {/* Plano Pro */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setValue("planCode", "PRO", { shouldDirty: true, shouldValidate: true });
+                      if (appliedCoupon) setAppliedCoupon(null);
+                    }}
+                    className={cn(
+                      "group relative flex flex-col gap-2 overflow-hidden rounded-2xl border p-3.5 text-left transition-all",
+                      "shadow-sm hover:shadow-md",
+                      planCode === "PRO"
+                        ? "border-orange-400/80 bg-orange-50/70 ring-2 ring-orange-400/30"
+                        : "border-border/70 bg-white hover:bg-orange-50/30"
+                    )}
+                  >
+                    <div className={cn("absolute inset-y-0 left-0 w-1.5", planCode === "PRO" ? "bg-orange-500" : "bg-orange-500/20")} />
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className={cn("grid size-8 place-items-center rounded-xl", planCode === "PRO" ? "bg-orange-500 text-white shadow-sm" : "bg-orange-100 text-orange-700")}>
+                          <Crown className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-bold text-foreground">Pro</span>
+                            <span className="rounded-full bg-orange-200/70 px-2 py-0.5 text-[10px] font-semibold text-orange-950">Recomendado</span>
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">Gestão inteligente e escala</div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-base font-extrabold text-foreground">R$ 499<span className="text-xs font-normal text-muted-foreground">,90</span></div>
+                        <div className="text-[10px] text-muted-foreground">por loja / mês</div>
+                      </div>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between border-t border-border/50 pt-2 text-[11px] text-muted-foreground">
+                      <span>Tudo do Basic + DRE Gerencial, CRM com IA e Metas</span>
+                      {planCode === "PRO" ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-orange-600">
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Selecionado
+                        </span>
+                      ) : null}
+                    </div>
+                  </button>
+                </div>
 
-              <button
-                type="button"
-                onClick={() => setValue("planCode", "PLUS", { shouldDirty: true, shouldValidate: true })}
-                className={cn(
-                  "group relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border px-3 py-2 text-left transition-colors",
-                  "shadow-sm hover:shadow-md",
-                  planCode === "PLUS" ? "border-violet-300/70 bg-violet-50" : "border-border/60 bg-white hover:bg-violet-50/40"
-                )}
-              >
-                <div className={cn("absolute inset-y-0 left-0 w-1", planCode === "PLUS" ? "bg-violet-500" : "bg-violet-500/30")} />
-                <span className="inline-flex items-center gap-2 text-sm font-medium">
-                  <ShieldCheck className={cn("h-4 w-4", planCode === "PLUS" ? "text-violet-600" : "text-violet-600/70")} />
-                  Plus
-                </span>
-                {planCode === "PLUS" ? <CheckCircle2 className="h-4 w-4 text-violet-600" /> : null}
-              </button>
-            </div>
+                {/* Seção de Cupom Promocional */}
+                <div className="mt-4 rounded-xl border border-dashed border-orange-200 bg-orange-50/40 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-orange-900">
+                      <Tag className="h-3.5 w-3.5 text-orange-600" /> Possui um cupom de desconto?
+                    </span>
+                  </div>
 
-            {errors.planCode?.message ? (
-              <p className="mt-2 text-xs font-medium text-rose-600">{errors.planCode.message as any}</p>
-            ) : null}
+                  {appliedCoupon ? (
+                    <div className="mt-2 flex items-center justify-between rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 text-xs text-emerald-800">
+                      <div>
+                        <div className="font-bold flex items-center gap-1">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                          Cupom {appliedCoupon.code} aplicado!
+                        </div>
+                        <div className="text-[11px] text-emerald-700 mt-0.5">
+                          {appliedCoupon.discountType === "percentage"
+                            ? `${appliedCoupon.discountValue}% de desconto (${appliedCoupon.calculated.discountAmount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })})`
+                            : `Desconto direto de ${appliedCoupon.calculated.discountAmount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`}
+                          {appliedCoupon.durationMonths ? ` por ${appliedCoupon.durationMonths} mês(es)` : " mensalmente"}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveCoupon}
+                        className="text-xs font-semibold text-rose-600 hover:text-rose-700 underline ml-2"
+                      >
+                        Remover
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-2 flex items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder="Código do cupom"
+                        value={couponInput}
+                        onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                        className="h-8 flex-1 rounded-lg border border-input bg-white px-2.5 text-xs font-mono tracking-wider uppercase placeholder:normal-case placeholder:font-sans focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-orange-500"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleApplyCoupon();
+                          }
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleApplyCoupon}
+                        disabled={isValidatingCoupon || !couponInput.trim()}
+                        className="h-8 text-xs font-semibold text-orange-700 hover:bg-orange-100/70 border-orange-200"
+                      >
+                        {isValidatingCoupon ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Aplicar"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Seção de Dia do Vencimento */}
+                <div className="mt-4 rounded-xl border border-border/70 bg-slate-50/70 p-3.5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold text-foreground">Melhor dia para vencimento da fatura</p>
+                      <p className="text-[11px] text-muted-foreground">Escolha a data ideal de pagamento mensal para sua ótica</p>
+                    </div>
+                    <span className="rounded-md bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-700">
+                      Dia {billingDay || 10}
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 flex items-center gap-2">
+                    {[1, 5, 10, 15, 20, 25].map((day) => {
+                      const isSelected = (billingDay || 10) === day;
+                      // Regra inteligente: se hoje for dia 20 (ou após o dia 15), dias muito próximos (1 e 5)
+                      // ficam indisponíveis para evitar geração de menos de 15/30 dias de trial
+                      const todayDate = new Date().getDate();
+                      const isDisabled = todayDate >= 16 && (day === 1 || day === 5);
+
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          disabled={isDisabled}
+                          onClick={() => {
+                            if (!isDisabled) {
+                              setValue("billingDay", day, { shouldDirty: true, shouldValidate: true });
+                            }
+                          }}
+                          className={cn(
+                            "flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all border text-center",
+                            isDisabled
+                              ? "bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed opacity-50"
+                              : isSelected
+                              ? "bg-orange-500 text-white border-orange-600 shadow-sm"
+                              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"
+                          )}
+                          title={isDisabled ? "Indisponível no momento para garantir o ciclo completo de avaliação" : `Vencimento todo dia ${day}`}
+                        >
+                          Dia {day < 10 ? `0${day}` : day}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <Info className="h-3.5 w-3.5 text-orange-600 shrink-0" />
+                    <span>A data de vencimento da mensalidade poderá ser ajustada posteriormente no painel da sua ótica caso queira.</span>
+                  </div>
+                </div>
+
+                {errors.planCode?.message ? (
+                  <p className="mt-2 text-xs font-medium text-rose-600">{errors.planCode.message as any}</p>
+                ) : null}
               </div>
             ) : null}
 
             {step === 3 ? (
               <>
-            <div className="rounded-2xl border border-border/70 bg-white p-4 shadow-sm">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-primary" />
-                <p className="text-[13px] font-semibold text-foreground/80">Revisão</p>
-              </div>
-              <div className="mt-2 space-y-1.5 text-[13px] text-muted-foreground">
-                <p className="flex items-center justify-between gap-3">
-                  <span>Empresa</span>
-                  <span className="font-semibold text-foreground/80 break-all">{tradeName || "-"}</span>
-                </p>
-                <p className="flex items-center justify-between gap-3">
-                  <span>Plano</span>
-                  <span className="font-semibold text-foreground/80 break-all">{planCode}</span>
-                </p>
-                <p className="flex items-center justify-between gap-3">
-                  <span>E-mail (login)</span>
-                  <span className="font-semibold text-foreground/80 break-all">{internalEmailPreview}</span>
-                </p>
-              </div>
-            </div>
+                <div className="rounded-2xl border border-border/70 bg-white p-4 shadow-sm">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-primary" />
+                    <p className="text-[13px] font-semibold text-foreground/80">Revisão da Contratação</p>
+                  </div>
+                  <div className="mt-2 space-y-2 text-[13px] text-muted-foreground">
+                    <p className="flex items-center justify-between gap-3">
+                      <span>Empresa</span>
+                      <span className="font-semibold text-foreground/80 break-all">{tradeName || "-"}</span>
+                    </p>
+                    <p className="flex items-center justify-between gap-3">
+                      <span>Plano Contratado</span>
+                      <span className="font-semibold text-foreground/80">
+                        {planCode === "BASIC" ? "Basic (R$ 299,00 / loja / mês)" : "Pro (R$ 499,00 / loja / mês)"}
+                      </span>
+                    </p>
+                    <p className="flex items-center justify-between gap-3">
+                      <span>Vencimento da Fatura</span>
+                      <span className="font-semibold text-orange-600">
+                        Todo dia {billingDay < 10 ? `0${billingDay}` : billingDay} de cada mês
+                      </span>
+                    </p>
+                    <p className="flex items-center justify-between gap-3 text-xs text-sky-700 bg-sky-50 px-2.5 py-1.5 rounded-lg border border-sky-100">
+                      <span className="font-semibold">Avaliação Gratuita:</span>
+                      <span>30 dias liberados após aprovação</span>
+                    </p>
+                    {appliedCoupon ? (
+                      <p className="flex items-center justify-between gap-3 text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg">
+                        <span className="font-medium flex items-center gap-1">
+                          <Tag className="h-3.5 w-3.5" /> Cupom {appliedCoupon.code}
+                        </span>
+                        <span className="font-bold">
+                          - {appliedCoupon.calculated.discountAmount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                        </span>
+                      </p>
+                    ) : null}
+                    <p className="flex items-center justify-between gap-3 border-t border-border/50 pt-2 font-bold text-foreground">
+                      <span>Total da Mensalidade</span>
+                      <span className="text-sm text-primary">
+                        {appliedCoupon
+                          ? appliedCoupon.calculated.finalAmount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+                          : planCode === "BASIC"
+                            ? "R$ 299,00"
+                            : "R$ 499,00"}{" "}
+                        <span className="text-xs font-normal text-muted-foreground">/ mês</span>
+                      </span>
+                    </p>
+                    <p className="flex items-center justify-between gap-3">
+                      <span>E-mail (login)</span>
+                      <span className="font-semibold text-foreground/80 break-all">{internalEmailPreview}</span>
+                    </p>
+                  </div>
+                </div>
 
             <div className="rounded-2xl border border-border/70 bg-white p-4 shadow-sm transition-colors hover:bg-muted/20">
               <div className="flex items-start gap-2">

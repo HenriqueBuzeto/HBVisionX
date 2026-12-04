@@ -25,3 +25,5 @@ export async function getAccessTokenFromCookies(requestHeaders?: Headers): Promi
 
   return null;
 }
+
+export const getAccessTokenFromCookiesAsync = getAccessTokenFromCookies;

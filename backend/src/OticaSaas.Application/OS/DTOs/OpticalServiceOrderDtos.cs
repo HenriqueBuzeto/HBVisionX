@@ -60,7 +60,13 @@ public record SellerDto(Guid Id, string Name);
 public record LabTrackingDto(Guid? LabSupplierId, string? ExternalOrderNumber, DateTimeOffset? ExpectedAt);
 public record InspectionDto(Guid Id, int AttemptNumber, InspectionOutcome Outcome, string? Notes, DateTimeOffset InspectedAt);
 public record RemakeDto(Guid Id, int Sequence, Guid InspectionId, string ReasonCode, RemakeResponsibleParty ResponsibleParty, string CostAssignedTo, decimal AdditionalCost, string Notes, DateTimeOffset CreatedAt);
-public record EventLogDto(Guid Id, ServiceOrderStatus FromStatus, ServiceOrderStatus ToStatus, DateTimeOffset OccurredAt, Guid UserId, string Reason, string? MetadataJson);
+public record EventLogDto(Guid Id, string EventType, ServiceOrderStatus FromStatus, ServiceOrderStatus ToStatus, DateTimeOffset OccurredAt, Guid UserId, string Reason, string? MetadataJson)
+{
+    public EventLogDto(Guid id, ServiceOrderStatus fromStatus, ServiceOrderStatus toStatus, DateTimeOffset occurredAt, Guid userId, string reason, string? metadataJson)
+        : this(id, toStatus.ToString(), fromStatus, toStatus, occurredAt, userId, reason, metadataJson)
+    {
+    }
+}
 
 public record PrescriptionDto(
     DateOnly? PrescriptionDate,
@@ -143,6 +149,14 @@ public record AddInspectionRequest(
     string? Notes
 );
 
+public record RemakeMaterialItemRequest(
+    Guid ProductId,
+    Guid? ProductVariantId,
+    decimal Quantity,
+    string ItemType, // "LENS", "FRAME", "ACCESSORY"
+    string MaterialSource // "STORE", "LAB", "CUSTOMER"
+);
+
 public record AddRemakeRequest(
     long Version,
     int Sequence,
@@ -152,7 +166,12 @@ public record AddRemakeRequest(
     string? CostAssignedTo,
     Guid? LabSupplierId,
     decimal AdditionalCost,
-    string? Notes
+    string? Notes,
+    List<RemakeMaterialItemRequest>? MaterialsToConsume = null,
+    string? NewFrameModel = null,
+    string? NewFrameColor = null,
+    string? NewFrameSize = null,
+    string? NewFrameBrand = null
 );
 
 public record OpticalServiceOrderSummaryResponse(

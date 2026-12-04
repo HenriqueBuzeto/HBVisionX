@@ -27,6 +27,7 @@ export interface MasterDataItem {
   label: string;
   code?: string | null;
   isActive?: boolean;
+  data?: any;
 }
 
 interface MasterDataComboboxProps {

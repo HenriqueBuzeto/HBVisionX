@@ -46,6 +46,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
+import { useSecurity } from "@/components/providers/SecurityProvider";
 
 type ForecastCalculationResult = {
   tenantId: string;
@@ -96,13 +97,25 @@ const MONTH_NAMES = [
 
 export default function ForecastCockpitPage() {
   const { theme } = useTheme();
+  const { user, branches, isTenantDirector, can } = useSecurity();
   const [loading, setLoading] = useState(true);
   const [simulating, setSimulating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
   const [fiscalYear, setFiscalYear] = useState(2026);
   const [scope, setScope] = useState<"BRANCH" | "CORPORATE">("BRANCH");
+  const [selectedBranchId, setSelectedBranchId] = useState<string>("");
   const [selectedScenario, setSelectedScenario] = useState<"BASE" | "OPTIMISTIC" | "CONSERVATIVE" | "CUSTOM">("BASE");
+
+  useEffect(() => {
+    if (user?.primaryBranchId) {
+      setSelectedBranchId(user.primaryBranchId);
+    } else if (branches && branches.length > 0) {
+      setSelectedBranchId(branches[0].id);
+    }
+  }, [user, branches]);
+
+  const activeBranchId = selectedBranchId || user?.primaryBranchId || (branches?.[0]?.id ?? "");
   
   // Drivers de Sensibilidade What-If (Valores simulados vs Baseline)
   const [ticketDelta, setTicketDelta] = useState(0); // Ticket Médio (%)
@@ -130,10 +143,7 @@ export default function ForecastCockpitPage() {
   const runSimulation = async (isReset = false) => {
     setSimulating(true);
     try {
-      const demoBranchId = "00000000-0000-0000-0000-000000000001";
-      const demoTenantId = "00000000-0000-0000-0000-000000000001";
-      const demoScenarioId = "00000000-0000-0000-0000-000000000001";
-      const demoRevisionId = "00000000-0000-0000-0000-000000000001";
+      const targetBranchId = scope === "CORPORATE" ? null : activeBranchId;
 
       const customDrivers = isReset ? [] : [
         { driverType: 1, valueMode: 2, numericValue: ticketDelta },
@@ -145,17 +155,32 @@ export default function ForecastCockpitPage() {
         { driverType: 7, valueMode: 2, numericValue: expenseGrowth }
       ];
 
-      const res = await fetch(
-        `/api/financial/forecasts/branches/${demoBranchId}/${demoScenarioId}/revisions/${demoRevisionId}/simulate?tenantId=${demoTenantId}&fiscalYear=${fiscalYear}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(customDrivers)
+      // Busca cenário ativo real para a filial selecionada
+      let scenarioId = "active-base";
+      let revisionId = "latest";
+
+      if (targetBranchId) {
+        const scenariosRes = await fetch(`/api/financial/forecasts/branches/${targetBranchId}/scenarios?fiscalYear=${fiscalYear}`).catch(() => null);
+        if (scenariosRes?.ok) {
+          const scenariosData = await scenariosRes.json().catch(() => null);
+          if (Array.isArray(scenariosData) && scenariosData.length > 0) {
+            scenarioId = scenariosData[0].id || scenarioId;
+            revisionId = scenariosData[0].latestRevisionId || revisionId;
+          }
         }
-      );
+      }
+
+      const simUrl = targetBranchId
+        ? `/api/financial/forecasts/branches/${targetBranchId}/${scenarioId}/revisions/${revisionId}/simulate?fiscalYear=${fiscalYear}`
+        : `/api/financial/forecasts/corporate?fiscalYear=${fiscalYear}`;
+
+      const res = await fetch(simUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(customDrivers)
+      });
 
       if (!res.ok) {
-        // Fallback para dados de demonstração no ambiente de testes
         generateDemoData(isReset);
       } else {
         const payload = await res.json();

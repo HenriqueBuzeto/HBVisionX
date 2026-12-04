@@ -7,6 +7,8 @@ using OticaSaas.Application.Modules.Sales.DTOs;
 using OticaSaas.Application.Modules.Sales.Services;
 using OticaSaas.Domain;
 using OticaSaas.Domain.Entities;
+using OticaSaas.Domain.Entities.Enums.OS;
+using OticaSaas.Domain.Services.OS;
 using OticaSaas.Infrastructure.Persistence;
 using MediatR;
 using OticaSaas.Application.Modules.SalesGoals.Commands;
@@ -21,6 +23,7 @@ public sealed class SaleCompletionService : ISaleCompletionService
     private readonly CommissionService _commissionService;
     private readonly CrmService _crmService;
     private readonly ISender _mediator;
+    private readonly IOpticalServiceOrderNumberGenerator _osNumberGenerator;
     private readonly ILogger<SaleCompletionService> _logger;
 
     public SaleCompletionService(
@@ -30,6 +33,7 @@ public sealed class SaleCompletionService : ISaleCompletionService
         CommissionService commissionService,
         CrmService crmService,
         ISender mediator,
+        IOpticalServiceOrderNumberGenerator osNumberGenerator,
         ILogger<SaleCompletionService> logger)
     {
         _dbContext = dbContext;
@@ -38,6 +42,7 @@ public sealed class SaleCompletionService : ISaleCompletionService
         _commissionService = commissionService;
         _crmService = crmService;
         _mediator = mediator;
+        _osNumberGenerator = osNumberGenerator;
         _logger = logger;
     }
 
@@ -57,7 +62,10 @@ public sealed class SaleCompletionService : ISaleCompletionService
 
         if (existing is not null)
         {
-            if (existing.SaleId != saleId) throw new InvalidOperationException("Chave de idempotência pertence a outra venda.");
+            if (existing.SaleId != saleId)
+            {
+                throw new InvalidOperationException($"A chave de idempotência '{key}' já foi utilizada para outra venda ({existing.SaleId}) neste tenant.");
+            }
             var already = await _dbContext.Sales
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.Id == existing.SaleId && x.DeletedAt == null, cancellationToken);
@@ -236,6 +244,9 @@ FOR UPDATE")
         // Cash movements
         CreateCashMovements(tenantId, userId, sale, payments, change);
 
+        // Financial receivables (para parcelamentos/crediário/boleto e vendas com contas a receber)
+        await CreateFinancialReceivablesAsync(tenantId, userId, sale, payments, cancellationToken);
+
         // Sale status history
         _dbContext.SaleStatusHistories.Add(new SaleStatusHistory
         {
@@ -260,6 +271,9 @@ FOR UPDATE")
             CreatedAt = DateTimeOffset.UtcNow,
         });
 
+        // Persistência Atômica / Transacional da Ordem de Serviço Óptica (HBVX-OPS-009)
+        await GenerateOpticalServiceOrderInsideTransactionAsync(tenantId, userId, sale, cancellationToken);
+
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
@@ -272,7 +286,11 @@ FOR UPDATE")
 
             if (winner is not null)
             {
-                if (winner.SaleId != saleId) throw new InvalidOperationException("Chave de idempotência pertence a outra venda.");
+                if (winner.SaleId != sale.Id)
+                {
+                    await tx.RollbackAsync(cancellationToken);
+                    throw new InvalidOperationException($"A chave de idempotência '{key}' já foi consumida por outra venda ({winner.SaleId}).");
+                }
                 var already = await _dbContext.Sales
                     .AsNoTracking()
                     .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.Id == winner.SaleId && x.DeletedAt == null, cancellationToken);
@@ -288,7 +306,23 @@ FOR UPDATE")
         }
         await tx.CommitAsync(cancellationToken);
 
-        // Disparar integrações (Side-effects unificados aqui)
+        // Recompor exposição de crédito do cliente pós-commit se a venda gerou parcelas a prazo
+        if (sale.CustomerId.HasValue)
+        {
+            try
+            {
+                var creditEngine = new OticaSaas.Application.Services.Credit.CustomerCreditEngineService(
+                    _dbContext,
+                    Microsoft.Extensions.Logging.Abstractions.NullLogger<OticaSaas.Application.Services.Credit.CustomerCreditEngineService>.Instance);
+                await creditEngine.RebuildExposureAsync(tenantId, sale.CustomerId.Value, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Falha ao recalcular exposição de crédito do cliente {CustomerId} após venda {SaleId}", sale.CustomerId, sale.Id);
+            }
+        }
+
+        // Disparar integrações (Side-effects pós-commit unificados)
         await TriggerCommissionAsync(tenantId, sale, cancellationToken);
         await TriggerSalesGoalsAsync(tenantId, sale, cancellationToken);
 
@@ -459,6 +493,11 @@ FOR UPDATE")
     {
         foreach (var p in payments)
         {
+            var methodNormalized = p.Method.Trim().ToLowerInvariant();
+            // Carnê próprio e boleto faturado a prazo NÃO geram entrada imediata no caixa físico
+            var isDeferred = methodNormalized.Contains("boleto") || methodNormalized.Contains("carne") || methodNormalized.Contains("carnê") || methodNormalized.Contains("crediario");
+            if (isDeferred) continue;
+
             _dbContext.CashMovements.Add(new CashMovement
             {
                 Id = Guid.NewGuid(),
@@ -483,6 +522,54 @@ FOR UPDATE")
                 Type="out",Category="cash",PaymentMethod="cash",Amount=-change,CorrelationId=sale.Id,
                 Description=$"sale:{sale.Id}:change",CreatedAt=DateTimeOffset.UtcNow,CreatedBy=userId
             });
+        }
+    }
+
+    private async Task CreateFinancialReceivablesAsync(Guid tenantId, Guid userId, Sale sale, List<SalePayment> payments, CancellationToken cancellationToken)
+    {
+        var paymentIndex = 1;
+        var currentYear = DateTime.UtcNow.Year;
+
+        foreach (var payment in payments)
+        {
+            var methodNormalized = payment.Method.Trim().ToLowerInvariant();
+            
+            // Paid para Cartão/Pix/Dinheiro à vista; Open para Boleto/Carnê/Crediário próprio
+            var isDeferredPayment = methodNormalized.Contains("boleto") || methodNormalized.Contains("carne") || methodNormalized.Contains("carnê") || methodNormalized.Contains("crediario");
+            var status = isDeferredPayment ? "OPEN" : "PAID";
+            var paidAmount = isDeferredPayment ? 0m : payment.Amount;
+
+            var recNumber = $"REC-{sale.BranchId.ToString().Substring(0, 4).ToUpper()}-{currentYear}-{sale.SaleNumber ?? sale.Id.ToString().Substring(0, 8).ToUpper()}-{paymentIndex}";
+
+            var receivable = new FinancialReceivable
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                BranchId = sale.BranchId,
+                SaleId = sale.Id,
+                SalePaymentId = payment.Id,
+                CustomerId = sale.CustomerId,
+                ReceivableNumber = recNumber,
+                Description = $"Recebível da Venda {sale.SaleNumber} (Parcela {paymentIndex}/{payments.Count})",
+                InstallmentNumber = paymentIndex,
+                TotalInstallments = payments.Count,
+                Amount = payment.Amount,
+                OriginalAmount = payment.Amount,
+                PaidAmount = paidAmount,
+                Status = status,
+                Source = "sale",
+                PaymentMethod = payment.Method,
+                IssueDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                DueDate = isDeferredPayment ? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30 * paymentIndex)) : DateOnly.FromDateTime(DateTime.UtcNow),
+                PaidDate = isDeferredPayment ? null : DateOnly.FromDateTime(DateTime.UtcNow),
+                CreatedAt = DateTimeOffset.UtcNow,
+                CreatedBy = userId,
+                UpdatedAt = DateTimeOffset.UtcNow,
+                UpdatedBy = userId
+            };
+
+            _dbContext.FinancialReceivables.Add(receivable);
+            paymentIndex++;
         }
     }
 
@@ -522,15 +609,20 @@ FOR UPDATE")
 
         try
         {
+            var competency = (sale.SoldAt ?? DateTimeOffset.UtcNow).ToString("yyyy-MM");
             var goalCmd = new UpdateSalesGoalProgressCommand
             {
                 TenantId = tenantId,
                 BranchId = sale.BranchId,
+                SellerId = sale.SellerUserId,
                 SellerUserId = sale.SellerUserId.Value,
+                CompetencyPeriod = competency,
                 Date = sale.SoldAt ?? DateTimeOffset.UtcNow,
                 DeltaAmount = sale.TotalAmount,
+                SourceSaleId = sale.Id,
                 ReferenceId = sale.Id,
                 ReferenceType = "SALE",
+                Reason = $"Acréscimo automático por Venda {sale.SaleNumber ?? sale.Id.ToString()}",
                 IdempotencyKey = $"GOAL_{sale.Id}"
             };
             await _mediator.Send(goalCmd, cancellationToken);
@@ -539,6 +631,383 @@ FOR UPDATE")
         {
             _logger.LogError(ex, $"Sales Goal update failed for sale {sale.Id}: {ex.Message}");
         }
+    }
+
+    private async Task GenerateOpticalServiceOrderInsideTransactionAsync(Guid tenantId, Guid userId, Sale sale, CancellationToken cancellationToken)
+    {
+        // 1. Verificar se a venda já possui OS vinculada (idempotência defensiva sob concorrência)
+        var existingOs = await _dbContext.OpticalServiceOrders
+            .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.SaleId == sale.Id, cancellationToken);
+
+        if (existingOs != null)
+        {
+            sale.OpticalServiceRequired = true;
+            sale.OpticalDataStatus = "complete";
+            return;
+        }
+
+        // 2. Identificar produtos reais da venda e classificar se há itens ópticos (armação/lentes)
+        var productIds = sale.Items
+            .Where(x => x.ProductId.HasValue)
+            .Select(x => x.ProductId!.Value)
+            .Distinct()
+            .ToList();
+
+        var products = await _dbContext.Products
+            .AsNoTracking()
+            .Where(p => p.TenantId == tenantId && productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+
+        var opticalTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "frame",
+            "lens",
+            "contact_lens",
+            "assembled_glasses"
+        };
+
+        var opticalItems = sale.Items
+            .Where(x => x.ProductId.HasValue && products.TryGetValue(x.ProductId.Value, out var prod) && opticalTypes.Contains(prod.ProductType))
+            .ToList();
+
+        bool hasOpticalItems = opticalItems.Any();
+
+        if (!hasOpticalItems)
+        {
+            // Venda comercial sem itens de laboratório óptico (acessórios, estojos, produtos avulsos)
+            sale.OpticalServiceRequired = false;
+            sale.OpticalDataStatus = "not_required";
+            return;
+        }
+
+        sale.OpticalServiceRequired = true;
+
+        // 3. Se não houver cliente ou se não houver receita associada, explicitar pendência operacional sem criar OS fictícia
+        if (!sale.CustomerId.HasValue || !sale.CustomerOpticalPrescriptionId.HasValue)
+        {
+            _logger.LogWarning($"Venda {sale.Id} possui itens ópticos mas não possui receita associada (CustomerOpticalPrescriptionId is null). Pendência registrada.");
+            sale.OpticalDataStatus = "pending_prescription";
+            return;
+        }
+
+        // 4. Carregar prescrição óptica real do cliente sob o mesmo tenant
+        var prescription = await _dbContext.CustomerOpticalPrescriptions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == sale.CustomerOpticalPrescriptionId.Value && p.TenantId == tenantId && p.DeletedAt == null, cancellationToken);
+
+        if (prescription == null)
+        {
+            _logger.LogWarning($"Receita {sale.CustomerOpticalPrescriptionId} não encontrada para o Tenant {tenantId}. Pendência registrada para a venda {sale.Id}.");
+            sale.OpticalDataStatus = "pending_prescription";
+            return;
+        }
+
+        // 5. Resolver SellerProfileId (obrigatório pelo schema de OpticalServiceOrder)
+        Guid sellerProfileId = Guid.Empty;
+        if (sale.SellerProfileId.HasValue && sale.SellerProfileId.Value != Guid.Empty)
+        {
+            sellerProfileId = sale.SellerProfileId.Value;
+        }
+        else if (sale.SellerUserId.HasValue)
+        {
+            var profile = await _dbContext.SellerProfiles
+                .AsNoTracking()
+                .FirstOrDefaultAsync(sp => sp.TenantId == tenantId && sp.UserId == sale.SellerUserId.Value, cancellationToken);
+            if (profile != null)
+            {
+                sellerProfileId = profile.Id;
+            }
+        }
+
+        if (sellerProfileId == Guid.Empty)
+        {
+            var anyProfile = await _dbContext.SellerProfiles
+                .AsNoTracking()
+                .FirstOrDefaultAsync(sp => sp.TenantId == tenantId, cancellationToken);
+            if (anyProfile != null)
+            {
+                sellerProfileId = anyProfile.Id;
+            }
+            else
+            {
+                // Criar SellerProfile padrão caso a base não possua nenhum configurado
+                var newProfile = new SellerProfile
+                {
+                    TenantId = tenantId,
+                    UserId = userId,
+                    CommissionPercent = 0m,
+                    MonthlyGoalAmount = 0m,
+                    Role = "Vendedor",
+                    Status = "active",
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    UpdatedAt = DateTimeOffset.UtcNow
+                };
+                _dbContext.SellerProfiles.Add(newProfile);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                sellerProfileId = newProfile.Id;
+            }
+        }
+
+        // 6. Gerar número de OS sequencial oficial atômico
+        var currentYear = DateTime.UtcNow.Year;
+        var osNumber = await _osNumberGenerator.GenerateNextNumberAsync(tenantId, sale.BranchId, currentYear, cancellationToken);
+
+        // 7. Montar Snapshot de Prescrição com esferas/cilindros normalizados em múltiplos de 0.25
+        var rxRight = prescription.RightEye != null
+            ? new OpticalEyePrescription(
+                prescription.RightEye.Sphere,
+                prescription.RightEye.Cylinder,
+                prescription.RightEye.Axis,
+                prescription.RightEye.Addition,
+                prescription.RightEye.PrismHorizontal,
+                prescription.RightEye.PrismHorizontalBase,
+                prescription.RightEye.PrismVertical,
+                prescription.RightEye.PrismVerticalBase)
+            : new OpticalEyePrescription(0m, 0m, null, 0m);
+
+        var rxLeft = prescription.LeftEye != null
+            ? new OpticalEyePrescription(
+                prescription.LeftEye.Sphere,
+                prescription.LeftEye.Cylinder,
+                prescription.LeftEye.Axis,
+                prescription.LeftEye.Addition,
+                prescription.LeftEye.PrismHorizontal,
+                prescription.LeftEye.PrismHorizontalBase,
+                prescription.LeftEye.PrismVertical,
+                prescription.LeftEye.PrismVerticalBase)
+            : new OpticalEyePrescription(0m, 0m, null, 0m);
+
+        var rxSnapshot = new OpticalPrescriptionSnapshot(
+            prescription.PrescriptionDate,
+            prescription.ExpiryDate,
+            prescription.PrescriberName,
+            prescription.PrescriberRegistration,
+            prescription.Notes,
+            prescription.Id,
+            rxRight,
+            rxLeft
+        );
+
+        var measurements = new ServiceOrderMeasurements(null, null, null, null, null, null);
+
+        // 8. Identificar Armação da venda para snapshot do Frame
+        var frameItem = opticalItems.FirstOrDefault(x => x.ProductId.HasValue && products.TryGetValue(x.ProductId.Value, out var p) && p.ProductType.Equals("frame", StringComparison.OrdinalIgnoreCase));
+        ServiceOrderFrame frameVo;
+        if (frameItem != null && frameItem.ProductId.HasValue)
+        {
+            var frameEntity = await _dbContext.Frames
+                .AsNoTracking()
+                .Include(f => f.ShapeEntity)
+                .Include(f => f.PrimaryColor)
+                .FirstOrDefaultAsync(f => f.ProductId == frameItem.ProductId.Value && f.TenantId == tenantId, cancellationToken);
+
+            frameVo = new ServiceOrderFrame(
+                FrameSource.CATALOG,
+                frameItem.ProductId.Value,
+                frameItem.ProductVariantId,
+                frameItem.BrandNameSnapshot ?? products[frameItem.ProductId.Value].Name,
+                frameItem.ModelCodeSnapshot ?? frameEntity?.Model ?? "Modelo Catálogo",
+                frameEntity?.InternalCode,
+                products[frameItem.ProductId.Value].Sku,
+                frameItem.ColorNameSnapshot ?? frameEntity?.Color,
+                frameEntity?.Material,
+                frameItem.ShapeNameSnapshot ?? frameEntity?.Shape,
+                frameEntity?.EyeSize,
+                frameEntity?.MeasureB,
+                frameEntity?.Bridge,
+                frameEntity?.Ed,
+                frameEntity?.Temple
+            );
+        }
+        else
+        {
+            frameVo = new ServiceOrderFrame(
+                FrameSource.CUSTOMER_OWNED,
+                null,
+                null,
+                "Armação Própria do Cliente",
+                "Própria",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+            );
+        }
+
+        var labTracking = new ServiceOrderLabTracking(null, null, null, null, null);
+
+        // 9. Instanciar e vincular OpticalServiceOrder
+        var expectedDeliveryAt = DateTimeOffset.UtcNow.AddDays(7);
+        var os = new OpticalServiceOrder(
+            tenantId,
+            sale.BranchId,
+            osNumber,
+            sale.CustomerId.Value,
+            sellerProfileId,
+            expectedDeliveryAt,
+            rxSnapshot,
+            measurements,
+            frameVo,
+            labTracking,
+            quoteId: null,
+            saleId: sale.Id
+        );
+
+        // Snapshot comercial fiel à venda realizada
+        os.UpdateCommercialSnapshot(
+            grossAmount: sale.SubtotalAmount,
+            discountAmount: sale.DiscountAmount,
+            netAmount: sale.TotalAmount
+        );
+        os.FreezeCommercial(DateTimeOffset.UtcNow);
+
+        // 10. Mapear ServiceOrderItems
+        foreach (var item in sale.Items)
+        {
+            ServiceOrderItemType itemType = ServiceOrderItemType.SERVICE;
+            if (item.ProductId.HasValue && products.TryGetValue(item.ProductId.Value, out var pr))
+            {
+                if (pr.ProductType.Equals("frame", StringComparison.OrdinalIgnoreCase)) itemType = ServiceOrderItemType.FRAME;
+                else if (pr.ProductType.Equals("lens", StringComparison.OrdinalIgnoreCase)) itemType = ServiceOrderItemType.LENS_RIGHT;
+                else itemType = ServiceOrderItemType.ADDON;
+            }
+
+            var soItem = new ServiceOrderItem(
+                tenantId: tenantId,
+                opticalServiceOrderId: os.Id,
+                itemType: itemType,
+                descriptionSnapshot: string.IsNullOrWhiteSpace(item.Description) ? "Item Óptico" : item.Description,
+                quantity: item.Quantity > 0 ? item.Quantity : 1m,
+                grossUnitPrice: item.UnitPrice,
+                itemDiscountAmount: item.DiscountValue,
+                allocatedOrderDiscountAmount: 0m,
+                productId: item.ProductId,
+                variantId: item.ProductVariantId,
+                skuSnapshot: item.ProductId.HasValue && products.TryGetValue(item.ProductId.Value, out var prodSku) ? prodSku.Sku : null,
+                brandSnapshot: item.BrandNameSnapshot,
+                requiresStockReservation: false, // Estoque físico já foi deduzido diretamente na conclusão da venda
+                stockReservationId: null
+            );
+
+            os.Items.Add(soItem);
+        }
+
+        // 11. Registrar log de evento de criação canônica
+        os.AddEventLog(
+            ServiceOrderStatus.DRAFT,
+            ServiceOrderStatus.DRAFT,
+            userId,
+            "OS gerada automaticamente na finalização da Venda óptica.",
+            System.Text.Json.JsonSerializer.Serialize(new { SaleId = sale.Id, SaleNumber = sale.SaleNumber, SaleTotal = sale.TotalAmount })
+        );
+
+        _dbContext.OpticalServiceOrders.Add(os);
+
+        // Venda recebe status 100% completo e rastreável
+        sale.OpticalDataStatus = "complete";
+        sale.OpticalServiceRequired = true;
+
+        _logger.LogInformation($"Ordem de Serviço #{os.OrderNumber} (Id: {os.Id}) criada e persistida com sucesso na mesma transação da Venda {sale.Id}.");
+    }
+
+    public async Task<OpticalServiceOrder> AttachPrescriptionAndGenerateOSAsync(
+        Guid tenantId,
+        Guid userId,
+        Guid saleId,
+        Guid prescriptionId,
+        CancellationToken cancellationToken)
+    {
+        await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        // Bloqueio pessimista da venda
+        var lockedSales = await _dbContext.Sales
+            .FromSqlInterpolated($@"SELECT * FROM sales
+WHERE tenant_id = {tenantId} AND id = {saleId} AND deleted_at IS NULL
+FOR UPDATE")
+            .ToListAsync(cancellationToken);
+
+        var sale = lockedSales.FirstOrDefault();
+        if (sale is null)
+        {
+            throw new InvalidOperationException("Venda não encontrada.");
+        }
+
+        if (!string.Equals(sale.Status, "completed", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Apenas vendas concluídas podem receber vinculação posterior de receita.");
+        }
+
+        // Se já existe OS vinculada, retornar idempotentemente
+        var existingOs = await _dbContext.OpticalServiceOrders
+            .Include(o => o.Items)
+            .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.SaleId == sale.Id, cancellationToken);
+
+        if (existingOs != null)
+        {
+            sale.OpticalDataStatus = "complete";
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+            return existingOs;
+        }
+
+        // Validar receita existente pertencente ao mesmo cliente e tenant
+        var prescription = await _dbContext.CustomerOpticalPrescriptions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == prescriptionId && p.TenantId == tenantId && p.DeletedAt == null, cancellationToken);
+
+        if (prescription == null)
+        {
+            throw new InvalidOperationException("Receita óptica não encontrada.");
+        }
+
+        if (sale.CustomerId.HasValue && prescription.CustomerId != sale.CustomerId.Value)
+        {
+            throw new InvalidOperationException("A receita informada pertence a um cliente diferente do cliente da venda.");
+        }
+
+        // Associar receita à venda
+        sale.CustomerOpticalPrescriptionId = prescription.Id;
+        if (!sale.CustomerId.HasValue)
+        {
+            sale.CustomerId = prescription.CustomerId;
+        }
+
+        // Carregar itens da venda
+        await _dbContext.Entry(sale).Collection(x => x.Items).LoadAsync(cancellationToken);
+
+        // Gerar OS atomicamente
+        await GenerateOpticalServiceOrderInsideTransactionAsync(tenantId, userId, sale, cancellationToken);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+
+        var createdOs = await _dbContext.OpticalServiceOrders
+            .Include(o => o.Items)
+            .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.SaleId == sale.Id, cancellationToken);
+
+        if (createdOs == null)
+        {
+            throw new InvalidOperationException("Falha ao persistir a Ordem de Serviço na recuperação da venda.");
+        }
+
+        // Log de auditoria da recuperação
+        await _auditLogService.LogAsync(
+            tenantId: tenantId,
+            action: "sale.prescription_attached_os_generated",
+            entityType: "OpticalServiceOrder",
+            entityId: createdOs.Id,
+            actorUserId: userId,
+            branchId: sale.BranchId,
+            after: new { SaleId = sale.Id, PrescriptionId = prescription.Id, OSId = createdOs.Id, OSNumber = createdOs.OrderNumber },
+            cancellationToken: cancellationToken);
+
+        return createdOs;
     }
 
     private async Task MarkOpticalRequirementAsync(Guid tenantId, Sale sale, CancellationToken cancellationToken)

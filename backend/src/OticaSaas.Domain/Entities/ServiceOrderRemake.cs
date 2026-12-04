@@ -36,10 +36,16 @@ public class ServiceOrderRemake : BaseEntity
         decimal additionalCost,
         string costAssignedTo,
         Guid? labSupplierId = null,
-        string? notes = null)
+        string? notes = null,
+        Guid? remakeId = null)
     {
         if (string.IsNullOrWhiteSpace(reasonCode)) throw new ArgumentException("ReasonCode is required");
         if (additionalCost < 0) throw new ArgumentException("AdditionalCost cannot be negative");
+
+        if (remakeId.HasValue && remakeId.Value != Guid.Empty)
+        {
+            Id = remakeId.Value;
+        }
 
         OpticalServiceOrderId = opticalServiceOrderId;
         Sequence = sequence;

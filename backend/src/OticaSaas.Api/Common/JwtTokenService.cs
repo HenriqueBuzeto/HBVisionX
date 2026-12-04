@@ -67,7 +67,9 @@ public sealed class JwtTokenService
         {
             new(JwtRegisteredClaimNames.Sub, userId.ToString()),
             new(JwtRegisteredClaimNames.Email, email),
-            new("admin", "true")
+            new("admin", "true"),
+            new("scope", "internal_admin"),
+            new(ClaimTypes.Role, role ?? "Master Owner")
         };
 
         if (!string.IsNullOrWhiteSpace(role))

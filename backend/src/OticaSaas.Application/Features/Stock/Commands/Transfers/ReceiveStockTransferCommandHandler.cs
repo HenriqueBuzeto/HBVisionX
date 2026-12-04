@@ -3,10 +3,12 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using OticaSaas.Application.DTOs.Inventory;
 using OticaSaas.Application.Services.Inventory;
+using OticaSaas.Domain.Constants;
+using OticaSaas.Domain.Entities;
 using OticaSaas.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace OticaSaas.Application.Features.Stock.Commands.Transfers;
 
@@ -36,6 +38,7 @@ public class ReceiveStockTransferCommandHandler : IRequestHandler<ReceiveStockTr
             var transfer = await _dbContext.StockTransfers
                 .FromSqlRaw(transferSql)
                 .Include(t => t.Items)
+                .Include(t => t.Discrepancies)
                 .SingleOrDefaultAsync(cancellationToken);
 
             if (transfer == null)
@@ -43,30 +46,40 @@ public class ReceiveStockTransferCommandHandler : IRequestHandler<ReceiveStockTr
                 return new StockMovementResultDto { Success = false, ErrorCode = "NOT_FOUND", ErrorMessage = "Transferência não encontrada." };
             }
 
-            if (transfer.Status != "DISPATCHED" && transfer.Status != "PARTIALLY_RECEIVED")
+            if (transfer.Status != StockTransferConstants.StatusDispatched && 
+                transfer.Status != StockTransferConstants.StatusInTransit && 
+                transfer.Status != StockTransferConstants.StatusPartiallyReceived)
             {
-                return new StockMovementResultDto { Success = false, ErrorCode = "INVALID_STATUS", ErrorMessage = "A transferência não está em status que permita recebimento." };
+                return new StockMovementResultDto
+                {
+                    Success = false,
+                    ErrorCode = "INVALID_STATUS",
+                    ErrorMessage = $"A transferência não está em status que permita recebimento. Status atual: {transfer.Status}."
+                };
             }
 
-            bool allFullyReceived = true;
+            bool hadDiscrepancy = false;
 
             foreach (var reqItem in request.Items)
             {
                 var item = transfer.Items.FirstOrDefault(i => i.Id == reqItem.TransferItemId);
                 if (item == null) continue;
 
-                if (reqItem.ReceivedQuantity <= 0) continue;
+                var totalClaimedFromTransit = reqItem.ReceivedQuantity + reqItem.DamagedQuantity + reqItem.ShortageQuantity;
+                if (totalClaimedFromTransit <= 0 && reqItem.ExcessQuantity <= 0) continue;
 
-                var remainingInTransit = item.DispatchedQuantity - item.ReceivedQuantity;
+                var remainingInTransit = item.DispatchedQuantity - item.ReceivedQuantity - item.DamagedQuantity;
 
-                if (reqItem.ReceivedQuantity > remainingInTransit)
+                if (totalClaimedFromTransit > remainingInTransit)
                 {
-                    return new StockMovementResultDto { Success = false, ErrorCode = "EXCEEDS_DISPATCHED", ErrorMessage = "Não é possível receber mais do que foi despachado/em trânsito." };
+                    await transaction.RollbackAsync(cancellationToken);
+                    return new StockMovementResultDto
+                    {
+                        Success = false,
+                        ErrorCode = "EXCEEDS_DISPATCHED",
+                        ErrorMessage = $"A soma de recebido ({reqItem.ReceivedQuantity}), avariado ({reqItem.DamagedQuantity}) e falta ({reqItem.ShortageQuantity}) excede a quantidade em trânsito ({remainingInTransit})."
+                    };
                 }
-
-                item.ReceivedQuantity += reqItem.ReceivedQuantity;
-
-                var postingId = $"AUTO:TRANSFER_IN:{transfer.Id}:{item.Id}:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
 
                 // Buscar valuation do movimento de saída de transferência correspondente
                 var outMov = await _dbContext.StockMovements
@@ -74,56 +87,197 @@ public class ReceiveStockTransferCommandHandler : IRequestHandler<ReceiveStockTr
                              && m.ReferenceType == "TRANSFER" 
                              && m.ReferenceId == transfer.Id 
                              && m.ProductId == item.ProductId
-                             && m.MovementType == "TRANSFER_OUT")
+                             && m.MovementType == StockMovementTypes.TransferOut)
                     .OrderByDescending(m => m.CreatedAt)
                     .FirstOrDefaultAsync(cancellationToken);
 
-                var movementRequest = new StockMovementRequestDto
-                {
-                    TenantId = request.TenantId,
-                    BranchId = transfer.DestinationBranchId,
-                    WarehouseId = transfer.DestinationWarehouseId,
-                    ProductId = item.ProductId,
-                    ProductVariantId = item.ProductVariantId,
-                    PhysicalDelta = reqItem.ReceivedQuantity,
-                    ReservedDelta = 0,
-                    BlockedDelta = 0,
-                    QuarantineDelta = 0,
-                    UnitCost = outMov?.UnitCost,
-                    ValuationSource = outMov?.UnitCost != null ? "INVENTORY_WEIGHTED_AVERAGE" : "UNAVAILABLE",
-                    MovementType = "TRANSFER_IN",
-                    ReferenceType = "TRANSFER",
-                    ReferenceId = transfer.Id,
-                    SourceModule = "inventory",
-                    UserId = request.UserId,
-                    CorrelationId = request.CorrelationId,
-                    PostingId = postingId
-                };
+                var unitCost = item.UnitCost ?? outMov?.UnitCost;
 
-                var movementResult = await _stockMovementService.RecordMovementAsync(movementRequest, cancellationToken);
-
-                if (!movementResult.Success)
+                // 1. Quantidade Íntegra Recebida (Entra no Físico Disponível do Destino)
+                if (reqItem.ReceivedQuantity > 0)
                 {
-                    await transaction.RollbackAsync(cancellationToken);
-                    return movementResult;
+                    item.ReceivedQuantity += reqItem.ReceivedQuantity;
+
+                    var postingId = $"AUTO:TRANSFER_IN:{transfer.Id}:{item.Id}:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+
+                    var movementRequest = new StockMovementRequestDto
+                    {
+                        TenantId = request.TenantId,
+                        BranchId = transfer.DestinationBranchId,
+                        WarehouseId = transfer.DestinationWarehouseId,
+                        ProductId = item.ProductId,
+                        ProductVariantId = item.ProductVariantId,
+                        PhysicalDelta = reqItem.ReceivedQuantity,
+                        ReservedDelta = 0,
+                        BlockedDelta = 0,
+                        QuarantineDelta = 0,
+                        UnitCost = unitCost,
+                        ValuationSource = unitCost != null ? "INVENTORY_WEIGHTED_AVERAGE" : "UNAVAILABLE",
+                        MovementType = StockMovementTypes.TransferIn,
+                        ReferenceType = "TRANSFER",
+                        ReferenceId = transfer.Id,
+                        SourceModule = "inventory",
+                        UserId = request.UserId,
+                        CorrelationId = request.CorrelationId,
+                        PostingId = postingId
+                    };
+
+                    var movementResult = await _stockMovementService.RecordMovementAsync(movementRequest, cancellationToken);
+                    if (!movementResult.Success)
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        return movementResult;
+                    }
                 }
 
-                if (item.ReceivedQuantity < item.DispatchedQuantity)
+                // 2. Quantidade Avariada (Entra em Bloqueio/Quarentena no Destino)
+                if (reqItem.DamagedQuantity > 0)
                 {
-                    allFullyReceived = false;
+                    item.DamagedQuantity += reqItem.DamagedQuantity;
+                    hadDiscrepancy = true;
+
+                    var postingId = $"AUTO:TRANSFER_DAMAGED:{transfer.Id}:{item.Id}:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+
+                    var movementRequest = new StockMovementRequestDto
+                    {
+                        TenantId = request.TenantId,
+                        BranchId = transfer.DestinationBranchId,
+                        WarehouseId = transfer.DestinationWarehouseId,
+                        ProductId = item.ProductId,
+                        ProductVariantId = item.ProductVariantId,
+                        PhysicalDelta = reqItem.DamagedQuantity,
+                        ReservedDelta = 0,
+                        BlockedDelta = reqItem.DamagedQuantity, // Bloqueado imediatamente para não vender
+                        QuarantineDelta = 0,
+                        UnitCost = unitCost,
+                        ValuationSource = unitCost != null ? "INVENTORY_WEIGHTED_AVERAGE" : "UNAVAILABLE",
+                        MovementType = StockMovementTypes.TransferIn,
+                        ReferenceType = "TRANSFER",
+                        ReferenceId = transfer.Id,
+                        SourceModule = "inventory",
+                        UserId = request.UserId,
+                        CorrelationId = request.CorrelationId,
+                        PostingId = postingId
+                    };
+
+                    var movementResult = await _stockMovementService.RecordMovementAsync(movementRequest, cancellationToken);
+                    if (!movementResult.Success)
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        return movementResult;
+                    }
+
+                    // Registra Divergência de Avaria
+                    _dbContext.StockTransferDiscrepancies.Add(new StockTransferDiscrepancy
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = request.TenantId,
+                        StockTransferId = transfer.Id,
+                        StockTransferItemId = item.Id,
+                        ProductId = item.ProductId,
+                        ProductVariantId = item.ProductVariantId,
+                        ExpectedQuantity = remainingInTransit,
+                        ReceivedQuantity = reqItem.ReceivedQuantity,
+                        DiscrepancyQuantity = reqItem.DamagedQuantity,
+                        DiscrepancyType = StockTransferConstants.DiscrepancyDamaged,
+                        Reason = "Item avariado no transporte ou conferência.",
+                        Notes = reqItem.Notes,
+                        Status = "PENDING",
+                        ReportedBy = request.UserId,
+                        ReportedAt = DateTimeOffset.UtcNow,
+                        CreatedAt = DateTimeOffset.UtcNow,
+                        UpdatedAt = DateTimeOffset.UtcNow
+                    });
                 }
+
+                // 3. Falta Física (Mercadoria não encontrada no pacote)
+                if (reqItem.ShortageQuantity > 0)
+                {
+                    hadDiscrepancy = true;
+                    _dbContext.StockTransferDiscrepancies.Add(new StockTransferDiscrepancy
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = request.TenantId,
+                        StockTransferId = transfer.Id,
+                        StockTransferItemId = item.Id,
+                        ProductId = item.ProductId,
+                        ProductVariantId = item.ProductVariantId,
+                        ExpectedQuantity = remainingInTransit,
+                        ReceivedQuantity = reqItem.ReceivedQuantity,
+                        DiscrepancyQuantity = reqItem.ShortageQuantity,
+                        DiscrepancyType = StockTransferConstants.DiscrepancyShortage,
+                        Reason = "Falta física identificada na conferência de recebimento.",
+                        Notes = reqItem.Notes,
+                        Status = "PENDING",
+                        ReportedBy = request.UserId,
+                        ReportedAt = DateTimeOffset.UtcNow,
+                        CreatedAt = DateTimeOffset.UtcNow,
+                        UpdatedAt = DateTimeOffset.UtcNow
+                    });
+                }
+
+                // 4. Sobra Inesperada (Mercadoria a mais - Não entra automaticamente em estoque disponível)
+                if (reqItem.ExcessQuantity > 0)
+                {
+                    hadDiscrepancy = true;
+                    _dbContext.StockTransferDiscrepancies.Add(new StockTransferDiscrepancy
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = request.TenantId,
+                        StockTransferId = transfer.Id,
+                        StockTransferItemId = item.Id,
+                        ProductId = item.ProductId,
+                        ProductVariantId = item.ProductVariantId,
+                        ExpectedQuantity = remainingInTransit,
+                        ReceivedQuantity = reqItem.ReceivedQuantity + reqItem.ExcessQuantity,
+                        DiscrepancyQuantity = reqItem.ExcessQuantity,
+                        DiscrepancyType = StockTransferConstants.DiscrepancyExcess,
+                        Reason = "Sobra física não documentada recebida no pacote.",
+                        Notes = reqItem.Notes,
+                        Status = "PENDING",
+                        ReportedBy = request.UserId,
+                        ReportedAt = DateTimeOffset.UtcNow,
+                        CreatedAt = DateTimeOffset.UtcNow,
+                        UpdatedAt = DateTimeOffset.UtcNow
+                    });
+                }
+
+                item.UpdatedAt = DateTimeOffset.UtcNow;
             }
 
-            // Check if there are other items not fully received
-            foreach (var item in transfer.Items)
+            // Verifica se todos os itens foram conferidos (seja por recebimento íntegro, avaria ou falta registrada)
+            var trackedDiscrepancies = _dbContext.StockTransferDiscrepancies.Local
+                .Where(d => d.StockTransferId == transfer.Id)
+                .ToList();
+
+            var persistedDiscrepancies = await _dbContext.StockTransferDiscrepancies
+                .Where(d => d.StockTransferId == transfer.Id && !trackedDiscrepancies.Select(td => td.Id).Contains(d.Id))
+                .ToListAsync(cancellationToken);
+
+            var allDiscrepancies = trackedDiscrepancies.Concat(persistedDiscrepancies).ToList();
+
+            bool allCompleted = transfer.Items.All(i =>
             {
-                if (item.ReceivedQuantity < item.DispatchedQuantity)
-                {
-                    allFullyReceived = false;
-                }
+                var shortages = allDiscrepancies
+                    .Where(d => d.StockTransferItemId == i.Id && d.DiscrepancyType == StockTransferConstants.DiscrepancyShortage)
+                    .Sum(d => d.DiscrepancyQuantity);
+
+                return (i.ReceivedQuantity + i.DamagedQuantity + shortages) >= i.DispatchedQuantity;
+            });
+
+            var totalDiscrepancies = allDiscrepancies.Count;
+
+            if (allCompleted)
+            {
+                transfer.Status = (hadDiscrepancy || totalDiscrepancies > 0)
+                    ? StockTransferConstants.StatusReceiptDiscrepancy 
+                    : StockTransferConstants.StatusCompleted;
+            }
+            else
+            {
+                transfer.Status = StockTransferConstants.StatusPartiallyReceived;
             }
 
-            transfer.Status = allFullyReceived ? "RECEIVED" : "PARTIALLY_RECEIVED";
             transfer.ReceivedBy = request.UserId;
             transfer.ReceivedAt = DateTimeOffset.UtcNow;
             transfer.UpdatedAt = DateTimeOffset.UtcNow;

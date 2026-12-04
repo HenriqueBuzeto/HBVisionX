@@ -31,7 +31,8 @@ export function DocumentField<T extends FieldValues>({
   errors,
   description,
   placeholder,
-  documentType = "auto"
+  documentType = "auto",
+  required
 }: {
   name: Path<T>;
   label: string;
@@ -40,6 +41,7 @@ export function DocumentField<T extends FieldValues>({
   description?: string;
   placeholder?: string;
   documentType?: "auto" | "cpf" | "cnpj";
+  required?: boolean;
 }) {
   const format = (raw: string) => {
     const d = onlyDigits(raw);
@@ -58,6 +60,7 @@ export function DocumentField<T extends FieldValues>({
       placeholder={placeholder ?? "000.000.000-00"}
       format={format}
       unformat={(masked) => onlyDigits(masked)}
+      required={required}
     />
   );
 }

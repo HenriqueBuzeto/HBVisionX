@@ -50,6 +50,8 @@ namespace OticaSaas.Api.Tests
             var branchId = Guid.NewGuid();
             var year = DateTime.UtcNow.Year;
 
+            await PostgresTestBase.SeedRequiredRelationsAsync(db, tenantId, branchId);
+
             var tasks = Enumerable.Range(0, 20).Select(_ => 
                 Task.Run(async () => {
                     using var innerDb = new AppDbContext(options);

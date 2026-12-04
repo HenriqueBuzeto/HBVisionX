@@ -10,6 +10,10 @@ using OticaSaas.Domain.Services.OS;
 using OticaSaas.Infrastructure.Persistence;
 using OticaSaas.Application.Common;
 
+using OticaSaas.Application.Services.Inventory;
+using OticaSaas.Domain.Constants;
+using OticaSaas.Application.DTOs.Inventory;
+
 namespace OticaSaas.Application.OS.UseCases;
 
 public class OpticalServiceOrderUseCases : IOpticalServiceOrderUseCases
@@ -19,19 +23,22 @@ public class OpticalServiceOrderUseCases : IOpticalServiceOrderUseCases
     private readonly IOpticalServiceOrderNumberGenerator _numberGenerator;
     private readonly ICurrentTenant _currentTenant;
     private readonly ICurrentUser _currentUser;
+    private readonly IStockMovementService _stockMovementService;
 
     public OpticalServiceOrderUseCases(
         AppDbContext dbContext,
         IOpticalServiceOrderTransitionPolicy transitionPolicy,
         IOpticalServiceOrderNumberGenerator numberGenerator,
         ICurrentTenant currentTenant,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IStockMovementService stockMovementService)
     {
         _dbContext = dbContext;
         _transitionPolicy = transitionPolicy;
         _numberGenerator = numberGenerator;
         _currentTenant = currentTenant;
         _currentUser = currentUser;
+        _stockMovementService = stockMovementService;
     }
 
     public async Task<OpticalServiceOrderDetailResponse> CreateAsync(Guid branchId, CreateOpticalServiceOrderRequest request, string idempotencyKey, CancellationToken cancellationToken)
@@ -520,6 +527,7 @@ public class OpticalServiceOrderUseCases : IOpticalServiceOrderUseCases
             .Include(x => x.Customer)
             .Include(x => x.SellerProfile).ThenInclude(s => s!.User)
             .Include(x => x.Lenses)
+            .Include(x => x.Items)
             .Include(x => x.Inspections)
             .Include(x => x.Remakes)
             .Include(x => x.EventLogs)
@@ -594,7 +602,7 @@ public class OpticalServiceOrderUseCases : IOpticalServiceOrderUseCases
             os.LabTracking != null ? new LabTrackingDto(os.LabTracking.LabSupplierId, os.LabTracking.ExternalOrderNumber, os.LabTracking.ExpectedAt) : null,
             (os.Inspections ?? Enumerable.Empty<ServiceOrderInspection>()).Select(i => new InspectionDto(i.Id, i.AttemptNumber, i.Outcome, i.Notes, i.InspectedAt)).ToList(),
             (os.Remakes ?? Enumerable.Empty<ServiceOrderRemake>()).Select(r => new RemakeDto(r.Id, r.Sequence, r.InspectionId, r.ReasonCode, r.ResponsibleParty, r.CostAssignedTo, r.AdditionalCost, r.Notes, r.CreatedAt)).ToList(),
-            (os.EventLogs ?? Enumerable.Empty<ServiceOrderEventLog>()).OrderBy(e => e.OccurredAt).Select(e => new EventLogDto(e.Id, e.FromStatus, e.ToStatus, e.OccurredAt, e.UserId, e.Reason, e.MetadataJson)).ToList(),
+            (os.EventLogs ?? Enumerable.Empty<ServiceOrderEventLog>()).OrderBy(e => e.OccurredAt).Select(e => new EventLogDto(e.Id, e.EventType, e.FromStatus, e.ToStatus, e.OccurredAt, e.UserId, e.Reason, e.MetadataJson)).ToList(),
             os.Version,
             _transitionPolicy.GetAvailableTransitions(os.Status, os.HoldPreviousStatus).Select(s => s.ToString()).ToList()
         );
@@ -767,14 +775,151 @@ public class OpticalServiceOrderUseCases : IOpticalServiceOrderUseCases
 
         if (os.Version != request.Version) throw new DbUpdateConcurrencyException("Stale version");
 
+        var effectiveBranchId = branchId != Guid.Empty ? branchId : os.BranchId;
+
+        // 1. Obter Warehouse da filial caso haja consumo de materiais da loja
+        Warehouse? warehouse = null;
+        if (request.MaterialsToConsume != null && request.MaterialsToConsume.Any(m => m.MaterialSource == "STORE"))
+        {
+            var firstProduct = request.MaterialsToConsume.FirstOrDefault(m => m.MaterialSource == "STORE");
+            if (firstProduct != null)
+            {
+                // Tenta encontrar o warehouse que já possui o saldo desse produto na filial
+                var balanceWarehouseId = await _dbContext.StockBalances
+                    .Where(b => b.TenantId == tenantId && b.BranchId == effectiveBranchId && b.ProductId == firstProduct.ProductId && b.WarehouseId != Guid.Empty)
+                    .Select(b => b.WarehouseId)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (balanceWarehouseId != Guid.Empty)
+                {
+                    warehouse = await _dbContext.Warehouses
+                        .FirstOrDefaultAsync(w => w.Id == balanceWarehouseId && w.IsActive, cancellationToken);
+                }
+            }
+
+            if (warehouse == null)
+            {
+                warehouse = await _dbContext.Warehouses
+                    .FirstOrDefaultAsync(w => w.TenantId == tenantId && w.BranchId == effectiveBranchId && w.Id != Guid.Empty && w.IsActive, cancellationToken);
+            }
+
+            if (warehouse == null)
+            {
+                warehouse = new Warehouse
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    BranchId = effectiveBranchId,
+                    Name = "Almoxarifado Principal",
+                    Type = "STANDARD",
+                    IsActive = true
+                };
+                _dbContext.Warehouses.Add(warehouse);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+        }
+
+        // 2. Consumir materiais do estoque da ótica via Kardex oficial (RemakeOut) ANTES de mutar o agregado OS
+        // Isso evita que SaveChangesAsync intermediário do StockMovementService tente persistir a OS em estado transitório
+        var consumedItemsLog = new List<object>();
+        var remakeCorrelationId = $"REMAKE-{Guid.NewGuid()}";
+        if (request.MaterialsToConsume != null && warehouse != null)
+        {
+            foreach (var mat in request.MaterialsToConsume)
+            {
+                if (mat.MaterialSource == "STORE" && mat.Quantity > 0)
+                {
+                    var movementRequest = new StockMovementRequestDto
+                    {
+                        TenantId = tenantId,
+                        BranchId = effectiveBranchId,
+                        WarehouseId = warehouse.Id,
+                        ProductId = mat.ProductId,
+                        ProductVariantId = mat.ProductVariantId,
+                        PhysicalDelta = -mat.Quantity,
+                        ReservedDelta = 0,
+                        BlockedDelta = 0,
+                        QuarantineDelta = 0,
+                        MovementType = StockMovementTypes.RemakeOut,
+                        ReferenceType = "REMAKE",
+                        ReferenceId = os.Id, // Vínculo com o agregado da Ordem de Serviço
+                        SourceModule = "LABORATORY_REMAKE",
+                        Reason = $"Refação da OS #{os.OrderNumber} ({request.ReasonCode})",
+                        Notes = request.Notes,
+                        PostingId = $"REMAKE-{os.Id}-{os.Remakes.Count + 1}-{mat.ProductId}",
+                        CorrelationId = remakeCorrelationId, // Identidade estável e inequívoca do evento de refação
+                        UserId = _currentUser.UserId
+                    };
+
+                    var movementResult = await _stockMovementService.RecordMovementAsync(movementRequest, cancellationToken);
+                    if (!movementResult.Success)
+                    {
+                        throw new InvalidOperationException($"Falha ao baixar estoque para refação da OS: {movementResult.ErrorMessage ?? movementResult.ErrorCode}");
+                    }
+
+                    consumedItemsLog.Add(new
+                    {
+                        correlationId = remakeCorrelationId,
+                        sequence = os.Remakes.Count + 1,
+                        productId = mat.ProductId,
+                        variantId = mat.ProductVariantId,
+                        quantity = mat.Quantity,
+                        type = mat.ItemType,
+                        source = mat.MaterialSource,
+                        movementId = movementResult.MovementId
+                    });
+                }
+            }
+        }
+
+        // 3. Mutar e persistir o agregado da OS
         var lastInspectionId = os.Inspections.LastOrDefault()?.Id ?? Guid.Empty;
         var sequence = os.Remakes.Count + 1;
+        Guid? remakeGuid = null;
+        if (Guid.TryParse(remakeCorrelationId.Substring("REMAKE-".Length), out var parsedGuid))
+        {
+            remakeGuid = parsedGuid;
+        }
 
-        os.AddRemake(sequence, lastInspectionId, request.ReasonCode ?? string.Empty, request.ResponsibleParty, request.AdditionalCost, request.CostAssignedTo ?? "Loja", request.LabSupplierId, request.Notes);
+        var remake = os.AddRemake(sequence, lastInspectionId, request.ReasonCode ?? string.Empty, request.ResponsibleParty, request.AdditionalCost, request.CostAssignedTo ?? "Loja", request.LabSupplierId, request.Notes, remakeGuid);
+        _dbContext.Entry(remake).State = EntityState.Added;
 
         var old = os.Status;
         os.TransitionTo(ServiceOrderStatus.REMAKE, _transitionPolicy);
-        os.AddEventLog(old, ServiceOrderStatus.REMAKE, _currentUser.UserId ?? Guid.Empty, $"Remake required due to {request.ReasonCode}", "{}");
+
+        // 4. Atualizar armação se foi fornecida nova armação na refação
+        if (!string.IsNullOrWhiteSpace(request.NewFrameModel))
+        {
+            var updatedFrame = new ServiceOrderFrame(
+                os.Frame.Source,
+                os.Frame.ProductId,
+                os.Frame.ProductVariantId,
+                request.NewFrameBrand ?? os.Frame.Brand,
+                request.NewFrameModel,
+                os.Frame.Reference,
+                os.Frame.Sku,
+                request.NewFrameColor ?? os.Frame.Color,
+                os.Frame.Material,
+                os.Frame.Shape,
+                os.Frame.MeasureA,
+                os.Frame.MeasureB,
+                os.Frame.Dbl,
+                os.Frame.Ed,
+                os.Frame.TempleLength
+            );
+            os.UpdateFrame(updatedFrame);
+        }
+
+        var metadataJson = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            reasonCode = request.ReasonCode,
+            responsibleParty = request.ResponsibleParty.ToString(),
+            additionalCost = request.AdditionalCost,
+            costAssignedTo = request.CostAssignedTo,
+            consumedMaterials = consumedItemsLog
+        });
+
+        os.AddEventLog(old, ServiceOrderStatus.REMAKE, _currentUser.UserId ?? Guid.Empty, $"Remake #{sequence} required due to {request.ReasonCode}", metadataJson);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
@@ -848,7 +993,7 @@ public class OpticalServiceOrderUseCases : IOpticalServiceOrderUseCases
             .FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId && (branchId == Guid.Empty || x.BranchId == branchId), cancellationToken)
             ?? throw new ArgumentException("Service order not found");
 
-        return os.EventLogs.Select(x => new EventLogDto(x.Id, x.FromStatus, x.ToStatus, x.OccurredAt, x.UserId, x.Reason, x.MetadataJson)).ToList();
+        return os.EventLogs.Select(x => new EventLogDto(x.Id, x.EventType, x.FromStatus, x.ToStatus, x.OccurredAt, x.UserId, x.Reason, x.MetadataJson)).ToList();
     }
 
     public async Task<IReadOnlyList<InspectionDto>> GetInspectionsAsync(Guid branchId, Guid id, CancellationToken cancellationToken)

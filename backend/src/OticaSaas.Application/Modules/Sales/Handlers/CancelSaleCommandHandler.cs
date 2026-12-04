@@ -96,7 +96,14 @@ public class CancelSaleCommandHandler : IRequestHandler<CancelSaleCommand, Resul
             .Where(r => r.TenantId == tenantId && r.SaleId == sale.Id && r.DeletedAt == null)
             .ToListAsync(cancellationToken);
 
-        var hasPaidReceivable = receivables.Any(r => r.PaidAmount > 0 || r.Status == "paid" || r.Status == "partially_paid");
+        var receivableIds = receivables.Select(r => r.Id).ToList();
+        var hasManualReceivablePayment = receivableIds.Count > 0 && await _dbContext.FinancialReceivablePayments
+            .AsNoTracking()
+            .AnyAsync(p => p.TenantId == tenantId && receivableIds.Contains(p.FinancialReceivableId), cancellationToken);
+        var hasInstantCashPayment = payments.Any(p => string.Equals(p.Method, "cash", StringComparison.OrdinalIgnoreCase));
+        var hasPaidReceivable = hasManualReceivablePayment || receivables.Any(r =>
+            (r.PaidAmount > 0 || r.Status == "paid" || r.Status == "partially_paid") &&
+            !(hasInstantCashPayment && r.Source == "sale" && r.InstallmentNumber == 1 && r.TotalInstallments == 1));
         if (hasPaidReceivable)
         {
             return Result<Guid>.Failure("Não é possível cancelar uma venda com recebíveis baixados/pagos. Faça o estorno financeiro das parcelas antes.");

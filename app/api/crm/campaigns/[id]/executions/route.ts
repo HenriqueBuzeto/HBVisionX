@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchBackendJson, handleProxyError } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   const url = new URL(request.url);
   const query = new URLSearchParams(url.searchParams);
 
@@ -14,7 +14,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
   });
 
   if (!res.ok) {
-    return handleProxyError(res, payload, "Erro ao carregar execuções");
+    return handleProxyError(res, payload, "Erro ao carregar execuÃ§Ãµes");
   }
 
   return NextResponse.json(payload?.data ?? payload);

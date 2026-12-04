@@ -19,30 +19,14 @@ public class SalesOrderNumberGenerator : OticaSaas.Application.Common.Interfaces
     public async Task<string> GenerateNumberAsync(Guid tenantId, Guid branchId, int year, CancellationToken cancellationToken)
     {
         var sql = @"
-            INSERT INTO ""SalesOrderSequences"" (""Id"", ""TenantId"", ""BranchId"", ""Year"", ""NextNumber"", ""Prefix"", ""Version"")
-            VALUES (@p0, @p1, @p2, @p3, 2, 'PV', 1)
-            ON CONFLICT (""TenantId"", ""BranchId"", ""Year"")
-            DO UPDATE SET ""NextNumber"" = ""SalesOrderSequences"".""NextNumber"" + 1
-            RETURNING ""NextNumber"";
+            INSERT INTO sales_order_sequences (id, tenant_id, branch_id, year, next_number, prefix, created_at, updated_at)
+            VALUES (@p0, @p1, @p2, @p3, 2, 'PV', NOW(), NOW())
+            ON CONFLICT (branch_id, prefix)
+            DO UPDATE SET next_number = sales_order_sequences.next_number + 1, updated_at = NOW()
+            RETURNING next_number;
         ";
 
         var id = Guid.NewGuid();
-        
-        // Ensure atomic increment
-        var result = await _db.Database.ExecuteSqlRawAsync(sql, new object[] { id, tenantId, branchId, year }, cancellationToken);
-        
-        // Fetch the generated next number
-        var nextNumberResult = await _db.SalesOrderSequences
-            .AsNoTracking()
-            .Where(s => s.TenantId == tenantId && s.BranchId == branchId && s.Year == year)
-            .Select(s => s.NextNumber)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        // The query above RETURNING isn't easily mapped via ExecuteSqlRaw if we don't have a specific entity type, 
-        // so we use a safe query approach or use Npgsql commands.
-        // Wait, RETURNING returns a result set, ExecuteSqlRaw returns rows affected.
-        // Let's use FromSqlRaw to get the result.
-        
         var nextNum = 1;
         var connection = _db.Database.GetDbConnection();
         using (var command = connection.CreateCommand())

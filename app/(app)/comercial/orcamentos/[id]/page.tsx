@@ -70,20 +70,23 @@ interface QuoteEvent {
 export default function QuoteDetailPage(props: { params: Promise<{ id: string }> }) {
   const params = use(props.params);
   const router = useRouter();
+  const { id } = params;
   const [quote, setQuote] = useState<QuoteDetail | null>(null);
   const [events, setEvents] = useState<QuoteEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [newValidUntil, setNewValidUntil] = useState("");
   const [extendModalOpen, setExtendModalOpen] = useState(false);
 
+  const [isConverting, setIsConverting] = useState(false);
+
   const fetchQuote = async () => {
     try {
-      const data = await apiFetch<QuoteDetail>(`/api/quotes/${params.id}`);
+      const data = await apiFetch<QuoteDetail>(`/api/quotes/${id}`);
       setQuote(data);
-      const eventsData = await apiFetch<QuoteEvent[]>(`/api/quotes/${params.id}/events`);
+      const eventsData = await apiFetch<QuoteEvent[]>(`/api/quotes/${id}/events`);
       setEvents(eventsData);
     } catch (err: any) {
-      toast.error(err.message || "Erro ao carregar orçamento.");
+      toast.error(err.message || "Erro ao carregar orÃ§amento.");
     } finally {
       setLoading(false);
     }
@@ -91,25 +94,67 @@ export default function QuoteDetailPage(props: { params: Promise<{ id: string }>
 
   useEffect(() => {
     fetchQuote();
-  }, [params.id]);
+  }, [id]);
 
   const handleAction = async (actionPath: string) => {
     if (!quote) return;
     try {
-      await apiFetch(`/api/quotes/${params.id}/transitions/${actionPath}?version=${quote.version}`, {
+      await apiFetch(`/api/quotes/${id}/transitions/${actionPath}?version=${quote.version}`, {
         method: "POST",
       });
-      toast.success("Orçamento atualizado.");
+      toast.success("OrÃ§amento atualizado.");
       fetchQuote();
     } catch (err: any) {
-      toast.error(err.message || "Falha na operação.");
+      toast.error(err.message || "Falha na operaÃ§Ã£o.");
+    }
+  };
+
+  const handleConvertToSalesOrder = async (destination: "order" | "pos") => {
+    if (!quote || isConverting) return;
+    setIsConverting(true);
+    try {
+      const idempotencyKey = crypto.randomUUID();
+      const res = (await apiFetch(`/api/sales-orders/${quote.id}/convert`, {
+        method: "POST",
+        headers: {
+          "Idempotency-Key": idempotencyKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          quoteId: quote.id,
+          branchId: quote.branchId || "00000000-0000-0000-0000-000000000000",
+          version: quote.version
+        })
+      })) as any;
+
+      if (!res.ok) {
+        if (res.status === 409) {
+          toast.error("Conflito de concorrÃªncia ou orÃ§amento jÃ¡ convertido.");
+          fetchQuote();
+          return;
+        }
+        throw new Error("Erro ao converter orÃ§amento.");
+      }
+
+      const salesOrderId = await res.json();
+      toast.success(`OrÃ§amento #${quote.number} convertido com sucesso no Pedido #${salesOrderId}!`);
+
+      if (destination === "pos") {
+        router.push(`/comercial/pedidos/${salesOrderId}`);
+      } else {
+        router.push(`/comercial/pedidos/${salesOrderId}`);
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Falha ao converter orÃ§amento.");
+    } finally {
+      setIsConverting(false);
     }
   };
 
   const handleExtendValidity = async () => {
     if (!quote || !newValidUntil) return;
     try {
-      await apiFetch(`/api/quotes/${params.id}/extend-validity?version=${quote.version}`, {
+      await apiFetch(`/api/quotes/${id}/extend-validity?version=${quote.version}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(new Date(newValidUntil).toISOString()),
@@ -127,7 +172,7 @@ export default function QuoteDetailPage(props: { params: Promise<{ id: string }>
   }
 
   if (!quote) {
-    return <div className="p-8 text-center text-destructive">Orçamento não encontrado.</div>;
+    return <div className="p-8 text-center text-destructive">OrÃ§amento nÃ£o encontrado.</div>;
   }
 
   const effStatus = quote.effectiveStatus;
@@ -146,8 +191,8 @@ export default function QuoteDetailPage(props: { params: Promise<{ id: string }>
 
   const formatEventType = (type: string) => {
     switch (type) {
-      case "Created": return "Criação";
-      case "StatusChanged": return "Mudança de Status";
+      case "Created": return "CriaÃ§Ã£o";
+      case "StatusChanged": return "MudanÃ§a de Status";
       case "ValidityChanged": return "Validade Alterada";
       case "Canceled": return "Cancelamento";
       default: return type;
@@ -161,15 +206,15 @@ export default function QuoteDetailPage(props: { params: Promise<{ id: string }>
           <Breadcrumbs
             items={[
               { label: "Comercial", href: "/comercial" },
-              { label: "Orçamentos", href: "/comercial/orcamentos" },
-              { label: `Nº ${quote.number}` },
+              { label: "OrÃ§amentos", href: "/comercial/orcamentos" },
+              { label: `NÂº ${quote.number}` },
             ]}
           />
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={() => router.push("/comercial/orcamentos")}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <h1 className="text-2xl font-bold tracking-tight">Orçamento #{quote.number}</h1>
+            <h1 className="text-2xl font-bold tracking-tight">OrÃ§amento #{quote.number}</h1>
             {getStatusBadge(effStatus)}
           </div>
         </div>
@@ -182,7 +227,7 @@ export default function QuoteDetailPage(props: { params: Promise<{ id: string }>
                 <Edit className="mr-2 h-4 w-4" /> Editar
               </Button>
               <Button onClick={() => handleAction("open")}>
-                <CheckCircle className="mr-2 h-4 w-4" /> Abrir Orçamento
+                <CheckCircle className="mr-2 h-4 w-4" /> Abrir OrÃ§amento
               </Button>
               <Button variant="outline" onClick={() => handleAction("cancel")}>
                 Cancelar
@@ -240,25 +285,29 @@ export default function QuoteDetailPage(props: { params: Promise<{ id: string }>
           {/* Actions ACCEPTED */}
           {effStatus === "ACCEPTED" && (
             <>
-              <Button variant="default" className="bg-sky-600 hover:bg-sky-700 text-white" onClick={() => {
-                toast.success(`Orçamento #${quote.number} convertido e enviado ao Balcão!`);
-                router.push("/pdv/balcao");
-              }}>
-                Enviar ao Balcão
+              <Button 
+                variant="default" 
+                className="bg-sky-600 hover:bg-sky-700 text-white" 
+                disabled={isConverting}
+                onClick={() => handleConvertToSalesOrder("order")}
+              >
+                {isConverting ? "Convertendo..." : "Gerar Pedido"}
               </Button>
-              <Button variant="default" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => {
-                toast.success(`Orçamento #${quote.number} convertido e enviado ao PDV!`);
-                router.push("/comercial/pdv");
-              }}>
-                Enviar ao PDV
+              <Button 
+                variant="default" 
+                className="bg-emerald-600 hover:bg-emerald-700 text-white" 
+                disabled={isConverting}
+                onClick={() => handleConvertToSalesOrder("pos")}
+              >
+                {isConverting ? "Convertendo..." : "Converter & Ir ao Pedido"}
               </Button>
-              <Button variant="outline" onClick={() => handleAction("cancel")}>
+              <Button variant="outline" disabled={isConverting} onClick={() => handleAction("cancel")}>
                 Cancelar
               </Button>
             </>
           )}
 
-          {/* Botão de Impressão PDF Oficial Server-Side */}
+          {/* BotÃ£o de ImpressÃ£o PDF Oficial Server-Side */}
           <Button variant="outline" onClick={() => window.open(`/api/quotes/${quote.id}/pdf`, "_blank")}>
             Baixar PDF Oficial (Server-Side)
           </Button>
@@ -276,13 +325,13 @@ export default function QuoteDetailPage(props: { params: Promise<{ id: string }>
                 <p className="text-sm text-muted-foreground mb-1">Cliente / Prospect</p>
                 {quote.customerId ? (
                   <div>
-                    <p className="font-medium">{quote.customerNameSnapshot || "Cliente não informado"}</p>
+                    <p className="font-medium">{quote.customerNameSnapshot || "Cliente nÃ£o informado"}</p>
                     <p className="text-xs text-muted-foreground break-all">ID: {quote.customerId}</p>
                   </div>
                 ) : (
                   <div>
-                    <p className="font-medium">{quote.prospectName || "Prospect não informado"}</p>
-                    <p className="text-xs text-muted-foreground">Contato: {quote.prospectContact || "—"}</p>
+                    <p className="font-medium">{quote.prospectName || "Prospect nÃ£o informado"}</p>
+                    <p className="text-xs text-muted-foreground">Contato: {quote.prospectContact || "â€”"}</p>
                     <Badge variant="outline" className="mt-1">PROSPECT</Badge>
                   </div>
                 )}
@@ -296,7 +345,7 @@ export default function QuoteDetailPage(props: { params: Promise<{ id: string }>
 
           <Card>
             <CardHeader>
-              <CardTitle>Itens do Orçamento</CardTitle>
+              <CardTitle>Itens do OrÃ§amento</CardTitle>
             </CardHeader>
             <CardContent>
               {quote.items.length === 0 ? (
@@ -306,7 +355,7 @@ export default function QuoteDetailPage(props: { params: Promise<{ id: string }>
                   {quote.items.map((item) => (
                     <div key={item.id} className="flex items-center justify-between p-3">
                       <div>
-                        <p className="font-medium text-sm">{item.productNameSnapshot || "Produto histórico indisponível no catálogo"}</p>
+                        <p className="font-medium text-sm">{item.productNameSnapshot || "Produto histÃ³rico indisponÃ­vel no catÃ¡logo"}</p>
                         <p className="text-xs text-muted-foreground">SKU: {item.skuSnapshot || "N/A"}</p>
                       </div>
                       <div className="text-right">
@@ -324,13 +373,13 @@ export default function QuoteDetailPage(props: { params: Promise<{ id: string }>
 
           <Card>
             <CardHeader>
-              <CardTitle>Condições e Observações</CardTitle>
+              <CardTitle>CondiÃ§Ãµes e ObservaÃ§Ãµes</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-6">
               <div className="space-y-4">
                 <div>
-                  <p className="text-sm text-muted-foreground mb-1">Condição de Pagamento</p>
-                  <p className="font-medium">{quote.paymentTerms || "Não informada"}</p>
+                  <p className="text-sm text-muted-foreground mb-1">CondiÃ§Ã£o de Pagamento</p>
+                  <p className="font-medium">{quote.paymentTerms || "NÃ£o informada"}</p>
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground mb-1">Validade</p>
@@ -343,9 +392,9 @@ export default function QuoteDetailPage(props: { params: Promise<{ id: string }>
                 </div>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground mb-1">Observações Externas</p>
+                <p className="text-sm text-muted-foreground mb-1">ObservaÃ§Ãµes Externas</p>
                 <div className="p-3 bg-muted/20 border rounded-md text-sm min-h-[5rem] whitespace-pre-wrap">
-                  {quote.externalObservation || "Nenhuma observação."}
+                  {quote.externalObservation || "Nenhuma observaÃ§Ã£o."}
                 </div>
               </div>
             </CardContent>
@@ -368,7 +417,7 @@ export default function QuoteDetailPage(props: { params: Promise<{ id: string }>
               </div>
               <div className="border-t pt-4 mt-2">
                 <div className="flex justify-between items-center">
-                  <span className="font-semibold text-lg">Total Líquido</span>
+                  <span className="font-semibold text-lg">Total LÃ­quido</span>
                   <span className="font-bold text-2xl text-primary">{formatCurrency(quote.netTotal)}</span>
                 </div>
               </div>
@@ -390,10 +439,10 @@ export default function QuoteDetailPage(props: { params: Promise<{ id: string }>
                         <span className="font-medium">{formatEventType(evt.eventType)}</span>
                         <span className="text-xs text-muted-foreground">{formatDate(evt.occurredAt, { showTime: true })}</span>
                       </div>
-                      <p className="text-muted-foreground text-xs">{evt.userName || "Usuário não identificado"}</p>
+                      <p className="text-muted-foreground text-xs">{evt.userName || "UsuÃ¡rio nÃ£o identificado"}</p>
                       {evt.reason && <p className="text-xs mt-1 text-primary italic">&quot;{evt.reason}&quot;</p>}
                       {evt.toStatus && evt.toStatus !== evt.fromStatus && (
-                        <p className="text-xs mt-1 font-semibold">{evt.fromStatus || "NONE"} → {evt.toStatus}</p>
+                        <p className="text-xs mt-1 font-semibold">{evt.fromStatus || "NONE"} â†’ {evt.toStatus}</p>
                       )}
                     </div>
                   ))}

@@ -248,10 +248,10 @@ function SettingsOverviewContent() {
 
         <StatusCard
           title="Fiscal / NFC-e"
-          description={effective ? `Ambiente: ${effective.fiscal.environment}` : "Carregando..."}
+          description={effective ? `Ambiente: ${effective.fiscal?.environment ?? "homologação"}` : "Carregando..."}
           badge={
             effective
-              ? effective.fiscal.readyForNfce
+              ? effective.fiscal?.readyForNfce
                 ? { label: "Pronto", variant: "default" }
                 : { label: "Incompleto", variant: "destructive" }
               : null
@@ -262,16 +262,16 @@ function SettingsOverviewContent() {
 
         <StatusCard
           title="Focus Provider"
-          description={effective ? (effective.fiscal.focusEnabled ? "Ativo" : "Não configurado") : "Carregando..."}
-          badge={effective ? (effective.fiscal.focusEnabled ? { label: "OK", variant: "default" } : { label: "Atenção", variant: "secondary" }) : null}
+          description={effective ? (effective.fiscal?.focusEnabled ? "Ativo" : "Não configurado") : "Carregando..."}
+          badge={effective ? (effective.fiscal?.focusEnabled ? { label: "OK", variant: "default" } : { label: "Atenção", variant: "secondary" }) : null}
           loading={!mounted || loading || !effective}
           href="/settings/fiscal"
         />
 
         <StatusCard
           title="CSC (NFC-e)"
-          description={effective ? (effective.fiscal.cscConfigured ? "Configurado" : "Pendente") : "Carregando..."}
-          badge={effective ? (effective.fiscal.cscConfigured ? { label: "OK", variant: "default" } : { label: "Pendente", variant: "destructive" }) : null}
+          description={effective ? (effective.fiscal?.cscConfigured ? "Configurado" : "Pendente") : "Carregando..."}
+          badge={effective ? (effective.fiscal?.cscConfigured ? { label: "OK", variant: "default" } : { label: "Pendente", variant: "destructive" }) : null}
           loading={!mounted || loading || !effective}
           href="/settings/fiscal"
         />
@@ -280,12 +280,12 @@ function SettingsOverviewContent() {
           title="Série / Numeração"
           description={
             effective
-              ? effective.fiscal.seriesConfigured
-                ? `Série ${effective.fiscal.series} · Próximo ${effective.fiscal.nextNumber}`
+              ? effective.fiscal?.seriesConfigured
+                ? `Série ${effective.fiscal?.series ?? 1} · Próximo ${effective.fiscal?.nextNumber ?? 1}`
                 : "Série NFC-e não configurada"
               : "Carregando..."
           }
-          badge={effective ? (effective.fiscal.seriesConfigured ? { label: "OK", variant: "default" } : { label: "Pendente", variant: "destructive" }) : null}
+          badge={effective ? (effective.fiscal?.seriesConfigured ? { label: "OK", variant: "default" } : { label: "Pendente", variant: "destructive" }) : null}
           loading={!mounted || loading || !effective}
           href="/settings/fiscal/series"
         />

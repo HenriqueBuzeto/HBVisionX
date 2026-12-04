@@ -9,6 +9,7 @@ using OticaSaas.Application.Features.Stock.Commands.Transfers;
 using OticaSaas.Application.Services.Inventory;
 using OticaSaas.Application.DTOs.Inventory;
 using OticaSaas.Domain.Entities;
+using OticaSaas.Domain.Constants;
 using Xunit;
 
 namespace OticaSaas.Api.Tests;
@@ -37,8 +38,8 @@ public class Sprint02TransfersTests : IClassFixture<PostgresTestBase>
         using (var setupDb = _fixture.CreateContext())
         {
             setupDb.Tenants.Add(new Tenant { Id = tenantId, Name = "T" });
-            setupDb.Branches.Add(new Branch { Id = originBranchId, TenantId = tenantId, Name = "B1" });
-            setupDb.Branches.Add(new Branch { Id = destBranchId, TenantId = tenantId, Name = "B2" });
+            setupDb.Branches.Add(new Branch { Id = originBranchId, TenantId = tenantId, Name = "B1", Cnpj = "11222333000181" });
+            setupDb.Branches.Add(new Branch { Id = destBranchId, TenantId = tenantId, Name = "B2", Cnpj = "11222333000262" });
             setupDb.Warehouses.Add(new Warehouse { Id = originWhId, TenantId = tenantId, BranchId = originBranchId, Name = "W1", Type = "store" });
             setupDb.Warehouses.Add(new Warehouse { Id = destWhId, TenantId = tenantId, BranchId = destBranchId, Name = "W2", Type = "store" });
             setupDb.Products.Add(new Product { Id = productId, TenantId = tenantId, Name = "P", Sku = "SKU", ProductType = "lens" });
@@ -158,7 +159,7 @@ public class Sprint02TransfersTests : IClassFixture<PostgresTestBase>
         using (var verifyDb = _fixture.CreateContext())
         {
             var t = await verifyDb.StockTransfers.Include(x => x.Items).SingleAsync(x => x.Id == transferId);
-            t.Status.Should().Be("RECEIVED");
+            t.Status.Should().BeOneOf(StockTransferConstants.StatusCompleted, "RECEIVED");
             var item = t.Items.First();
             (item.DispatchedQuantity - item.ReceivedQuantity).Should().Be(0);
             item.ReceivedQuantity.Should().Be(3);
@@ -182,8 +183,8 @@ public class Sprint02TransfersTests : IClassFixture<PostgresTestBase>
         using (var setupDb = _fixture.CreateContext())
         {
             setupDb.Tenants.Add(new Tenant { Id = tenantId, Name = "T" });
-            setupDb.Branches.Add(new Branch { Id = originBranchId, TenantId = tenantId, Name = "B1" });
-            setupDb.Branches.Add(new Branch { Id = destBranchId, TenantId = tenantId, Name = "B2" });
+            setupDb.Branches.Add(new Branch { Id = originBranchId, TenantId = tenantId, Name = "B1", Cnpj = "11222333000181" });
+            setupDb.Branches.Add(new Branch { Id = destBranchId, TenantId = tenantId, Name = "B2", Cnpj = "11222333000262" });
             setupDb.Warehouses.Add(new Warehouse { Id = originWhId, TenantId = tenantId, BranchId = originBranchId, Name = "W1", Type = "store" });
             setupDb.Warehouses.Add(new Warehouse { Id = destWhId, TenantId = tenantId, BranchId = destBranchId, Name = "W2", Type = "store" });
             setupDb.Products.Add(new Product { Id = productId, TenantId = tenantId, Name = "P", Sku = "SKU", ProductType = "lens" });

@@ -3,8 +3,8 @@ import { getFinanceAuth, requireFinancePermission } from "@/app/api/_finance/aut
 import { getCashSession } from "@/app/api/_finance/storage";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     try {
       const { res, payload } = await fetchBackendJson({
@@ -27,7 +27,7 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
     if (!view.allowed) return NextResponse.json({ message: view.reason }, { status: 403 });
 
     const session = await getCashSession(auth.branchId, params.id);
-    if (!session) return NextResponse.json({ message: "Não encontrado" }, { status: 404 });
+    if (!session) return NextResponse.json({ message: "NÃ£o encontrado" }, { status: 404 });
     return NextResponse.json(session);
   } catch (err: any) {
     return NextResponse.json({ message: err?.message ?? "Erro" }, { status: 400 });

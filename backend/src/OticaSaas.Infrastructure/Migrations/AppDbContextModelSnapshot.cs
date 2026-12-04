@@ -1199,6 +1199,156 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.ToTable("branches", (string)null);
                 });
 
+            modelBuilder.Entity("OticaSaas.Domain.Entities.BranchSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("AppliedCouponCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("applied_coupon_code");
+
+                    b.Property<decimal>("BaseMonthlyPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("base_monthly_price");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid?>("CommercialDiscountApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("commercial_discount_approved_by");
+
+                    b.Property<DateOnly?>("CommercialDiscountExpiresAt")
+                        .HasColumnType("date")
+                        .HasColumnName("commercial_discount_expires_at");
+
+                    b.Property<string>("CommercialDiscountReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("commercial_discount_reason");
+
+                    b.Property<int?>("CommercialDiscountRemainingCycles")
+                        .HasColumnType("integer")
+                        .HasColumnName("commercial_discount_remaining_cycles");
+
+                    b.Property<string>("CommercialDiscountType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("standard")
+                        .HasColumnName("commercial_discount_type");
+
+                    b.Property<long>("ConcurrencyToken")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("concurrency_token");
+
+                    b.Property<Guid?>("ContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("CurrentPeriodEnd")
+                        .HasColumnType("date")
+                        .HasColumnName("current_period_end");
+
+                    b.Property<DateOnly>("CurrentPeriodStart")
+                        .HasColumnType("date")
+                        .HasColumnName("current_period_start");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<decimal>("DiscountPercentage")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0.00m)
+                        .HasColumnName("discount_percentage");
+
+                    b.Property<decimal>("FinalMonthlyPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("final_monthly_price");
+
+                    b.Property<Guid?>("LegalEntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("legal_entity_id");
+
+                    b.Property<int>("NetworkStorePosition")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("network_store_position");
+
+                    b.Property<DateOnly>("NextBillingDate")
+                        .HasColumnType("date")
+                        .HasColumnName("next_billing_date");
+
+                    b.Property<string>("PlanCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("BASIC")
+                        .HasColumnName("plan_code");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("active")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("ContractId");
+
+                    b.HasIndex("LegalEntityId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_branch_subscriptions_tenant_id");
+
+                    b.HasIndex("TenantId", "BranchId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_branch_subscriptions_tenant_branch");
+
+                    b.ToTable("branch_subscriptions", (string)null);
+                });
+
             modelBuilder.Entity("OticaSaas.Domain.Entities.BudgetAlertLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3600,6 +3750,301 @@ namespace OticaSaas.Infrastructure.Migrations
 
                             t.HasCheckConstraint("ck_company_profiles_cnpj_root_matches", "\"cnpj_root\" = substring(\"cnpj\" from 1 for 8)");
                         });
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ConsignmentAgreement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AgreementNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("agreement_number");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<decimal>("CommissionPercentage")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("commission_percentage");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset?>("EndDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_date");
+
+                    b.Property<Guid?>("FiscalDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fiscal_document_id");
+
+                    b.Property<string>("FiscalDocumentKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("fiscal_document_key");
+
+                    b.Property<string>("FiscalStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("NOT_REQUIRED")
+                        .HasColumnName("fiscal_status");
+
+                    b.Property<string>("Modality")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasDefaultValue("INBOUND_CONSIGNMENT")
+                        .HasColumnName("modality");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid?>("PartnerBranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("partner_branch_id");
+
+                    b.Property<string>("SettlementTerms")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("settlement_terms");
+
+                    b.Property<DateTimeOffset>("StartDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("DRAFT")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("FiscalDocumentId");
+
+                    b.HasIndex("PartnerBranchId");
+
+                    b.HasIndex("SupplierId");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.HasIndex("TenantId", "AgreementNumber")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Modality");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("consignment_agreements", (string)null);
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ConsignmentAgreementItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AgreedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("agreed_quantity");
+
+                    b.Property<Guid>("ConsignmentAgreementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consignment_agreement_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid?>("ProductVariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_variant_id");
+
+                    b.Property<decimal>("ReceivedOrShippedQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("received_or_shipped_quantity");
+
+                    b.Property<decimal>("ReturnedQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("returned_quantity");
+
+                    b.Property<decimal>("SoldQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("sold_quantity");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("UnitAgreedPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("unit_agreed_price");
+
+                    b.Property<decimal?>("UnitCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("unit_cost");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsignmentAgreementId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ProductVariantId");
+
+                    b.HasIndex("TenantId", "ConsignmentAgreementId");
+
+                    b.ToTable("consignment_agreement_items", (string)null);
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ConsignmentEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConsignmentAgreementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consignment_agreement_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("event_type");
+
+                    b.Property<string>("MetadataJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("metadata_json");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsignmentAgreementId");
+
+                    b.HasIndex("TenantId", "ConsignmentAgreementId");
+
+                    b.ToTable("consignment_events", (string)null);
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.Convention", b =>
@@ -7283,7 +7728,7 @@ namespace OticaSaas.Infrastructure.Migrations
 
                     b.Property<bool>("Active")
                         .HasColumnType("boolean")
-                        .HasColumnName("active");
+                        .HasColumnName("is_active");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -12085,7 +12530,8 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnName("id");
 
                     b.Property<decimal>("AvailableBalance")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("available_balance");
 
                     b.Property<Guid?>("BeneficiaryCustomerId")
@@ -12098,7 +12544,8 @@ namespace OticaSaas.Infrastructure.Migrations
 
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
                         .HasColumnName("code");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -12122,17 +12569,24 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnName("message");
 
                     b.Property<decimal>("OriginalBalance")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("original_balance");
 
                     b.Property<string>("RedeemScope")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasDefaultValue("TENANT")
                         .HasColumnName("redeem_scope");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("ACTIVE")
                         .HasColumnName("status");
 
                     b.Property<Guid>("TenantId")
@@ -12152,12 +12606,23 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnName("valid_until");
 
                     b.Property<long>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("version");
 
                     b.HasKey("Id");
 
-                    b.ToTable("gift_cards");
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasFilter("deleted_at IS NULL");
+
+                    b.HasIndex("TenantId", "IssuedBranchId")
+                        .HasFilter("deleted_at IS NULL");
+
+                    b.HasIndex("TenantId", "Status")
+                        .HasFilter("deleted_at IS NULL");
+
+                    b.ToTable("gift_cards", (string)null);
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.GiftCardTransaction", b =>
@@ -12168,11 +12633,13 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnName("id");
 
                     b.Property<decimal>("Amount")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
                     b.Property<decimal>("BalanceAfter")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("balance_after");
 
                     b.Property<Guid?>("BranchId")
@@ -12197,7 +12664,8 @@ namespace OticaSaas.Infrastructure.Migrations
 
                     b.Property<string>("IdempotencyKey")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
                         .HasColumnName("idempotency_key");
 
                     b.Property<string>("Reason")
@@ -12214,7 +12682,8 @@ namespace OticaSaas.Infrastructure.Migrations
 
                     b.Property<string>("TransactionType")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("transaction_type");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
@@ -12229,7 +12698,14 @@ namespace OticaSaas.Infrastructure.Migrations
 
                     b.HasIndex("GiftCardId");
 
-                    b.ToTable("gift_card_transactions");
+                    b.HasIndex("TenantId", "GiftCardId");
+
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "SaleId");
+
+                    b.ToTable("gift_card_transactions", (string)null);
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.IdempotencyRecord", b =>
@@ -15442,6 +15918,307 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.ToTable("operational_score_snapshots");
                 });
 
+            modelBuilder.Entity("OticaSaas.Domain.Entities.OpticalConditional", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("ConditionalNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("conditional_number");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset?>("DispatchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dispatched_at");
+
+                    b.Property<DateTimeOffset>("DueDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_date");
+
+                    b.Property<Guid?>("FiscalDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fiscal_document_id");
+
+                    b.Property<string>("FiscalDocumentKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("fiscal_document_key");
+
+                    b.Property<DateTimeOffset?>("FiscalDueDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fiscal_due_date");
+
+                    b.Property<string>("FiscalFramework")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("INTERNAL_DISPENSED")
+                        .HasColumnName("fiscal_framework");
+
+                    b.Property<string>("FiscalStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("NOT_REQUIRED")
+                        .HasColumnName("fiscal_status");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("ResponsibleUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsible_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("DRAFT")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("TermAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("term_accepted_at");
+
+                    b.Property<string>("TermAcceptedHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("term_accepted_hash");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("FiscalDocumentId");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.HasIndex("TenantId", "ConditionalNumber")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CustomerId");
+
+                    b.HasIndex("TenantId", "DueDate");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("optical_conditionals", (string)null);
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.OpticalConditionalEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("event_type");
+
+                    b.Property<string>("MetadataJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("metadata_json");
+
+                    b.Property<Guid>("OpticalConditionalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("optical_conditional_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OpticalConditionalId");
+
+                    b.HasIndex("TenantId", "OpticalConditionalId");
+
+                    b.ToTable("optical_conditional_events", (string)null);
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.OpticalConditionalItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("ConvertedQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("converted_quantity");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("DamagedQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("damaged_quantity");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<decimal>("DeliveredQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("delivered_quantity");
+
+                    b.Property<Guid>("OpticalConditionalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("optical_conditional_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid?>("ProductVariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_variant_id");
+
+                    b.Property<decimal>("ReferencePrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("reference_price");
+
+                    b.Property<string>("ReturnInspectionNotes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("return_inspection_notes");
+
+                    b.Property<decimal>("ReturnedQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("returned_quantity");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal?>("UnitCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("unit_cost");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OpticalConditionalId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ProductVariantId");
+
+                    b.HasIndex("TenantId", "OpticalConditionalId");
+
+                    b.ToTable("optical_conditional_items", (string)null);
+                });
+
             modelBuilder.Entity("OticaSaas.Domain.Entities.OpticalServiceOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -16494,6 +17271,344 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.ToTable("pilot_feature_flags");
                 });
 
+            modelBuilder.Entity("OticaSaas.Domain.Entities.PlatformCoupon", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasDefaultValue("")
+                        .HasColumnName("description");
+
+                    b.Property<string>("DiscountType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("percentage")
+                        .HasColumnName("discount_type");
+
+                    b.Property<decimal>("DiscountValue")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasDefaultValue(0.00m)
+                        .HasColumnName("discount_value");
+
+                    b.Property<int?>("DurationMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_months");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<int?>("MaxUses")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_uses");
+
+                    b.Property<decimal?>("MinimumAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("minimum_amount");
+
+                    b.Property<Guid?>("TargetLegalEntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_legal_entity_id");
+
+                    b.Property<string>("TargetPlanCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("target_plan_code");
+
+                    b.Property<Guid?>("TargetTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("UsesCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("uses_count");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_until");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_platform_coupons_code");
+
+                    b.HasIndex("TargetLegalEntityId")
+                        .HasDatabaseName("ix_platform_coupons_target_legal_entity");
+
+                    b.HasIndex("TargetTenantId")
+                        .HasDatabaseName("ix_platform_coupons_target_tenant");
+
+                    b.ToTable("platform_coupons", (string)null);
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.PlatformCustomerGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("contact_email");
+
+                    b.Property<string>("ContactName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("contact_name");
+
+                    b.Property<string>("ContactPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("contact_phone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("active")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_platform_customer_groups_tenant_id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_platform_customer_groups_code");
+
+                    b.ToTable("platform_customer_groups", (string)null);
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.PlatformLegalEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Bairro")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("bairro");
+
+                    b.Property<string>("Cep")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("cep");
+
+                    b.Property<string>("Cidade")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("cidade");
+
+                    b.Property<string>("Cnpj")
+                        .IsRequired()
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasColumnName("cnpj");
+
+                    b.Property<string>("Complemento")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("complemento");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("CustomerGroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_group_id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("EmailFinanceiro")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("email_financeiro");
+
+                    b.Property<string>("EmailFiscal")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("email_fiscal");
+
+                    b.Property<string>("EstablishmentType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("matriz")
+                        .HasColumnName("establishment_type");
+
+                    b.Property<string>("Estado")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("InscricaoEstadual")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("inscricao_estadual");
+
+                    b.Property<string>("InscricaoMunicipal")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("inscricao_municipal");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Logradouro")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("logradouro");
+
+                    b.Property<string>("NomeFantasia")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nome_fantasia");
+
+                    b.Property<string>("Numero")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("numero");
+
+                    b.Property<string>("RazaoSocial")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("razao_social");
+
+                    b.Property<string>("Telefone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("telefone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerGroupId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_platform_legal_entities_tenant_id");
+
+                    b.HasIndex("TenantId", "Cnpj")
+                        .IsUnique()
+                        .HasDatabaseName("ux_platform_legal_entities_cnpj");
+
+                    b.ToTable("platform_legal_entities", (string)null);
+                });
+
             modelBuilder.Entity("OticaSaas.Domain.Entities.Prescription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -17030,6 +18145,14 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid?>("DefaultSupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("default_supplier_id");
+
+                    b.Property<int?>("DefaultWarrantyMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("default_warranty_months");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -17040,17 +18163,54 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<string>("ManufacturerName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("manufacturer_name");
+
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
                     b.Property<string>("NormalizedName")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasDefaultValue("")
                         .HasColumnName("normalized_name");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("RepresentativeEmail")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("representative_email");
+
+                    b.Property<string>("RepresentativeName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("representative_name");
+
+                    b.Property<string>("RepresentativePhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("representative_phone");
+
+                    b.Property<string>("Segment")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("segment");
+
+                    b.Property<decimal?>("SuggestedMarkupPercent")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)")
+                        .HasColumnName("suggested_markup_percent");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -17075,6 +18235,11 @@ namespace OticaSaas.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DefaultSupplierId");
+
+                    b.HasIndex("TenantId", "DefaultSupplierId")
+                        .HasDatabaseName("ix_product_brands_tenant_default_supplier_id");
+
                     b.HasIndex("TenantId", "Id")
                         .IsUnique()
                         .HasDatabaseName("ux_product_brands_tenant_id");
@@ -17085,6 +18250,84 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasFilter("\"deleted_at\" IS NULL");
 
                     b.ToTable("product_brands", (string)null);
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ProductBrandSupplier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<Guid>("BrandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("brand_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_default");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BrandId");
+
+                    b.HasIndex("SupplierId");
+
+                    b.HasIndex("TenantId", "SupplierId")
+                        .HasDatabaseName("ix_product_brand_suppliers_tenant_supplier_id");
+
+                    b.HasIndex("TenantId", "BrandId", "SupplierId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_product_brand_suppliers_tenant_brand_supplier")
+                        .HasFilter("\"deleted_at\" IS NULL");
+
+                    b.ToTable("product_brand_suppliers", (string)null);
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.ProductCategory", b =>
@@ -20891,6 +22134,277 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.ToTable("refresh_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ReplenishmentDecision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("ApprovedQuantity")
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasColumnName("approved_quantity");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("CalculationSnapshotJson")
+                        .HasColumnType("text")
+                        .HasColumnName("calculation_snapshot_json");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_user_id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("GeneratedPurchaseOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generated_purchase_order_id");
+
+                    b.Property<Guid?>("GeneratedStockTransferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generated_stock_transfer_id");
+
+                    b.Property<Guid?>("PolicyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("policy_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid?>("ProductVariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_variant_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<Guid?>("SourceBranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_branch_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("PENDING")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("SuggestedQuantity")
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasColumnName("suggested_quantity");
+
+                    b.Property<string>("SuggestionType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("suggestion_type");
+
+                    b.Property<Guid?>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("PolicyId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("SupplierId");
+
+                    b.HasIndex("TenantId", "BranchId", "Status")
+                        .HasDatabaseName("ix_replenishment_decisions_tenant_branch_status");
+
+                    b.ToTable("replenishment_decisions", (string)null);
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ReplenishmentPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<int>("LeadTimeDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("lead_time_days");
+
+                    b.Property<decimal>("MaximumStock")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("maximum_stock");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("MIN_MAX")
+                        .HasColumnName("method");
+
+                    b.Property<decimal>("MinLotSize")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasDefaultValue(1m)
+                        .HasColumnName("min_lot_size");
+
+                    b.Property<decimal>("MinimumStock")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("minimum_stock");
+
+                    b.Property<decimal>("MultipleLotSize")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasDefaultValue(1m)
+                        .HasColumnName("multiple_lot_size");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid?>("PreferredSupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("preferred_supplier_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid?>("ProductVariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_variant_id");
+
+                    b.Property<decimal>("ReorderPoint")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("reorder_point");
+
+                    b.Property<int>("ReviewPeriodDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("review_period_days");
+
+                    b.Property<decimal>("SafetyStock")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("safety_stock");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("version");
+
+                    b.Property<Guid?>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("PreferredSupplierId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ProductVariantId");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.HasIndex("TenantId", "BranchId", "ProductId", "ProductVariantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_replenishment_policies_scope_unique");
+
+                    b.ToTable("replenishment_policies", (string)null);
+                });
+
             modelBuilder.Entity("OticaSaas.Domain.Entities.ReportExportAudit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -21498,6 +23012,162 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.ToTable("rfm_segment_rules");
                 });
 
+            modelBuilder.Entity("OticaSaas.Domain.Entities.SaasContract", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<string>("AcceptedByCpf")
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasColumnName("accepted_by_cpf");
+
+                    b.Property<string>("AcceptedByIp")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("accepted_by_ip");
+
+                    b.Property<string>("AcceptedByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("accepted_by_name");
+
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("pending")
+                        .HasColumnName("approval_status");
+
+                    b.Property<int>("BillingDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("billing_day");
+
+                    b.Property<long>("ConcurrencyToken")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("concurrency_token");
+
+                    b.Property<string>("ContractNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("contract_number");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("CustomerGroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_group_id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<Guid>("LegalEntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("legal_entity_id");
+
+                    b.Property<string>("ReviewNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("review_notes");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<string>("ReviewedByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("reviewed_by_name");
+
+                    b.Property<string>("ReviewedByRole")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reviewed_by_role");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_user_id");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("draft")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TermsContent")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("terms_content");
+
+                    b.Property<string>("TermsHashSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("terms_hash_sha256");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalStatus")
+                        .HasDatabaseName("ix_saas_contracts_approval_status");
+
+                    b.HasIndex("CustomerGroupId");
+
+                    b.HasIndex("LegalEntityId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_saas_contracts_tenant_id");
+
+                    b.HasIndex("TenantId", "ContractNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_saas_contracts_contract_number");
+
+                    b.ToTable("saas_contracts", (string)null);
+                });
+
             modelBuilder.Entity("OticaSaas.Domain.Entities.Sale", b =>
                 {
                     b.Property<Guid>("Id")
@@ -22040,7 +23710,7 @@ namespace OticaSaas.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("ck_sale_payments_amount_positive", "amount > 0");
 
-                            t.HasCheckConstraint("ck_sale_payments_method_valid", "method IN ('pix','cash','card','transfer','boleto','other')");
+                            t.HasCheckConstraint("ck_sale_payments_method_valid", "method IN ('pix','cash','card','transfer','boleto','other','gift_card','giftcard')");
                         });
                 });
 
@@ -22925,7 +24595,7 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("FromStatus")
+                    b.Property<string>("EventType")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("event_type");
@@ -23935,7 +25605,7 @@ namespace OticaSaas.Infrastructure.Migrations
 
                     b.ToTable("stock_movements", null, t =>
                         {
-                            t.HasCheckConstraint("ck_stock_movements_cost_status", "\"cost_status\" IN ('FINAL', 'UNAVAILABLE')");
+                            t.HasCheckConstraint("ck_stock_movements_cost_status", "\"cost_status\" IN ('FINAL', 'UNAVAILABLE', 'PROVISIONAL')");
 
                             t.HasCheckConstraint("ck_stock_movements_valuation_source", "\"valuation_source\" IS NULL OR \"valuation_source\" IN ('INVENTORY_WEIGHTED_AVERAGE', 'PURCHASE_RECONCILIATION', 'UNAVAILABLE')");
                         });
@@ -24067,6 +25737,14 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.Property<Guid>("DestinationBranchId")
                         .HasColumnType("uuid")
                         .HasColumnName("destination_branch_id");
@@ -24083,8 +25761,44 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("dispatched_by");
 
+                    b.Property<Guid?>("FiscalDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fiscal_document_id");
+
+                    b.Property<string>("FiscalDocumentKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("fiscal_document_key");
+
+                    b.Property<string>("FiscalNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("fiscal_notes");
+
+                    b.Property<string>("FiscalOperationNature")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("fiscal_operation_nature");
+
+                    b.Property<string>("FiscalStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("NOT_REQUIRED")
+                        .HasColumnName("fiscal_status");
+
+                    b.Property<string>("LegalClassification")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasDefaultValue("UNCLASSIFIED_BLOCKED")
+                        .HasColumnName("legal_classification");
+
                     b.Property<string>("Notes")
-                        .HasColumnType("text")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
                         .HasColumnName("notes");
 
                     b.Property<Guid>("OriginBranchId")
@@ -24118,8 +25832,10 @@ namespace OticaSaas.Infrastructure.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
+                        .HasDefaultValue("DRAFT")
                         .HasColumnName("status");
 
                     b.Property<Guid>("TenantId")
@@ -24136,6 +25852,10 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint")
@@ -24143,7 +25863,21 @@ namespace OticaSaas.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DestinationBranchId");
+
+                    b.HasIndex("DestinationWarehouseId");
+
+                    b.HasIndex("FiscalDocumentId");
+
+                    b.HasIndex("OriginBranchId");
+
+                    b.HasIndex("OriginWarehouseId");
+
                     b.HasIndex("TenantId", "DestinationBranchId");
+
+                    b.HasIndex("TenantId", "FiscalStatus");
+
+                    b.HasIndex("TenantId", "LegalClassification");
 
                     b.HasIndex("TenantId", "OriginBranchId");
 
@@ -24153,6 +25887,129 @@ namespace OticaSaas.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("stock_transfers", (string)null);
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.StockTransferDiscrepancy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<decimal>("DiscrepancyQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("discrepancy_quantity");
+
+                    b.Property<string>("DiscrepancyType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("discrepancy_type");
+
+                    b.Property<decimal>("ExpectedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("expected_quantity");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid?>("ProductVariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_variant_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("reason");
+
+                    b.Property<decimal>("ReceivedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("received_quantity");
+
+                    b.Property<DateTimeOffset>("ReportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reported_at");
+
+                    b.Property<Guid>("ReportedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reported_by");
+
+                    b.Property<string>("ResolutionNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("resolution_notes");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ResolvedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("PENDING")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("StockTransferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_transfer_id");
+
+                    b.Property<Guid>("StockTransferItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_transfer_item_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("StockTransferId");
+
+                    b.HasIndex("StockTransferItemId");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.HasIndex("TenantId", "StockTransferId");
+
+                    b.ToTable("stock_transfer_discrepancies", (string)null);
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.StockTransferItem", b =>
@@ -24166,6 +26023,25 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("approved_quantity");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("DamagedQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("damaged_quantity");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<decimal>("DispatchedQuantity")
                         .HasPrecision(18, 4)
@@ -24199,7 +26075,28 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("stock_transfer_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal?>("UnitCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("unit_cost");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ProductVariantId");
 
                     b.HasIndex("StockTransferId");
 
@@ -24382,6 +26279,18 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("amount");
 
+                    b.Property<string>("AppliedCouponCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("applied_coupon_code");
+
+                    b.Property<decimal>("BaseAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasDefaultValue(0.00m)
+                        .HasColumnName("base_amount");
+
                     b.Property<string>("BillingCycle")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -24391,6 +26300,19 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("boleto_url");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("BranchNameSnapshot")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("branch_name_snapshot");
+
+                    b.Property<Guid?>("BranchSubscriptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_subscription_id");
 
                     b.Property<DateTimeOffset?>("CancelledAt")
                         .HasColumnType("timestamp with time zone")
@@ -24424,9 +26346,30 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<decimal>("DiscountAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasDefaultValue(0.00m)
+                        .HasColumnName("discount_amount");
+
+                    b.Property<decimal>("DiscountPercentage")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0.00m)
+                        .HasColumnName("discount_percentage");
+
                     b.Property<DateOnly>("DueDate")
                         .HasColumnType("date")
                         .HasColumnName("due_date");
+
+                    b.Property<decimal>("FinalAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasDefaultValue(0.00m)
+                        .HasColumnName("final_amount");
 
                     b.Property<string>("InvoiceNumber")
                         .HasMaxLength(100)
@@ -24440,6 +26383,20 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("LastNotificationSentAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_notification_sent_at");
+
+                    b.Property<string>("LegalEntityCnpjSnapshot")
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasColumnName("legal_entity_cnpj_snapshot");
+
+                    b.Property<Guid?>("LegalEntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("legal_entity_id");
+
+                    b.Property<string>("LegalEntityRazaoSocialSnapshot")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("legal_entity_razao_social_snapshot");
 
                     b.Property<DateTimeOffset?>("OverdueAt")
                         .HasColumnType("timestamp with time zone")
@@ -24464,6 +26421,11 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("pix_qr_code");
 
+                    b.Property<string>("PlanCodeSnapshot")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("plan_code_snapshot");
+
                     b.Property<string>("Provider")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -24485,6 +26447,14 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasColumnName("provider_status");
+
+                    b.Property<string>("SettlementClassification")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("standard_payment")
+                        .HasColumnName("settlement_classification");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -24513,6 +26483,12 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasColumnName("updated_by");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("BranchSubscriptionId");
+
+                    b.HasIndex("LegalEntityId");
 
                     b.HasIndex("SubscriptionId");
 
@@ -24712,6 +26688,99 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("subscription_plans");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.SubscriptionScheduledChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTimeOffset?>("AppliedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at");
+
+                    b.Property<Guid>("BranchSubscriptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_subscription_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_date");
+
+                    b.Property<string>("FromPlanCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("from_plan_code");
+
+                    b.Property<decimal>("NewBasePrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("new_base_price");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid?>("RequestedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("pending")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("ToPlanCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("to_plan_code");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_subscription_scheduled_changes_tenant_id");
+
+                    b.HasIndex("BranchSubscriptionId", "Status")
+                        .HasDatabaseName("ix_subscription_scheduled_changes_sub_status");
+
+                    b.ToTable("subscription_scheduled_changes", (string)null);
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.Supplier", b =>
@@ -26691,6 +28760,9 @@ namespace OticaSaas.Infrastructure.Migrations
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("ReferenceId", "TransactionType")
+                        .HasDatabaseName("ix_tenant_financial_ledgers_reference_tx_type");
+
                     b.ToTable("tenant_financial_ledgers");
                 });
 
@@ -28203,6 +30275,31 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("OticaSaas.Domain.Entities.BranchSubscription", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.Branch", "Branch")
+                        .WithMany("Subscriptions")
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.SaasContract", "Contract")
+                        .WithMany("Subscriptions")
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OticaSaas.Domain.Entities.PlatformLegalEntity", "LegalEntity")
+                        .WithMany("Subscriptions")
+                        .HasForeignKey("LegalEntityId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Contract");
+
+                    b.Navigation("LegalEntity");
+                });
+
             modelBuilder.Entity("OticaSaas.Domain.Entities.BudgetAlertLog", b =>
                 {
                     b.HasOne("OticaSaas.Domain.Entities.BudgetAlertPolicy", "Policy")
@@ -28612,6 +30709,83 @@ namespace OticaSaas.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ConsignmentAgreement", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.FiscalDocument", "FiscalDocument")
+                        .WithMany()
+                        .HasForeignKey("FiscalDocumentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OticaSaas.Domain.Entities.Branch", "PartnerBranch")
+                        .WithMany()
+                        .HasForeignKey("PartnerBranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OticaSaas.Domain.Entities.Supplier", "Supplier")
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OticaSaas.Domain.Entities.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("FiscalDocument");
+
+                    b.Navigation("PartnerBranch");
+
+                    b.Navigation("Supplier");
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ConsignmentAgreementItem", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.ConsignmentAgreement", "ConsignmentAgreement")
+                        .WithMany("Items")
+                        .HasForeignKey("ConsignmentAgreementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.ProductVariant", "ProductVariant")
+                        .WithMany()
+                        .HasForeignKey("ProductVariantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ConsignmentAgreement");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("ProductVariant");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ConsignmentEvent", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.ConsignmentAgreement", "ConsignmentAgreement")
+                        .WithMany("Events")
+                        .HasForeignKey("ConsignmentAgreementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ConsignmentAgreement");
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.ConventionEventLog", b =>
@@ -29982,7 +32156,7 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.HasOne("OticaSaas.Domain.Entities.GiftCard", "GiftCard")
                         .WithMany("Transactions")
                         .HasForeignKey("GiftCardId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("GiftCard");
@@ -30440,6 +32614,77 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("OticaSaas.Domain.Entities.OpticalConditional", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.FiscalDocument", "FiscalDocument")
+                        .WithMany()
+                        .HasForeignKey("FiscalDocumentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OticaSaas.Domain.Entities.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("FiscalDocument");
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.OpticalConditionalEvent", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.OpticalConditional", "OpticalConditional")
+                        .WithMany("Events")
+                        .HasForeignKey("OpticalConditionalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OpticalConditional");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.OpticalConditionalItem", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.OpticalConditional", "OpticalConditional")
+                        .WithMany("Items")
+                        .HasForeignKey("OpticalConditionalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.ProductVariant", "ProductVariant")
+                        .WithMany()
+                        .HasForeignKey("ProductVariantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("OpticalConditional");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("ProductVariant");
+                });
+
             modelBuilder.Entity("OticaSaas.Domain.Entities.OpticalServiceOrder", b =>
                 {
                     b.HasOne("OticaSaas.Domain.Entities.Customer", "Customer")
@@ -30737,7 +32982,7 @@ namespace OticaSaas.Infrastructure.Migrations
 
                             b1.HasIndex("LabSupplierId");
 
-                            b1.ToTable("service_order_lab_trackings");
+                            b1.ToTable("service_order_lab_trackings", (string)null);
 
                             b1.HasOne("OticaSaas.Domain.Entities.Supplier", "LabSupplier")
                                 .WithMany()
@@ -30927,6 +33172,33 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("OticaSaas.Domain.Entities.PlatformCoupon", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.PlatformLegalEntity", "TargetLegalEntity")
+                        .WithMany()
+                        .HasForeignKey("TargetLegalEntityId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OticaSaas.Domain.Entities.Tenant", "TargetTenant")
+                        .WithMany()
+                        .HasForeignKey("TargetTenantId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("TargetLegalEntity");
+
+                    b.Navigation("TargetTenant");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.PlatformLegalEntity", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.PlatformCustomerGroup", "CustomerGroup")
+                        .WithMany("LegalEntities")
+                        .HasForeignKey("CustomerGroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CustomerGroup");
+                });
+
             modelBuilder.Entity("OticaSaas.Domain.Entities.Prescription", b =>
                 {
                     b.HasOne("OticaSaas.Domain.Entities.Customer", "Customer")
@@ -31005,6 +33277,35 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasForeignKey("ProductVariantId1");
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ProductBrand", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.Supplier", "DefaultSupplier")
+                        .WithMany()
+                        .HasForeignKey("DefaultSupplierId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("DefaultSupplier");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ProductBrandSupplier", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.ProductBrand", "Brand")
+                        .WithMany("BrandSuppliers")
+                        .HasForeignKey("BrandId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.Supplier", "Supplier")
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Brand");
+
+                    b.Navigation("Supplier");
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.ProductCategory", b =>
@@ -31556,6 +33857,78 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ReplenishmentDecision", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.ReplenishmentPolicy", "Policy")
+                        .WithMany()
+                        .HasForeignKey("PolicyId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OticaSaas.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.Supplier", "Supplier")
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Policy");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("Supplier");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ReplenishmentPolicy", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.Supplier", "PreferredSupplier")
+                        .WithMany()
+                        .HasForeignKey("PreferredSupplierId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OticaSaas.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.ProductVariant", "ProductVariant")
+                        .WithMany()
+                        .HasForeignKey("ProductVariantId");
+
+                    b.HasOne("OticaSaas.Domain.Entities.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("PreferredSupplier");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("ProductVariant");
+
+                    b.Navigation("Warehouse");
+                });
+
             modelBuilder.Entity("OticaSaas.Domain.Entities.ReportExportAudit", b =>
                 {
                     b.HasOne("OticaSaas.Domain.Entities.Branch", "Branch")
@@ -31719,6 +34092,24 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasForeignKey("PolicyId");
 
                     b.Navigation("Policy");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.SaasContract", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.PlatformCustomerGroup", "CustomerGroup")
+                        .WithMany("Contracts")
+                        .HasForeignKey("CustomerGroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OticaSaas.Domain.Entities.PlatformLegalEntity", "LegalEntity")
+                        .WithMany("ContractsAsContractor")
+                        .HasForeignKey("LegalEntityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CustomerGroup");
+
+                    b.Navigation("LegalEntity");
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.Sale", b =>
@@ -32261,19 +34652,118 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.Navigation("Warehouse");
                 });
 
+            modelBuilder.Entity("OticaSaas.Domain.Entities.StockTransfer", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.Branch", "DestinationBranch")
+                        .WithMany()
+                        .HasForeignKey("DestinationBranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.Warehouse", "DestinationWarehouse")
+                        .WithMany()
+                        .HasForeignKey("DestinationWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.FiscalDocument", "FiscalDocument")
+                        .WithMany()
+                        .HasForeignKey("FiscalDocumentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OticaSaas.Domain.Entities.Branch", "OriginBranch")
+                        .WithMany()
+                        .HasForeignKey("OriginBranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.Warehouse", "OriginWarehouse")
+                        .WithMany()
+                        .HasForeignKey("OriginWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DestinationBranch");
+
+                    b.Navigation("DestinationWarehouse");
+
+                    b.Navigation("FiscalDocument");
+
+                    b.Navigation("OriginBranch");
+
+                    b.Navigation("OriginWarehouse");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.StockTransferDiscrepancy", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.StockTransfer", "StockTransfer")
+                        .WithMany("Discrepancies")
+                        .HasForeignKey("StockTransferId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.StockTransferItem", "StockTransferItem")
+                        .WithMany("Discrepancies")
+                        .HasForeignKey("StockTransferItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+
+                    b.Navigation("StockTransfer");
+
+                    b.Navigation("StockTransferItem");
+                });
+
             modelBuilder.Entity("OticaSaas.Domain.Entities.StockTransferItem", b =>
                 {
+                    b.HasOne("OticaSaas.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OticaSaas.Domain.Entities.ProductVariant", "ProductVariant")
+                        .WithMany()
+                        .HasForeignKey("ProductVariantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("OticaSaas.Domain.Entities.StockTransfer", "StockTransfer")
                         .WithMany("Items")
                         .HasForeignKey("StockTransferId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("Product");
+
+                    b.Navigation("ProductVariant");
+
                     b.Navigation("StockTransfer");
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.SubscriptionInvoice", b =>
                 {
+                    b.HasOne("OticaSaas.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OticaSaas.Domain.Entities.BranchSubscription", "BranchSubscription")
+                        .WithMany()
+                        .HasForeignKey("BranchSubscriptionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OticaSaas.Domain.Entities.PlatformLegalEntity", "LegalEntity")
+                        .WithMany()
+                        .HasForeignKey("LegalEntityId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("OticaSaas.Domain.Entities.Subscription", "Subscription")
                         .WithMany()
                         .HasForeignKey("SubscriptionId")
@@ -32285,6 +34775,12 @@ namespace OticaSaas.Infrastructure.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("BranchSubscription");
+
+                    b.Navigation("LegalEntity");
 
                     b.Navigation("Subscription");
 
@@ -32300,6 +34796,17 @@ namespace OticaSaas.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Invoice");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.SubscriptionScheduledChange", b =>
+                {
+                    b.HasOne("OticaSaas.Domain.Entities.BranchSubscription", "BranchSubscription")
+                        .WithMany("ScheduledChanges")
+                        .HasForeignKey("BranchSubscriptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BranchSubscription");
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.SupplierInvoice", b =>
@@ -32816,6 +35323,13 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.Navigation("CashSessions");
 
                     b.Navigation("StockMovements");
+
+                    b.Navigation("Subscriptions");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.BranchSubscription", b =>
+                {
+                    b.Navigation("ScheduledChanges");
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.CashSession", b =>
@@ -32862,6 +35376,13 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.Navigation("Address");
 
                     b.Navigation("LegalResponsible");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ConsignmentAgreement", b =>
+                {
+                    b.Navigation("Events");
+
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.Convention", b =>
@@ -33087,6 +35608,13 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.Navigation("TableMappings");
                 });
 
+            modelBuilder.Entity("OticaSaas.Domain.Entities.OpticalConditional", b =>
+                {
+                    b.Navigation("Events");
+
+                    b.Navigation("Items");
+                });
+
             modelBuilder.Entity("OticaSaas.Domain.Entities.OpticalServiceOrder", b =>
                 {
                     b.Navigation("EventLogs");
@@ -33115,6 +35643,20 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.Navigation("ProfilePermissions");
                 });
 
+            modelBuilder.Entity("OticaSaas.Domain.Entities.PlatformCustomerGroup", b =>
+                {
+                    b.Navigation("Contracts");
+
+                    b.Navigation("LegalEntities");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.PlatformLegalEntity", b =>
+                {
+                    b.Navigation("ContractsAsContractor");
+
+                    b.Navigation("Subscriptions");
+                });
+
             modelBuilder.Entity("OticaSaas.Domain.Entities.PricingDecisionSnapshot", b =>
                 {
                     b.Navigation("CostBasisSnapshots");
@@ -33123,6 +35665,11 @@ namespace OticaSaas.Infrastructure.Migrations
             modelBuilder.Entity("OticaSaas.Domain.Entities.Product", b =>
                 {
                     b.Navigation("Barcodes");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.ProductBrand", b =>
+                {
+                    b.Navigation("BrandSuppliers");
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.ProductCategory", b =>
@@ -33209,6 +35756,11 @@ namespace OticaSaas.Infrastructure.Migrations
                     b.Navigation("Items");
                 });
 
+            modelBuilder.Entity("OticaSaas.Domain.Entities.SaasContract", b =>
+                {
+                    b.Navigation("Subscriptions");
+                });
+
             modelBuilder.Entity("OticaSaas.Domain.Entities.Sale", b =>
                 {
                     b.Navigation("Items");
@@ -33233,7 +35785,14 @@ namespace OticaSaas.Infrastructure.Migrations
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.StockTransfer", b =>
                 {
+                    b.Navigation("Discrepancies");
+
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("OticaSaas.Domain.Entities.StockTransferItem", b =>
+                {
+                    b.Navigation("Discrepancies");
                 });
 
             modelBuilder.Entity("OticaSaas.Domain.Entities.Supplier", b =>

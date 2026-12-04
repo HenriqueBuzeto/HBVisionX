@@ -5,18 +5,18 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const productId = params.id;
     if (!productId) {
-      return NextResponse.json({ message: "ID do produto inválido" }, { status: 400 });
+      return NextResponse.json({ message: "ID do produto invÃ¡lido" }, { status: 400 });
     }
 
     const formData = await request.formData();
     const file = formData.get("file") as unknown as File | null;
     if (!file) {
-      return NextResponse.json({ message: "Campo `file` é obrigatório." }, { status: 400 });
+      return NextResponse.json({ message: "Campo `file` Ã© obrigatÃ³rio." }, { status: 400 });
     }
 
     // Try backend proxy if available

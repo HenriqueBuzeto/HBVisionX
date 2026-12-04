@@ -72,6 +72,15 @@ public class CustomerCreditEngineTests
 
         using (var db = CreateDbContext(dbName))
         {
+            db.CustomerCreditProfiles.Add(new CustomerCreditProfile
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                CustomerId = customerId,
+                ApprovedCreditLimit = 2000.00m
+            });
+            await db.SaveChangesAsync();
+
             var engine = new CustomerCreditEngineService(db, NullLogger<CustomerCreditEngineService>.Instance);
             db.CustomerCreditProfiles.Add(new CustomerCreditProfile { Id = Guid.NewGuid(), TenantId = tenantId, CustomerId = customerId, ApprovedCreditLimit = 1000m, Status = CreditStatus.ACTIVE });
             await db.SaveChangesAsync();
@@ -96,6 +105,15 @@ public class CustomerCreditEngineTests
 
         using (var db = CreateDbContext(dbName))
         {
+            db.CustomerCreditProfiles.Add(new CustomerCreditProfile
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                CustomerId = customerId,
+                ApprovedCreditLimit = 2000.00m
+            });
+            await db.SaveChangesAsync();
+
             var engine = new CustomerCreditEngineService(db, NullLogger<CustomerCreditEngineService>.Instance);
             db.CustomerCreditProfiles.Add(new CustomerCreditProfile { Id = Guid.NewGuid(), TenantId = tenantId, CustomerId = customerId, ApprovedCreditLimit = 1000m, Status = CreditStatus.ACTIVE });
             await db.SaveChangesAsync();

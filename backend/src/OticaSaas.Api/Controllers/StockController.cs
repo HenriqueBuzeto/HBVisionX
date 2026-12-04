@@ -445,9 +445,78 @@ public sealed class StockController : ControllerBase
         return Ok(new { items = result.Items, page = result.Page, pageSize = result.PageSize, total = result.Total, totalPages = result.TotalPages });
     }
 
+    [HttpPost("transfers/classify")]
+    public async Task<ActionResult<object>> ClassifyTransfer(
+        [FromBody] ClassifyTransferRequest request,
+        [FromServices] OticaSaas.Domain.Services.StockOperationClassificationService classificationService,
+        CancellationToken cancellationToken)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+
+        var originBranch = await _dbContext.Branches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == request.OriginBranchId && b.TenantId == tenantId, cancellationToken);
+        var destBranch = await _dbContext.Branches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == request.DestinationBranchId && b.TenantId == tenantId, cancellationToken);
+        var originWarehouse = await _dbContext.Warehouses.AsNoTracking().FirstOrDefaultAsync(w => w.Id == request.OriginWarehouseId && w.TenantId == tenantId, cancellationToken);
+        var destWarehouse = await _dbContext.Warehouses.AsNoTracking().FirstOrDefaultAsync(w => w.Id == request.DestinationWarehouseId && w.TenantId == tenantId, cancellationToken);
+
+        if (originBranch == null || destBranch == null || originWarehouse == null || destWarehouse == null)
+        {
+            return BadRequest(new { message = "Origem ou destino não encontrados." });
+        }
+
+        var originFiscal = await _dbContext.FiscalCompanySettings.AsNoTracking().FirstOrDefaultAsync(f => f.BranchId == originBranch.Id && f.TenantId == tenantId, cancellationToken);
+        var destFiscal = await _dbContext.FiscalCompanySettings.AsNoTracking().FirstOrDefaultAsync(f => f.BranchId == destBranch.Id && f.TenantId == tenantId, cancellationToken);
+
+        var result = classificationService.Classify(tenantId, originBranch, originWarehouse, destBranch, destWarehouse, originFiscal, destFiscal);
+
+        return Ok(result);
+    }
+
+    [HttpPost("transfers/{id:guid}/approve")]
+    public async Task<ActionResult<object>> ApproveTransfer(
+        Guid id,
+        [FromBody] Application.Features.Stock.Commands.Transfers.ApproveStockTransferCommand command,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = User.FindFirst("sub")?.Value;
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        command.TransferId = id;
+        command.TenantId = tenantId;
+        command.UserId = Guid.Parse(userId);
+
+        var result = await sender.Send(command, cancellationToken);
+        if (!result.Success) return BadRequest(new { code = result.ErrorCode, message = result.ErrorMessage });
+
+        return Ok(new { success = true });
+    }
+
+    [HttpPost("transfers/{id:guid}/cancel")]
+    public async Task<ActionResult<object>> CancelTransfer(
+        Guid id,
+        [FromBody] Application.Features.Stock.Commands.Transfers.CancelStockTransferCommand command,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = User.FindFirst("sub")?.Value;
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        command.TransferId = id;
+        command.TenantId = tenantId;
+        command.UserId = Guid.Parse(userId);
+
+        var result = await sender.Send(command, cancellationToken);
+        if (!result.Success) return BadRequest(new { code = result.ErrorCode, message = result.ErrorMessage });
+
+        return Ok(new { success = true });
+    }
+
     [HttpGet("transfers")]
     public async Task<ActionResult<object>> ListTransfers(
         [FromQuery] string? status,
+        [FromQuery] string? legalClassification,
         [FromQuery] Guid? originBranchId,
         [FromQuery] Guid? destinationBranchId,
         [FromQuery] string? search,
@@ -467,6 +536,7 @@ public sealed class StockController : ControllerBase
         {
             TenantId = tenantId,
             Status = status,
+            LegalClassification = legalClassification,
             OriginBranchId = originBranchId,
             DestinationBranchId = destinationBranchId,
             Search = search,
@@ -480,7 +550,582 @@ public sealed class StockController : ControllerBase
 
         return Ok(new { items = result.Items, page = result.Page, pageSize = result.PageSize, total = result.Total, totalPages = result.TotalPages });
     }
+
+    // ==========================================
+    // FASE 2: CONDICIONAL ÓPTICA
+    // ==========================================
+
+    [HttpGet("conditionals")]
+    public async Task<IActionResult> GetConditionals(
+        [FromQuery] Guid? branchId,
+        [FromQuery] Guid? customerId,
+        [FromQuery] string? status,
+        [FromQuery] string? search,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var query = new Application.Features.Stock.Queries.Conditional.GetOpticalConditionalsQuery
+        {
+            TenantId = tenantId,
+            BranchId = branchId,
+            CustomerId = customerId,
+            Status = status,
+            Search = search
+        };
+        var result = await sender.Send(query, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("conditionals/{id:guid}")]
+    public async Task<IActionResult> GetConditionalById(
+        [FromRoute] Guid id,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var query = new Application.Features.Stock.Queries.Conditional.GetOpticalConditionalDetailQuery
+        {
+            TenantId = tenantId,
+            ConditionalId = id
+        };
+        var result = await sender.Send(query, cancellationToken);
+        if (result == null) return NotFound(new { message = "Condicional não encontrada." });
+        return Ok(result);
+    }
+
+    [HttpPost("conditionals")]
+    public async Task<IActionResult> CreateConditional(
+        [FromBody] Application.Features.Stock.Commands.Conditional.CreateOpticalConditionalCommand command,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        command.TenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var sub = User.FindFirst("sub")?.Value;
+        var userId = !string.IsNullOrEmpty(sub) ? Guid.Parse(sub) : Guid.Empty;
+        var id = await sender.Send(command, cancellationToken);
+        return CreatedAtAction(nameof(GetConditionals), new { id }, new { id });
+    }
+
+    [HttpPost("conditionals/{id:guid}/dispatch")]
+    public async Task<IActionResult> DispatchConditional(
+        [FromRoute] Guid id,
+        [FromBody] DispatchConditionalBody body,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new Application.Features.Stock.Commands.Conditional.DispatchOpticalConditionalCommand
+        {
+            TenantId = TenantUserResolver.GetTenantId(User, Request.Headers),
+            ConditionalId = id,
+            UserId = !string.IsNullOrEmpty(User.FindFirst("sub")?.Value) ? Guid.Parse(User.FindFirst("sub")!.Value) : Guid.Empty,
+            TermAcceptedHash = body.TermAcceptedHash
+        };
+        var result = await sender.Send(command, cancellationToken);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    [HttpPost("conditionals/{id:guid}/return")]
+    public async Task<IActionResult> ReturnConditional(
+        [FromRoute] Guid id,
+        [FromBody] ReturnConditionalBody body,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new Application.Features.Stock.Commands.Conditional.ReturnOpticalConditionalCommand
+        {
+            TenantId = TenantUserResolver.GetTenantId(User, Request.Headers),
+            ConditionalId = id,
+            UserId = !string.IsNullOrEmpty(User.FindFirst("sub")?.Value) ? Guid.Parse(User.FindFirst("sub")!.Value) : Guid.Empty,
+            Items = body.Items
+        };
+        var result = await sender.Send(command, cancellationToken);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    [HttpPost("conditionals/{id:guid}/convert")]
+    public async Task<IActionResult> ConvertConditionalToSale(
+        [FromRoute] Guid id,
+        [FromBody] ConvertConditionalBody body,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new Application.Features.Stock.Commands.Conditional.ConvertOpticalConditionalToSaleCommand
+        {
+            TenantId = TenantUserResolver.GetTenantId(User, Request.Headers),
+            ConditionalId = id,
+            UserId = !string.IsNullOrEmpty(User.FindFirst("sub")?.Value) ? Guid.Parse(User.FindFirst("sub")!.Value) : Guid.Empty,
+            Items = body.Items
+        };
+        var result = await sender.Send(command, cancellationToken);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    [HttpPost("conditionals/{id:guid}/cancel")]
+    public async Task<IActionResult> CancelConditional(
+        [FromRoute] Guid id,
+        [FromBody] CancelConditionalBody body,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new Application.Features.Stock.Commands.Conditional.CancelOpticalConditionalCommand
+        {
+            TenantId = TenantUserResolver.GetTenantId(User, Request.Headers),
+            ConditionalId = id,
+            UserId = !string.IsNullOrEmpty(User.FindFirst("sub")?.Value) ? Guid.Parse(User.FindFirst("sub")!.Value) : Guid.Empty,
+            Reason = body.Reason
+        };
+        var result = await sender.Send(command, cancellationToken);
+        return Ok(new { success = result });
+    }
+
+    // ==========================================
+    // FASE 2: CONSIGNAÇÃO MERCANTIL
+    // ==========================================
+
+    [HttpGet("consignments")]
+    public async Task<IActionResult> GetConsignments(
+        [FromQuery] Guid? branchId,
+        [FromQuery] string? modality,
+        [FromQuery] string? status,
+        [FromQuery] string? search,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var query = new Application.Features.Stock.Queries.Consignment.GetConsignmentAgreementsQuery
+        {
+            TenantId = tenantId,
+            BranchId = branchId,
+            Modality = modality,
+            Status = status,
+            Search = search
+        };
+        var result = await sender.Send(query, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost("consignments")]
+    public async Task<IActionResult> CreateConsignment(
+        [FromBody] Application.Features.Stock.Commands.Consignment.CreateConsignmentAgreementCommand command,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        command.TenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var sub = User.FindFirst("sub")?.Value;
+        var userId = !string.IsNullOrEmpty(sub) ? Guid.Parse(sub) : Guid.Empty;
+        var id = await sender.Send(command, cancellationToken);
+        return CreatedAtAction(nameof(GetConsignments), new { id }, new { id });
+    }
+
+    [HttpPost("consignments/{id:guid}/activate")]
+    public async Task<IActionResult> ActivateConsignment(
+        [FromRoute] Guid id,
+        [FromBody] ActivateConsignmentBody body,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new Application.Features.Stock.Commands.Consignment.ReceiveOrShipConsignmentCommand
+        {
+            TenantId = TenantUserResolver.GetTenantId(User, Request.Headers),
+            AgreementId = id,
+            UserId = !string.IsNullOrEmpty(User.FindFirst("sub")?.Value) ? Guid.Parse(User.FindFirst("sub")!.Value) : Guid.Empty,
+            FiscalDocumentKey = body.FiscalDocumentKey
+        };
+        var result = await sender.Send(command, cancellationToken);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    [HttpPost("consignments/{id:guid}/sales")]
+    public async Task<IActionResult> RecordConsignmentSale(
+        [FromRoute] Guid id,
+        [FromBody] RecordConsignmentSaleBody body,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new Application.Features.Stock.Commands.Consignment.RecordConsignmentSaleCommand
+        {
+            TenantId = TenantUserResolver.GetTenantId(User, Request.Headers),
+            AgreementId = id,
+            UserId = !string.IsNullOrEmpty(User.FindFirst("sub")?.Value) ? Guid.Parse(User.FindFirst("sub")!.Value) : Guid.Empty,
+            Items = body.Items
+        };
+        var result = await sender.Send(command, cancellationToken);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    [HttpPost("consignments/{id:guid}/returns")]
+    public async Task<IActionResult> ReturnConsignment(
+        [FromRoute] Guid id,
+        [FromBody] ReturnConsignmentBody body,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new Application.Features.Stock.Commands.Consignment.ReturnConsignmentCommand
+        {
+            TenantId = TenantUserResolver.GetTenantId(User, Request.Headers),
+            AgreementId = id,
+            UserId = !string.IsNullOrEmpty(User.FindFirst("sub")?.Value) ? Guid.Parse(User.FindFirst("sub")!.Value) : Guid.Empty,
+            Items = body.Items
+        };
+        var result = await sender.Send(command, cancellationToken);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+    [HttpGet("consignments/{id:guid}")]
+    public async Task<IActionResult> GetConsignmentDetail(
+        [FromRoute] Guid id,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var query = new Application.Features.Stock.Queries.Consignment.GetConsignmentAgreementDetailQuery
+        {
+            TenantId = tenantId,
+            AgreementId = id
+        };
+        var result = await sender.Send(query, cancellationToken);
+        if (result == null) return NotFound(new { message = "Contrato de consignação não encontrado." });
+        return Ok(result);
+    }
+
+    [HttpPost("consignments/{id:guid}/settle")]
+    public async Task<IActionResult> SettleConsignment(
+        [FromRoute] Guid id,
+        [FromBody] SettleConsignmentBody body,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new Application.Features.Stock.Commands.Consignment.SettleConsignmentCommand
+        {
+            TenantId = TenantUserResolver.GetTenantId(User, Request.Headers),
+            AgreementId = id,
+            UserId = !string.IsNullOrEmpty(User.FindFirst("sub")?.Value) ? Guid.Parse(User.FindFirst("sub")!.Value) : Guid.Empty,
+            FiscalDocumentKey = body.FiscalDocumentKey,
+            Notes = body.Notes
+        };
+        var result = await sender.Send(command, cancellationToken);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    [HttpPost("consignments/{id:guid}/cancel")]
+    public async Task<IActionResult> CancelConsignment(
+        [FromRoute] Guid id,
+        [FromBody] CancelConsignmentBody body,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new Application.Features.Stock.Commands.Consignment.CancelConsignmentCommand
+        {
+            TenantId = TenantUserResolver.GetTenantId(User, Request.Headers),
+            AgreementId = id,
+            UserId = !string.IsNullOrEmpty(User.FindFirst("sub")?.Value) ? Guid.Parse(User.FindFirst("sub")!.Value) : Guid.Empty,
+            Reason = body.Reason ?? "Cancelamento solicitado pelo usuário"
+        };
+        var result = await sender.Send(command, cancellationToken);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    // ==========================================
+    // ETAPA 3.1: ESTOQUE MÍNIMO E REPOSIÇÃO INTELIGENTE
+    // ==========================================
+
+    [HttpGet("replenishment")]
+    public async Task<ActionResult<List<Application.DTOs.Inventory.ReplenishmentItemDto>>> GetReplenishment(
+        [FromQuery] Guid? branchId,
+        [FromQuery] Guid? brandId,
+        [FromQuery] Guid? categoryId,
+        [FromQuery] string? stockStatus,
+        [FromQuery] string? search,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var query = new Application.Features.Stock.Queries.Replenishment.GetReplenishmentItemsQuery
+        {
+            TenantId = tenantId,
+            BranchId = branchId,
+            BrandId = brandId,
+            CategoryId = categoryId,
+            StockStatus = stockStatus,
+            Search = search
+        };
+
+        var items = await sender.Send(query, cancellationToken);
+        return Ok(items);
+    }
+
+    [HttpGet("replenishment/kpis")]
+    public async Task<ActionResult<Application.DTOs.Inventory.ReplenishmentKpisDto>> GetReplenishmentKpis(
+        [FromQuery] Guid? branchId,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var query = new Application.Features.Stock.Queries.Replenishment.GetReplenishmentKpisQuery
+        {
+            TenantId = tenantId,
+            BranchId = branchId
+        };
+
+        var kpis = await sender.Send(query, cancellationToken);
+        return Ok(kpis);
+    }
+
+    [HttpPut("replenishment/policies")]
+    public async Task<ActionResult<Domain.Entities.ReplenishmentPolicy>> UpsertReplenishmentPolicy(
+        [FromBody] Application.DTOs.Inventory.UpsertReplenishmentPolicyDto body,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = !string.IsNullOrEmpty(User.FindFirst("sub")?.Value) ? Guid.Parse(User.FindFirst("sub")!.Value) : Guid.Empty;
+
+        var command = new Application.Features.Stock.Commands.Replenishment.UpsertReplenishmentPolicyCommand
+        {
+            TenantId = tenantId,
+            UserId = userId,
+            Dto = body
+        };
+
+        var policy = await sender.Send(command, cancellationToken);
+        return Ok(policy);
+    }
+
+    [HttpPost("replenishment/approve")]
+    public async Task<ActionResult<Domain.Entities.ReplenishmentDecision>> ApproveReplenishmentSuggestion(
+        [FromBody] Application.DTOs.Inventory.ApproveReplenishmentSuggestionDto body,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = !string.IsNullOrEmpty(User.FindFirst("sub")?.Value) ? Guid.Parse(User.FindFirst("sub")!.Value) : Guid.Empty;
+
+        var command = new Application.Features.Stock.Commands.Replenishment.ApproveReplenishmentSuggestionCommand
+        {
+            TenantId = tenantId,
+            UserId = userId,
+            Dto = body
+        };
+
+        var decision = await sender.Send(command, cancellationToken);
+        return Ok(decision);
+    }
+
+    [HttpPost("replenishment/ignore")]
+    public async Task<ActionResult<Domain.Entities.ReplenishmentDecision>> IgnoreReplenishmentSuggestion(
+        [FromBody] Application.DTOs.Inventory.IgnoreReplenishmentSuggestionDto body,
+        [FromServices] ISender sender,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = !string.IsNullOrEmpty(User.FindFirst("sub")?.Value) ? Guid.Parse(User.FindFirst("sub")!.Value) : Guid.Empty;
+
+        var command = new Application.Features.Stock.Commands.Replenishment.IgnoreReplenishmentSuggestionCommand
+        {
+            TenantId = tenantId,
+            UserId = userId,
+            Dto = body
+        };
+
+        var decision = await sender.Send(command, cancellationToken);
+        return Ok(decision);
+    }
+
+    // ==========================================
+    // ETAPA 3.2: PRODUTOS PARADOS E REDISTRIBUIÇÃO
+    // ==========================================
+
+    [HttpGet("deadstock")]
+    public async Task<ActionResult<List<Application.DTOs.Inventory.DeadStockItemDto>>> GetDeadStock(
+        [FromQuery] Guid? branchId,
+        [FromQuery] Guid? brandId,
+        [FromQuery] Guid? categoryId,
+        [FromQuery] string? ageRange,
+        [FromQuery] string? situation,
+        [FromQuery] string? search,
+        [FromQuery] bool onlyWithStock = true,
+        [FromServices] ISender sender = null!,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var canViewCosts = HasPermission(OticaSaas.Domain.Constants.DeadStockConstants.PermissionViewCosts);
+
+        var query = new Application.Features.Stock.Queries.DeadStock.GetDeadStockItemsQuery
+        {
+            TenantId = tenantId,
+            BranchId = branchId,
+            BrandId = brandId,
+            CategoryId = categoryId,
+            AgeRange = ageRange,
+            Situation = situation,
+            Search = search,
+            OnlyWithStock = onlyWithStock,
+            CanViewCosts = canViewCosts
+        };
+
+        var items = await sender.Send(query, cancellationToken);
+        return Ok(items);
+    }
+
+    [HttpGet("deadstock/kpis")]
+    public async Task<ActionResult<Application.DTOs.Inventory.DeadStockKpisDto>> GetDeadStockKpis(
+        [FromQuery] Guid? branchId,
+        [FromServices] ISender sender = null!,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var canViewCosts = HasPermission(OticaSaas.Domain.Constants.DeadStockConstants.PermissionViewCosts);
+
+        var query = new Application.Features.Stock.Queries.DeadStock.GetDeadStockKpisQuery
+        {
+            TenantId = tenantId,
+            BranchId = branchId,
+            CanViewCosts = canViewCosts
+        };
+
+        var kpis = await sender.Send(query, cancellationToken);
+        return Ok(kpis);
+    }
+
+    [HttpPost("deadstock/redistribute")]
+    public async Task<ActionResult<Domain.Entities.StockTransfer>> RequestRedistribution(
+        [FromBody] Application.DTOs.Inventory.RequestRedistributionDto body,
+        [FromServices] ISender sender = null!,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var userId = !string.IsNullOrEmpty(User.FindFirst("sub")?.Value) ? Guid.Parse(User.FindFirst("sub")!.Value) : Guid.Empty;
+
+        var command = new Application.Features.Stock.Commands.DeadStock.RequestRedistributionCommand
+        {
+            TenantId = tenantId,
+            UserId = userId,
+            Dto = body
+        };
+
+        var transfer = await sender.Send(command, cancellationToken);
+        return Ok(transfer);
+    }
+
+    [HttpGet("turnover")]
+    public async Task<ActionResult<List<Application.DTOs.Inventory.TurnoverItemDto>>> GetTurnoverItems(
+        [FromQuery] Guid? branchId,
+        [FromQuery] Guid? brandId,
+        [FromQuery] Guid? categoryId,
+        [FromQuery] string? abcClass,
+        [FromQuery] string? abcCriterion,
+        [FromQuery] int periodDays = 30,
+        [FromQuery] decimal thresholdA = 80m,
+        [FromQuery] decimal thresholdB = 95m,
+        [FromQuery] string? search = null,
+        [FromQuery] bool onlyWithStock = false,
+        [FromServices] ISender sender = null!,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var canViewCosts = HasPermission(OticaSaas.Domain.Constants.TurnoverConstants.PermissionViewCosts);
+
+        var query = new Application.Features.Stock.Queries.Turnover.GetTurnoverItemsQuery
+        {
+            TenantId = tenantId,
+            BranchId = branchId,
+            BrandId = brandId,
+            CategoryId = categoryId,
+            AbcClass = abcClass,
+            AbcCriterion = abcCriterion,
+            PeriodDays = periodDays,
+            ThresholdA = thresholdA,
+            ThresholdB = thresholdB,
+            Search = search,
+            OnlyWithStock = onlyWithStock,
+            CanViewCosts = canViewCosts
+        };
+
+        var items = await sender.Send(query, cancellationToken);
+        return Ok(items);
+    }
+
+    [HttpGet("turnover/kpis")]
+    public async Task<ActionResult<Application.DTOs.Inventory.TurnoverKpisDto>> GetTurnoverKpis(
+        [FromQuery] Guid? branchId,
+        [FromQuery] int periodDays = 30,
+        [FromQuery] string? abcCriterion = null,
+        [FromQuery] decimal thresholdA = 80m,
+        [FromQuery] decimal thresholdB = 95m,
+        [FromServices] ISender sender = null!,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var canViewCosts = HasPermission(OticaSaas.Domain.Constants.TurnoverConstants.PermissionViewCosts);
+
+        var query = new Application.Features.Stock.Queries.Turnover.GetTurnoverKpisQuery
+        {
+            TenantId = tenantId,
+            BranchId = branchId,
+            PeriodDays = periodDays,
+            AbcCriterion = abcCriterion,
+            ThresholdA = thresholdA,
+            ThresholdB = thresholdB,
+            CanViewCosts = canViewCosts
+        };
+
+        var kpis = await sender.Send(query, cancellationToken);
+        return Ok(kpis);
+    }
+
+    [HttpGet("turnover/detail/{productId:guid}")]
+    public async Task<ActionResult<Application.DTOs.Inventory.TurnoverDetailDto>> GetTurnoverDetail(
+        Guid productId,
+        [FromQuery] Guid? branchId,
+        [FromQuery] int periodDays = 30,
+        [FromQuery] string? abcCriterion = null,
+        [FromServices] ISender sender = null!,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
+        var canViewCosts = HasPermission(OticaSaas.Domain.Constants.TurnoverConstants.PermissionViewCosts);
+
+        var query = new Application.Features.Stock.Queries.Turnover.GetTurnoverDetailQuery
+        {
+            TenantId = tenantId,
+            ProductId = productId,
+            BranchId = branchId,
+            PeriodDays = periodDays,
+            AbcCriterion = abcCriterion,
+            CanViewCosts = canViewCosts
+        };
+
+        var detail = await sender.Send(query, cancellationToken);
+        return Ok(detail);
+    }
 }
+
+public record DispatchConditionalBody(string? TermAcceptedHash);
+public record ReturnConditionalBody(List<Application.Features.Stock.Commands.Conditional.ReturnConditionalItemDto> Items);
+public record ConvertConditionalBody(List<Application.Features.Stock.Commands.Conditional.ConvertConditionalItemDto> Items);
+public record CancelConditionalBody(string? Reason);
+
+public record ActivateConsignmentBody(string? FiscalDocumentKey);
+public record RecordConsignmentSaleBody(List<Application.Features.Stock.Commands.Consignment.ConsignmentSaleItemDto> Items);
+public record ReturnConsignmentBody(List<Application.Features.Stock.Commands.Consignment.ConsignmentReturnItemDto> Items);
+public record SettleConsignmentBody(string? FiscalDocumentKey, string? Notes);
+public record CancelConsignmentBody(string? Reason);
+
+
+public record ClassifyTransferRequest(
+    Guid OriginBranchId,
+    Guid OriginWarehouseId,
+    Guid DestinationBranchId,
+    Guid DestinationWarehouseId
+);
 
 public record CreateAdjustmentRequest(
     Guid BranchId,

@@ -301,13 +301,90 @@ public class OpticalServiceOrderGatePersistenceTests : IClassFixture<PostgresTes
             Assert.Equal(2, loaded.Remakes.Count);
             Assert.Equal(3, loaded.EventLogs.Count);
             
-            // 18 - EVENTLOG ordering and jsonb
+            // 18 - EVENTLOG ordering, event_type preservation and jsonb
             var orderedEvents = loaded.EventLogs.OrderBy(e => e.OccurredAt).ThenBy(e => e.Id).ToList();
             Assert.Equal("Created", orderedEvents[0].Reason);
+            Assert.Equal("DRAFT", orderedEvents[0].EventType);
             Assert.Equal("Changed 1", orderedEvents[1].Reason);
+            Assert.Equal("READY_FOR_LAB", orderedEvents[1].EventType);
             Assert.Contains("\"foo\"", orderedEvents[1].MetadataJson);
             Assert.Contains("\"bar\"", orderedEvents[1].MetadataJson);
             Assert.Equal("Changed 2", orderedEvents[2].Reason);
+            Assert.Equal("SENT_TO_LAB", orderedEvents[2].EventType);
+        }
+    }
+
+    [Fact]
+    public async Task ServiceOrder_HistoricalEvents_And_RemakeParty_Preserve_Exact_Semantics()
+    {
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var sellerId = Guid.NewGuid();
+        var osId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+
+        using (var setupContext = _fixture.CreateContext())
+        {
+            await PostgresTestBase.SeedRequiredRelationsAsync(setupContext, tenantId, branchId);
+            var customer = new Customer { TenantId = tenantId, OriginBranchId = branchId, Name = "Client OS", Cpf = "12345678901", Email = "client@test.com", Phone = "123456789", CustomerType = "INDIVIDUAL" };
+            typeof(BaseEntity).GetProperty("Id")?.SetValue(customer, customerId);
+            setupContext.Customers.Add(customer);
+
+            var sellerUserId = Guid.NewGuid();
+            var sellerUser = new OticaSaas.Domain.Entities.User { TenantId = tenantId, Email = "selleros@test.com", Name = "Seller OS", PasswordHash = "hash" };
+            typeof(BaseEntity).GetProperty("Id")?.SetValue(sellerUser, sellerUserId);
+            setupContext.Users.Add(sellerUser);
+
+            var seller = new OticaSaas.Domain.Entities.SellerProfile { TenantId = tenantId, UserId = sellerUserId };
+            typeof(BaseEntity).GetProperty("Id")?.SetValue(seller, sellerId);
+            setupContext.SellerProfiles.Add(seller);
+
+            var os = CreateDummyOrder(tenantId, branchId, customerId, sellerId, "OS-HISTORICAL-SEMANTICS");
+            typeof(BaseEntity).GetProperty("Id")!.SetValue(os, osId);
+
+            // Adiciona eventos históricos com strings que representam fatos/acontecimentos reais do ciclo de vida
+            os.EventLogs.Add(new ServiceOrderEventLog(os.Id, "OS_CREATED", ServiceOrderStatus.DRAFT, ServiceOrderStatus.DRAFT, Guid.NewGuid(), "Abertura no balcão", null, now.AddMinutes(1)));
+            os.EventLogs.Add(new ServiceOrderEventLog(os.Id, "SENT_TO_PRODUCTION", ServiceOrderStatus.DRAFT, ServiceOrderStatus.READY_FOR_LAB, Guid.NewGuid(), "Envio para fábrica", null, now.AddMinutes(2)));
+            os.EventLogs.Add(new ServiceOrderEventLog(os.Id, "SURFACING_STARTED", ServiceOrderStatus.READY_FOR_LAB, ServiceOrderStatus.IN_PRODUCTION, Guid.NewGuid(), "Início do bloco gerado", null, now.AddMinutes(3)));
+            os.EventLogs.Add(new ServiceOrderEventLog(os.Id, "QUALITY_CHECK_PASSED", ServiceOrderStatus.IN_PRODUCTION, ServiceOrderStatus.READY_FOR_DELIVERY, Guid.NewGuid(), "Conferido no lensômetro", null, now.AddMinutes(4)));
+
+            // Refação com responsabilidade da Loja e Laboratório
+            var inspId = Guid.NewGuid();
+            os.Remakes.Add(new ServiceOrderRemake(os.Id, 1, inspId, "FRAME_BREAK", RemakeResponsibleParty.STORE, 120m, "Loja assumiu"));
+            os.Remakes.Add(new ServiceOrderRemake(os.Id, 2, inspId, "LENS_SCRATCH", RemakeResponsibleParty.LAB, 0m, "Garantia do laboratório"));
+
+            setupContext.OpticalServiceOrders.Add(os);
+            await setupContext.SaveChangesAsync();
+        }
+
+        using (var readContext = _fixture.CreateContext())
+        {
+            var loaded = await readContext.OpticalServiceOrders
+                .Include(x => x.EventLogs)
+                .Include(x => x.Remakes)
+                .Include(x => x.LabTracking)
+                .FirstOrDefaultAsync(x => x.Id == osId);
+
+            Assert.NotNull(loaded);
+            Assert.Equal(4, loaded.EventLogs.Count);
+
+            var events = loaded.EventLogs.OrderBy(e => e.OccurredAt).ToList();
+            Assert.Equal("OS_CREATED", events[0].EventType);
+            Assert.Equal("SENT_TO_PRODUCTION", events[1].EventType);
+            Assert.Equal("SURFACING_STARTED", events[2].EventType);
+            Assert.Equal("QUALITY_CHECK_PASSED", events[3].EventType);
+
+            // NENHUM evento histórico foi corrompido para fallback silencioso
+            Assert.DoesNotContain(events, e => e.EventType == "DRAFT" && e.Reason != "Abertura no balcão");
+
+            // Remakes preservaram valores exatos do enum
+            Assert.Equal(2, loaded.Remakes.Count);
+            Assert.Contains(loaded.Remakes, r => r.ResponsibleParty == RemakeResponsibleParty.STORE);
+            Assert.Contains(loaded.Remakes, r => r.ResponsibleParty == RemakeResponsibleParty.LAB);
+
+            // LabTracking owned entity 1:1 é consistente
+            Assert.NotNull(loaded.LabTracking);
         }
     }
 

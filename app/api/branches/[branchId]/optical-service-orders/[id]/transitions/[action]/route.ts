@@ -2,11 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000';
 
-export async function POST(
-  request: NextRequest,
-  props: { params: Promise<{ branchId: string; id: string; action: string }> }
-) {
-  const params = await props.params;
+export async function POST(request: NextRequest, context: { params: Promise<{ branchId: string; id: string; action: string }> }) {
+  const params = await context.params;
   const authHeader = request.headers.get('authorization');
   const body = await request.json().catch(() => ({}));
 
@@ -27,7 +24,7 @@ export async function POST(
     return NextResponse.json(data, { status: res.status });
   } catch (error) {
     return NextResponse.json(
-      { code: 'PROXY_ERROR', message: 'Erro ao executar transição de estado.' },
+      { code: 'PROXY_ERROR', message: 'Erro ao executar transiÃ§Ã£o de estado.' },
       { status: 502 }
     );
   }

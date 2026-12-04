@@ -1,4 +1,4 @@
-"use client";;
+"use client";
 import { use } from "react";
 
 import { QuoteBuilder } from "@/features/commercial/quotes/components/QuoteBuilder";

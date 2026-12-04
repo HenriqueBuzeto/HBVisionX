@@ -39,6 +39,7 @@ export function ContactBlock<T extends FieldValues>({
           control={control}
           errors={errors}
           placeholder="(11) 99999-9999"
+          required={true}
         />
         <EmailField<T>
           name={email}

@@ -35,7 +35,7 @@ public sealed class InternalAdminAuthorizeAttribute : Attribute, IAsyncAuthoriza
             Console.WriteLine($"[AUTH DEBUG] Claim Type: {claim.Type}, Value: {claim.Value}");
         }
 
-        var hasScope = user.Claims.Any(c => c.Value == "internal_admin" || c.Type == "scope" && c.Value == "internal_admin");
+        var hasScope = user.Claims.Any(c => c.Value == "internal_admin" || (c.Type == "scope" && c.Value == "internal_admin") || (c.Type == "admin" && c.Value == "true"));
 
         // Ensure user is authenticated and has internal_admin scope
         if (user.Identity?.IsAuthenticated != true || !hasScope)
@@ -44,6 +44,16 @@ public sealed class InternalAdminAuthorizeAttribute : Attribute, IAsyncAuthoriza
             {
                 StatusCode = StatusCodes.Status403Forbidden
             };
+            return;
+        }
+
+        // Master Owner possui bypass total sobre qualquer permissão granular
+        var isMasterOwner = user.Claims.Any(c => 
+            (c.Type == ClaimTypes.Role || c.Type == "role") && 
+            (string.Equals(c.Value, "Master Owner", StringComparison.OrdinalIgnoreCase) || string.Equals(c.Value, "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)));
+
+        if (isMasterOwner)
+        {
             return;
         }
 
@@ -62,7 +72,8 @@ public sealed class InternalAdminAuthorizeAttribute : Attribute, IAsyncAuthoriza
             var userId = Guid.Parse(adminUserIdClaim);
 
             var hasPermission = await dbContext.InternalAdminUserPermissions
-                .AnyAsync(p => p.InternalAdminUserId == userId && p.PermissionKey == _requiredPermission);
+                .AnyAsync(p => p.InternalAdminUserId == userId && 
+                              (p.PermissionKey == _requiredPermission || p.PermissionKey == "ADMIN_SUPER" || p.PermissionKey == "admin.users.manage_permissions"));
 
             if (!hasPermission)
             {

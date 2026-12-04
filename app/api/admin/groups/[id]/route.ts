@@ -5,8 +5,8 @@ import { enrichAuthWithAccess } from "@/app/api/_access/enrichAuth";
 import { getProfile, patchProfile } from "@/app/api/_access/storage";
 import type { PermissionKey } from "@/features/registry/security/permissions";
 
-export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     try {
       const { res, payload } = await fetchBackendJson({
@@ -47,8 +47,8 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
     if (!group) {
       return jsonBackendError({
         res: new Response(null, { status: 404, statusText: "Not Found" }),
-        payload: { message: "Não encontrado", code: "not_found" },
-        defaultMessage: "Não encontrado"
+        payload: { message: "NÃ£o encontrado", code: "not_found" },
+        defaultMessage: "NÃ£o encontrado"
       });
     }
 
@@ -62,8 +62,8 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
   }
 }
 
-export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
     try {
@@ -86,7 +86,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
         return jsonAction(data);
       }
       if (res.status !== 404) {
-        return jsonBackendError({ res, payload, defaultMessage: "Falha ao salvar permissões" });
+        return jsonBackendError({ res, payload, defaultMessage: "Falha ao salvar permissÃµes" });
       }
     } catch {
       // fallback to legacy implementation

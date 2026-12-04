@@ -17,12 +17,26 @@ public sealed record MasterDataLookupDto(
 
 #region Brands (Marcas)
 
+public sealed record BrandSupplierItemDto(
+    Guid Id,
+    Guid SupplierId,
+    string SupplierName,
+    bool IsDefault,
+    bool IsActive,
+    string? Notes
+);
+
 public sealed record ProductBrandLookupDto(
     Guid Id,
     string Name,
     string? Code,
-    bool IsActive,
-    int Version
+    Guid? DefaultSupplierId = null,
+    string? DefaultSupplierName = null,
+    string? Segment = null,
+    int? DefaultWarrantyMonths = null,
+    decimal? SuggestedMarkupPercent = null,
+    bool IsActive = true,
+    int Version = 1
 );
 
 public sealed record ProductBrandAdminDto(
@@ -30,23 +44,61 @@ public sealed record ProductBrandAdminDto(
     string Name,
     string? Code,
     string NormalizedName,
+    string? ManufacturerName,
+    string? Segment,
+    Guid? DefaultSupplierId,
+    string? DefaultSupplierName,
+    int? DefaultWarrantyMonths,
+    decimal? SuggestedMarkupPercent,
+    string? RepresentativeName,
+    string? RepresentativePhone,
+    string? RepresentativeEmail,
+    string? Notes,
     bool IsActive,
     int Version,
     int UsageCount,
+    List<BrandSupplierItemDto> Suppliers,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt
 );
 
+public sealed record BrandSupplierInputRequest(
+    Guid SupplierId,
+    bool IsDefault,
+    bool IsActive,
+    string? Notes
+);
+
 public sealed record CreateProductBrandRequest(
     string Name,
-    string? Code
+    string? Code,
+    string? ManufacturerName = null,
+    string? Segment = null,
+    Guid? DefaultSupplierId = null,
+    int? DefaultWarrantyMonths = null,
+    decimal? SuggestedMarkupPercent = null,
+    string? RepresentativeName = null,
+    string? RepresentativePhone = null,
+    string? RepresentativeEmail = null,
+    string? Notes = null,
+    List<BrandSupplierInputRequest>? Suppliers = null
 );
 
 public sealed record UpdateProductBrandRequest(
     string Name,
     string? Code,
-    bool IsActive,
-    int Version
+    string? ManufacturerName = null,
+    string? Segment = null,
+    Guid? DefaultSupplierId = null,
+    int? DefaultWarrantyMonths = null,
+    decimal? SuggestedMarkupPercent = null,
+    string? RepresentativeName = null,
+    string? RepresentativePhone = null,
+    string? RepresentativeEmail = null,
+    string? Notes = null,
+    bool IsActive = true,
+    int Version = 1,
+    List<BrandSupplierInputRequest>? Suppliers = null
 );
 
 #endregion

@@ -1,4 +1,4 @@
-export type PlanId = "start" | "pro" | "plus";
+export type PlanId = "basic" | "pro";
 
 export type PlanCTA = {
   label: string;

@@ -50,7 +50,7 @@ export const produtoVariacaoSchema = z.object({
   material: z.string().optional().default(""),
   modelo: z.string().optional().default(""),
   genero: z.string().optional().default(""),
-  atributosDinamicos: z.record(z.string()).optional().default({})
+  atributosDinamicos: z.record(z.string(), z.string()).optional().default({})
 });
 
 export const produtoMovimentoResumoSchema = z.object({

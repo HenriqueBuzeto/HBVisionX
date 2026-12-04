@@ -88,15 +88,28 @@ export function useUpdateSalesOrder() {
 export function useConvertSalesOrderToSale() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
-      const res = (await apiFetch(`/api/sales-orders/${id}/convert-to-sale`, {
+    mutationFn: async ({ id, version, idempotencyKey }: { id: string; version?: number; idempotencyKey?: string }) => {
+      const key = idempotencyKey || crypto.randomUUID();
+      const url = version !== undefined 
+        ? `/api/sales-orders/${id}/convert-to-sale?version=${version}`
+        : `/api/sales-orders/${id}/convert-to-sale`;
+
+      const res = (await apiFetch(url, {
         method: "POST",
-        body: JSON.stringify({ idempotencyKey: crypto.randomUUID() })
+        headers: {
+          "Idempotency-Key": key
+        }
       })) as any;
-      if (!res.ok) throw new Error("Erro ao converter para venda");
+
+      if (!res.ok) {
+        if (res.status === 409) {
+          throw new Error("Conflito de concorrência ou pedido já convertido.");
+        }
+        throw new Error("Erro ao converter para venda");
+      }
       return res.json();
     },
-    onSuccess: (_, id) => {
+    onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
       queryClient.invalidateQueries({ queryKey: ["sales-orders", id] });
       toast.success("Pedido convertido para venda!");

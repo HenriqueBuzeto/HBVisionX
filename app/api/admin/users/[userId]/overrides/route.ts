@@ -3,8 +3,8 @@ import { parseAuthFromHeaders, requirePermission } from "@/app/api/_registry/aut
 import { enrichAuthWithAccess } from "@/app/api/_access/enrichAuth";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function POST(request: Request, props: { params: Promise<{ userId: string }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ userId: string }> }) {
+  const params = await context.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
     try {
@@ -19,7 +19,7 @@ export async function POST(request: Request, props: { params: Promise<{ userId: 
         return jsonAction(data);
       }
       if (res.status !== 404) {
-        return jsonBackendError({ res, payload, defaultMessage: "Falha ao salvar exceção" });
+        return jsonBackendError({ res, payload, defaultMessage: "Falha ao salvar exceÃ§Ã£o" });
       }
     } catch {
       // fallback to legacy implementation
@@ -39,7 +39,7 @@ export async function POST(request: Request, props: { params: Promise<{ userId: 
 
     return jsonBackendError({
       res: new Response(null, { status: 400, statusText: "Bad Request" }),
-      payload: { message: "Não suportado no modo legado.", code: "bad_request" },
+      payload: { message: "NÃ£o suportado no modo legado.", code: "bad_request" },
       defaultMessage: "Erro"
     });
   } catch (err: any) {

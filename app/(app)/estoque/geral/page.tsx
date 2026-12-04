@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
 import { RegistryHeader } from "@/components/registry/RegistryHeader";
 import { KpiCard } from "@/features/dashboard/components/KpiCard";
@@ -18,7 +19,17 @@ import {
 import { RegistryListTable } from "@/components/registry/RegistryListTable";
 import { cn } from "@/lib/utils";
 import { isApiError } from "@/lib/apiFetch";
-import { AlertTriangle, RefreshCcw, Search } from "lucide-react";
+import {
+  AlertTriangle,
+  RefreshCcw,
+  Search,
+  ArrowRightLeft,
+  History,
+  FileSpreadsheet,
+  Boxes,
+  Eye
+} from "lucide-react";
+import { ProductStockDrawer, ProductDetailDrawerItem } from "./_components/ProductStockDrawer";
 
 type StockBalanceRow = {
   productId: string;
@@ -26,19 +37,36 @@ type StockBalanceRow = {
   sku?: string | null;
   brandName?: string | null;
   categoryName?: string | null;
-  physicalQty: number;
-  availableQty: number;
-  reservedQty: number;
+  branchName?: string | null;
+  warehouseName?: string | null;
+  physicalQuantity: number;
+  availableQuantity: number;
+  reservedQuantity: number;
+  blockedQuantity: number;
+  inTransitQuantity: number;
+  minimumStock: number;
   averageCost?: number | null;
-  totalValue?: number | null;
+  inventoryValue?: number | null;
   status: string;
+};
+
+type StockBalanceSummary = {
+  totalSkus: number;
+  totalPhysical: number;
+  totalReserved: number;
+  totalAvailable: number;
+  totalBlocked: number;
+  totalInTransit: number;
+  belowMinimumCount: number;
+  totalValue?: number | null;
 };
 
 type StockBalancesResponse = {
   items: StockBalanceRow[];
-  total: number;
+  totalCount: number;
   page: number;
   pageSize: number;
+  summary: StockBalanceSummary;
 };
 
 function formatQty(value: number) {
@@ -71,6 +99,7 @@ function stockTone(available: number) {
 }
 
 export default function EstoqueGeralPage() {
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<StockBalancesResponse | null>(null);
@@ -81,6 +110,8 @@ export default function EstoqueGeralPage() {
   const [status, setStatus] = useState<string>("all");
   const [lowStock, setLowStock] = useState<string>("all");
   const [page, setPage] = useState(1);
+
+  const [selectedProduct, setSelectedProduct] = useState<ProductDetailDrawerItem | null>(null);
 
   function buildQuery() {
     const params = new URLSearchParams();
@@ -153,58 +184,108 @@ export default function EstoqueGeralPage() {
     return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [items]);
 
-  const summary = useMemo(() => {
-    const totalSkus = data?.total ?? items.length;
-    const physical = items.reduce((acc, it) => acc + (it.physicalQty ?? 0), 0);
-    const reserved = items.reduce((acc, it) => acc + (it.reservedQty ?? 0), 0);
-    const value = items.reduce((acc, it) => acc + (it.totalValue ?? 0), 0);
-    return { totalSkus, physical, reserved, value };
-  }, [data?.total, items]);
+  const summary = data?.summary ?? {
+    totalSkus: data?.totalCount ?? items.length,
+    totalPhysical: items.reduce((acc, it) => acc + (it.physicalQuantity ?? 0), 0),
+    totalReserved: items.reduce((acc, it) => acc + (it.reservedQuantity ?? 0), 0),
+    totalAvailable: items.reduce((acc, it) => acc + (it.availableQuantity ?? 0), 0),
+    totalBlocked: items.reduce((acc, it) => acc + (it.blockedQuantity ?? 0), 0),
+    totalInTransit: items.reduce((acc, it) => acc + (it.inTransitQuantity ?? 0), 0),
+    belowMinimumCount: items.filter((it) => it.minimumStock > 0 && it.availableQuantity < it.minimumStock).length,
+    totalValue: items.reduce((acc, it) => acc + (it.inventoryValue ?? 0), 0)
+  };
 
   const kpis: KpiItem[] = useMemo(
     () => [
       {
-        id: "stock-total",
-        label: "SKUs",
+        id: "stock-skus",
+        label: "SKUs com Saldo",
         value: String(summary.totalSkus),
         trend: "neutral",
-        comparisonLabel: "Página atual",
-        comparisonValue: `${data?.total ?? 0} no total`
+        comparisonLabel: "Total da Rede",
+        comparisonValue: `${data?.totalCount ?? 0} produtos`
       },
       {
         id: "stock-physical",
-        label: "Físico",
-        value: formatQty(summary.physical),
+        label: "Estoque Físico",
+        value: formatQty(summary.totalPhysical),
         trend: "neutral",
-        comparisonLabel: "Após filtros",
-        comparisonValue: "Saldo físico"
+        comparisonLabel: "Nas filiais",
+        comparisonValue: "Próprio"
+      },
+      {
+        id: "stock-available",
+        label: "Disponível para Venda",
+        value: formatQty(summary.totalAvailable),
+        trend: "positive",
+        comparisonLabel: "Físico - Reservado",
+        comparisonValue: "Livre"
       },
       {
         id: "stock-reserved",
-        label: "Reservado",
-        value: formatQty(summary.reserved),
+        label: "Comprometido",
+        value: formatQty(summary.totalReserved),
+        trend: summary.totalReserved > 0 ? "negative" : "neutral",
+        comparisonLabel: "Reservas ativas",
+        comparisonValue: "Em pedidos"
+      },
+      {
+        id: "stock-transit",
+        label: "Em Trânsito",
+        value: formatQty(summary.totalInTransit),
         trend: "neutral",
-        comparisonLabel: "Após filtros",
-        comparisonValue: "Comprometido"
+        comparisonLabel: "Entre lojas",
+        comparisonValue: "Logística"
       },
       {
         id: "stock-value",
-        label: "Valor total",
-        value: formatBRL(summary.value),
+        label: "Valor do Estoque",
+        value: formatBRL(summary.totalValue),
         trend: "neutral",
-        comparisonLabel: "Custo médio",
-        comparisonValue: "Físico × custo"
+        comparisonLabel: "Custo Médio",
+        comparisonValue: "Patrimônio"
       }
     ],
-    [data?.total, summary.physical, summary.reserved, summary.totalSkus, summary.value]
+    [data?.totalCount, summary]
   );
 
   return (
     <RegistryPageLayout
       header={
         <RegistryHeader
-          title="Estoque geral"
-          subtitle="Visão consolidada do estoque com filtros, KPIs e detalhamento por produto."
+          title="Estoque Geral"
+          subtitle="Acompanhe a posição e disponibilidade das mercadorias em toda a rede."
+          actions={
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => router.push("/estoque/movimentacoes")}
+              >
+                <History className="h-4 w-4" />
+                Consultar Movimentações
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => router.push("/estoque/transferencias")}
+              >
+                <ArrowRightLeft className="h-4 w-4" />
+                Solicitar Transferência
+              </Button>
+              <Button
+                variant="default"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => router.push("/estoque/inventario")}
+              >
+                <Boxes className="h-4 w-4" />
+                Abrir Inventário
+              </Button>
+            </div>
+          }
         />
       }
       statusCard={
@@ -215,7 +296,7 @@ export default function EstoqueGeralPage() {
               <Input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Buscar por produto ou SKU..."
+                placeholder="Buscar por produto, SKU ou código..."
                 className="pl-9"
               />
             </div>
@@ -278,12 +359,12 @@ export default function EstoqueGeralPage() {
             </Button>
           </div>
 
-          <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <section className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
             {loading && !data
-              ? Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="card-premium rounded-[20px] p-6">
-                    <div className="h-4 w-24 rounded-full bg-muted/50" />
-                    <div className="mt-3 h-8 w-32 rounded-full bg-muted/40" />
+              ? Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="card-premium rounded-[20px] p-4">
+                    <div className="h-3 w-20 rounded-full bg-muted/50" />
+                    <div className="mt-2 h-6 w-24 rounded-full bg-muted/40" />
                   </div>
                 ))
               : kpis.map((item, i) => <KpiCard key={item.id} item={item} compact index={i} />)}
@@ -313,49 +394,112 @@ export default function EstoqueGeralPage() {
               key: "product",
               header: "Produto",
               render: (row: StockBalanceRow) => (
-                <div className="min-w-0">
+                <div className="min-w-0 cursor-pointer" onClick={() => setSelectedProduct({
+                  productId: row.productId,
+                  productName: row.productName,
+                  sku: row.sku,
+                  brandName: row.brandName,
+                  categoryName: row.categoryName,
+                  physicalQty: row.physicalQuantity,
+                  availableQty: row.availableQuantity,
+                  reservedQty: row.reservedQuantity,
+                  blockedQty: row.blockedQuantity,
+                  inTransitQty: row.inTransitQuantity,
+                  minimumStock: row.minimumStock,
+                  averageCost: row.averageCost,
+                  totalValue: row.inventoryValue,
+                  status: row.status
+                })}>
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-foreground">{row.productName}</span>
-                    <Badge variant="secondary" className={cn("rounded-full px-2.5 py-1 text-[12px] font-semibold", statusTone(row.status))}>
+                    <span className="font-semibold text-foreground hover:underline">{row.productName}</span>
+                    <Badge variant="secondary" className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", statusTone(row.status))}>
                       {statusLabel(row.status)}
                     </Badge>
                   </div>
-                  <div className="mt-1 text-[12px] text-muted-foreground">
-                    {row.sku ? `SKU ${row.sku}` : "SKU —"}
+                  <div className="mt-1 text-[12px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
+                    <span className="font-mono">{row.sku ? `SKU ${row.sku}` : "SKU —"}</span>
                     {row.brandName ? ` • ${row.brandName}` : ""}
                     {row.categoryName ? ` • ${row.categoryName}` : ""}
+                    {row.branchName ? ` • Filial: ${row.branchName}` : ""}
                   </div>
                 </div>
               )
             },
             {
-              key: "physicalQty",
+              key: "physicalQuantity",
               header: "Físico",
-              render: (row: StockBalanceRow) => <span className="tabular-nums font-semibold">{formatQty(row.physicalQty)}</span>
+              render: (row: StockBalanceRow) => <span className="tabular-nums font-semibold">{formatQty(row.physicalQuantity)}</span>
             },
             {
-              key: "availableQty",
+              key: "availableQuantity",
               header: "Disponível",
               render: (row: StockBalanceRow) => (
-                <Badge variant="secondary" className={cn("rounded-full px-2.5 py-1 text-[12px] font-semibold", stockTone(row.availableQty))}>
-                  {formatQty(row.availableQty)}
+                <Badge variant="secondary" className={cn("rounded-full px-2.5 py-1 text-[12px] font-semibold", stockTone(row.availableQuantity))}>
+                  {formatQty(row.availableQuantity)}
                 </Badge>
               )
             },
             {
-              key: "reservedQty",
+              key: "reservedQuantity",
               header: "Reservado",
-              render: (row: StockBalanceRow) => <span className="tabular-nums text-muted-foreground">{formatQty(row.reservedQty)}</span>
+              render: (row: StockBalanceRow) => <span className="tabular-nums text-muted-foreground">{formatQty(row.reservedQuantity)}</span>
+            },
+            {
+              key: "inTransitQuantity",
+              header: "Em Trânsito",
+              render: (row: StockBalanceRow) => (
+                <span className="tabular-nums text-blue-600 dark:text-blue-400 font-medium">
+                  {row.inTransitQuantity > 0 ? formatQty(row.inTransitQuantity) : "—"}
+                </span>
+              )
+            },
+            {
+              key: "minimumStock",
+              header: "Mínimo",
+              render: (row: StockBalanceRow) => (
+                <span className="tabular-nums text-muted-foreground">
+                  {row.minimumStock > 0 ? formatQty(row.minimumStock) : "—"}
+                </span>
+              )
             },
             {
               key: "averageCost",
-              header: "Custo médio",
+              header: "Custo Médio",
               render: (row: StockBalanceRow) => <span className="tabular-nums">{formatBRL(row.averageCost)}</span>
             },
             {
-              key: "totalValue",
-              header: "Valor total",
-              render: (row: StockBalanceRow) => <span className="tabular-nums font-semibold">{formatBRL(row.totalValue)}</span>
+              key: "inventoryValue",
+              header: "Valor Total",
+              render: (row: StockBalanceRow) => <span className="tabular-nums font-semibold">{formatBRL(row.inventoryValue)}</span>
+            },
+            {
+              key: "actions",
+              header: "Ações",
+              render: (row: StockBalanceRow) => (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-8 p-0"
+                  onClick={() => setSelectedProduct({
+                    productId: row.productId,
+                    productName: row.productName,
+                    sku: row.sku,
+                    brandName: row.brandName,
+                    categoryName: row.categoryName,
+                    physicalQty: row.physicalQuantity,
+                    availableQty: row.availableQuantity,
+                    reservedQty: row.reservedQuantity,
+                    blockedQty: row.blockedQuantity,
+                    inTransitQty: row.inTransitQuantity,
+                    minimumStock: row.minimumStock,
+                    averageCost: row.averageCost,
+                    totalValue: row.inventoryValue,
+                    status: row.status
+                  })}
+                >
+                  <Eye className="h-4 w-4" />
+                </Button>
+              )
             }
           ]}
           data={items}
@@ -367,7 +511,7 @@ export default function EstoqueGeralPage() {
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-muted-foreground">
-          Exibindo {items.length} de {data?.total ?? 0} itens na página {data?.page ?? 1}.
+          Exibindo {items.length} de {data?.totalCount ?? 0} itens na página {data?.page ?? 1}.
         </p>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={loading || (data?.page ?? 1) <= 1}>
@@ -377,12 +521,21 @@ export default function EstoqueGeralPage() {
             variant="outline"
             size="sm"
             onClick={() => setPage((p) => p + 1)}
-            disabled={loading || Boolean(data && data.page * data.pageSize >= data.total)}
+            disabled={loading || Boolean(data && data.page * data.pageSize >= data.totalCount)}
           >
             Próxima
           </Button>
         </div>
       </div>
+
+      <ProductStockDrawer
+        product={selectedProduct}
+        open={Boolean(selectedProduct)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedProduct(null);
+        }}
+      />
     </RegistryPageLayout>
   );
 }
+

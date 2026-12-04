@@ -28,6 +28,8 @@ type SignupV2Request = {
   password: string;
   planCode: string;
   acceptTerms: boolean;
+  couponCode?: string | null;
+  billingDay?: number | null;
 };
 
 export async function POST(request: Request) {

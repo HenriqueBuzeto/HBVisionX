@@ -19,11 +19,16 @@ public sealed class FinancialController : ControllerBase
 {
     private readonly AppDbContext _dbContext;
     private readonly IIdempotencyService _idempotencyService;
+    private readonly OticaSaas.Application.Services.Credit.CustomerCreditEngineService _creditEngine;
 
-    public FinancialController(AppDbContext dbContext, IIdempotencyService idempotencyService)
+    public FinancialController(
+        AppDbContext dbContext,
+        IIdempotencyService idempotencyService,
+        OticaSaas.Application.Services.Credit.CustomerCreditEngineService creditEngine)
     {
         _dbContext = dbContext;
         _idempotencyService = idempotencyService;
+        _creditEngine = creditEngine;
     }
 
     #region Receivables (Contas a Receber)
@@ -356,6 +361,12 @@ public sealed class FinancialController : ControllerBase
             receivable.RegisterPayment(payment);
             receivable.UpdatedBy = userId;
             await _dbContext.SaveChangesAsync(cancellationToken);
+
+            if (receivable.CustomerId.HasValue)
+            {
+                await _creditEngine.RebuildExposureAsync(tenantId, receivable.CustomerId.Value, cancellationToken);
+            }
+
             return Ok(receivable);
         }
         catch (InvalidOperationException ex)
@@ -409,6 +420,12 @@ public sealed class FinancialController : ControllerBase
             receivable.RegisterReversal(reversal);
             receivable.UpdatedBy = userId;
             await _dbContext.SaveChangesAsync(cancellationToken);
+
+            if (receivable.CustomerId.HasValue)
+            {
+                await _creditEngine.RebuildExposureAsync(tenantId, receivable.CustomerId.Value, cancellationToken);
+            }
+
             return Ok(receivable);
         }
         catch (Exception ex)
@@ -441,6 +458,12 @@ public sealed class FinancialController : ControllerBase
         receivable.UpdatedBy = userId;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        if (receivable.CustomerId.HasValue)
+        {
+            await _creditEngine.RebuildExposureAsync(tenantId, receivable.CustomerId.Value, cancellationToken);
+        }
+
         return Ok(new { success = true, message = "Recebível cancelado com sucesso." });
     }
 
@@ -609,6 +632,9 @@ public sealed class FinancialController : ControllerBase
 
             await _dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+
+            // Recompor imediatamente a exposição de crédito do cliente após a baixa de parcelas
+            await _creditEngine.RebuildExposureAsync(tenantId, payment.CustomerId, cancellationToken);
 
             var responseObj = new
             {
@@ -789,6 +815,9 @@ public sealed class FinancialController : ControllerBase
 
             await _dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+
+            // Recompor imediatamente a exposição de crédito do cliente após o estorno de recebimento
+            await _creditEngine.RebuildExposureAsync(tenantId, payment.CustomerId, cancellationToken);
 
             var responseObj = new
             {

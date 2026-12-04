@@ -2,208 +2,136 @@ import type { Plan, PlanFAQItem, PlanFeatureGroup, PlanQuickMatrixRow } from "@/
 
 export const pricingPlans: Plan[] = [
   {
-    id: "start",
-    name: "Start",
-    priceCents: 23990,
-    priceLabel: "R$ 239,90",
-    slogan: "Estruture sua ótica com controle e simplicidade",
+    id: "basic",
+    name: "Basic",
+    priceCents: 29900,
+    priceLabel: "R$ 299,00",
+    slogan: "Operação essencial completa e profissional para sua ótica",
     description:
-      "Operação organizada para sair do caderno/Excel com um fluxo profissional completo — sem complexidade.",
+      "Fluxo comercial completo: frente de caixa, ordens de serviço, receitas oftalmológicas, estoque, faturamento e gestão diária confiável.",
     targetProfile:
-      "Óticas pequenas, início de operação e equipes enxutas que querem controle sem complicação.",
+      "Óticas independentes e operações que buscam um sistema robusto, rápido e com conformidade total para o dia a dia.",
     highlights: [
-      "PDV rápido e fácil de usar",
-      "Sistema completo para o dia a dia",
-      "Estoque, OS e financeiro básico",
-      "Relatórios essenciais da operação"
+      "PDV rápido e controle de caixa",
+      "Ordens de serviço e prescrições",
+      "Estoque, produtos e compras essencial",
+      "Suporte padrão especializado"
     ],
     benefits: [
-      "Frente de caixa (PDV) rápida e fácil de usar",
+      "Frente de caixa (PDV) de alta performance",
+      "Ordens de serviço (OS) completas para laboratório",
+      "Receitas oftalmológicas e histórico clínico do cliente",
       "Cadastro completo de clientes, produtos, médicos e fornecedores",
-      "Controle de estoque com entradas e saídas",
-      "Ordem de serviço para laboratório",
-      "Financeiro básico (contas a pagar e receber)",
-      "Emissão de vendas e controle de caixa",
-      "Histórico completo de vendas e clientes",
-      "Relatórios essenciais (vendas, estoque e financeiro)",
-      "Cadastro de receitas oftalmológicas simples",
-      "Registro manual de medições (DNP, altura, etc.)",
-      "Entrada de notas fiscais manual",
-      "Controle de descontos e condições de pagamento",
-      "Sistema completo para operação do dia a dia"
+      "Controle de estoque físico e financeiro",
+      "Financeiro operacional: contas a pagar, receber e conciliação",
+      "Relatórios operacionais essenciais",
+      "Emissão de vendas, carnês e comprovantes",
+      "Multi-usuário com permissões por perfil",
+      "Segurança e backup diário automático"
     ],
     limitations: [
-      "Relatórios básicos (sem análises profundas)",
-      "Sem automações inteligentes",
-      "Sem sugestão de compra automática",
-      "Sem integração avançada com fornecedores",
-      "Sem controle avançado entre filiais",
-      "Suporte padrão",
-      "Operação mais manual"
+      "Sem DRE Gerencial consolidado e visão avançada de margens",
+      "Sem CRM com inteligência artificial e insights automáticos",
+      "Sem gestão avançada de metas e comissionamento",
+      "Suporte padrão (dias úteis em horário comercial)"
     ],
     cta: {
-      label: "Começar com Start",
-      href: "/signup?plano=start"
+      label: "Contratar Plano Basic",
+      href: "/signup?plano=basic"
     }
   },
   {
     id: "pro",
     name: "Pro",
-    priceCents: 33990,
-    priceLabel: "R$ 339,90",
-    slogan: "Aumente sua produtividade com gestão inteligente",
-    description:
-      "Gestão inteligente para ganhar produtividade, reduzir erro e enxergar performance — o melhor custo-benefício.",
-    badge: "Mais escolhido",
-    targetProfile:
-      "Óticas em crescimento que querem sair da operação no escuro e tomar decisões com dados.",
-    highlights: [
-      "Dashboards e relatórios profissionais",
-      "Entrada automática de notas (XML)",
-      "Automações operacionais e margem/custo",
-      "Suporte prioritário"
-    ],
-    benefits: [
-      "Relatórios profissionais com visão detalhada",
-      "Dashboard com indicadores de desempenho",
-      "Análise de vendas por período, produto e vendedor",
-      "Acompanhamento de metas e performance",
-      "Entrada de notas fiscais automática (XML)",
-      "Cálculo automático de custos e margem",
-      "Automação de processos operacionais e redução de tarefas manuais",
-      "Registro estruturado de medições (DNP, altura, etc.)",
-      "Histórico completo de receitas oftalmológicas",
-      "Organização profissional de pedidos ópticos",
-      "Gestão de clientes mais inteligente e histórico detalhado de compras",
-      "Base para ações de pós-venda",
-      "Controle mais avançado por usuário e permissões mais refinadas",
-      "Acompanhamento de vendedores",
-      "Relatórios mais completos de estoque e base para decisões de compra",
-      "Suporte prioritário"
-    ],
-    limitations: [
-      "Sem sugestão automática de compra inteligente",
-      "Sem controle avançado de múltiplas filiais",
-      "Sem condicional entre lojas",
-      "Sem visão executiva completa",
-      "Sem automações avançadas"
-    ],
-    cta: {
-      label: "Escolher Pro",
-      href: "/signup?plano=pro"
-    }
-  },
-  {
-    id: "plus",
-    name: "Plus",
     priceCents: 49900,
     priceLabel: "R$ 499,00",
-    slogan: "Máxima performance, inteligência e escala",
+    slogan: "Gestão inteligente, inteligência de negócios e escala comercial",
     description:
-      "Camada premium: decisões mais inteligentes, governança e multiunidade para crescer sem perder controle.",
+      "Toda a base operacional do Basic mais inteligência analítica, DRE Gerencial, CRM com IA, metas de vendas e comissionamento.",
+    badge: "Recomendado",
     targetProfile:
-      "Óticas com gestão madura, múltiplas unidades (ou plano de expansão) e alta exigência de controle.",
+      "Óticas em expansão, redes e gestores que exigem controle analítico de lucratividade e ferramentas avançadas de vendas.",
     highlights: [
-      "Dashboard executivo e análises profundas",
-      "Sugestão inteligente de compra",
-      "Multiunidade + condicional entre filiais",
-      "Suporte premium"
+      "Tudo do plano Basic incluído",
+      "DRE Gerencial e análise de lucratividade",
+      "CRM com IA e insights de recompra",
+      "Gestão de metas e comissões da equipe",
+      "Suporte prioritário"
     ],
     benefits: [
-      "Dashboard executivo completo e indicadores estratégicos",
-      "Visão consolidada da operação e análises profundas para tomada de decisão",
-      "Sugestão automática de compra baseada em vendas e estoque",
-      "Reposição inteligente e redução de ruptura",
-      "Automação de processos críticos",
-      "Controle de múltiplas filiais e transferência entre lojas",
-      "Gestão unificada da operação",
-      "Condicional entre filiais: itens em trânsito com baixa automática por venda/devolução",
-      "Visão inteligente de giro de produtos e desempenho",
-      "Gestão óptica completa: medições avançadas e histórico por cliente",
-      "CRM mais estruturado e base para fidelização",
-      "Permissões avançadas e controle completo de usuários",
-      "Padronização operacional e segurança",
-      "Fluxo mais otimizado, maior produtividade e menos erros",
-      "Suporte premium com acompanhamento mais próximo"
+      "Todas as funcionalidades do plano Basic",
+      "DRE Gerencial completo com visão por competência e caixa",
+      "Análise de lucratividade por produto, marca e categoria",
+      "CRM com inteligência artificial para previsão de recompra e pós-venda",
+      "Gestão estruturada de metas individuais e coletivas de vendedores",
+      "Cálculo flexível de comissionamento automático",
+      "Relatórios executivos e dashboards de performance em tempo real",
+      "Suporte técnico prioritário com fila acelerada",
+      "Evolução contínua e recursos inteligentes para crescimento de vendas"
     ],
+    limitations: [],
     cta: {
-      label: "Falar com especialista",
-      href: "/signup?plano=plus"
+      label: "Contratar Plano Pro",
+      href: "/signup?plano=pro"
     }
   }
 ];
 
 export const planQuickMatrix: PlanQuickMatrixRow[] = [
   {
-    id: "xml",
-    label: "Entrada de nota automática (XML)",
+    id: "pdv_os",
+    label: "PDV, Vendas e Ordens de Serviço (OS)",
     values: [
-      { planId: "start", included: false },
-      { planId: "pro", included: true },
-      { planId: "plus", included: true }
+      { planId: "basic", included: true },
+      { planId: "pro", included: true }
     ]
   },
   {
-    id: "reports",
-    label: "Relatórios avançados",
+    id: "estoque_financeiro",
+    label: "Estoque, Compras e Financeiro Operacional",
     values: [
-      { planId: "start", included: false },
-      { planId: "pro", included: true },
-      { planId: "plus", included: true, note: "Executivo" }
+      { planId: "basic", included: true },
+      { planId: "pro", included: true }
     ]
   },
   {
-    id: "buy-suggestion",
-    label: "Sugestão de compra inteligente",
+    id: "prescricoes_clinica",
+    label: "Prescrições Oftalmológicas e Histórico Clínico",
     values: [
-      { planId: "start", included: false },
-      { planId: "pro", included: false },
-      { planId: "plus", included: true }
+      { planId: "basic", included: true },
+      { planId: "pro", included: true }
     ]
   },
   {
-    id: "measures",
-    label: "Medições ópticas estruturadas",
+    id: "dre_gerencial",
+    label: "DRE Gerencial e Análise de Margens",
     values: [
-      { planId: "start", included: false, note: "Manual" },
-      { planId: "pro", included: true },
-      { planId: "plus", included: true }
+      { planId: "basic", included: false, note: "Exclusivo Pro" },
+      { planId: "pro", included: true, note: "Completo" }
     ]
   },
   {
-    id: "multiunit",
-    label: "Multiunidade",
+    id: "crm_ia",
+    label: "CRM com IA e Insights de Recompra",
     values: [
-      { planId: "start", included: false },
-      { planId: "pro", included: false },
-      { planId: "plus", included: true }
+      { planId: "basic", included: false, note: "Exclusivo Pro" },
+      { planId: "pro", included: true, note: "Inteligente" }
     ]
   },
   {
-    id: "consignment",
-    label: "Condicional entre filiais",
+    id: "metas_comissoes",
+    label: "Metas de Vendas e Comissionamento Automático",
     values: [
-      { planId: "start", included: false },
-      { planId: "pro", included: false },
-      { planId: "plus", included: true }
-    ]
-  },
-  {
-    id: "automation-level",
-    label: "Automações",
-    values: [
-      { planId: "start", included: false, note: "Manual" },
-      { planId: "pro", included: true, note: "Médio" },
-      { planId: "plus", included: true, note: "Avançado" }
+      { planId: "basic", included: false, note: "Exclusivo Pro" },
+      { planId: "pro", included: true, note: "Automático" }
     ]
   },
   {
     id: "support",
-    label: "Suporte",
+    label: "Nível de Suporte Técnico",
     values: [
-      { planId: "start", included: true, note: "Padrão" },
-      { planId: "pro", included: true, note: "Prioritário" },
-      { planId: "plus", included: true, note: "Premium" }
+      { planId: "basic", included: true, note: "Padrão" },
+      { planId: "pro", included: true, note: "Prioritário" }
     ]
   }
 ];
@@ -211,134 +139,86 @@ export const planQuickMatrix: PlanQuickMatrixRow[] = [
 export const planFeatureGroups: PlanFeatureGroup[] = [
   {
     id: "daily-ops",
-    title: "Operação diária",
-    subtitle: "O sistema é completo em todos os planos — o que muda é o nível de produtividade e fluidez.",
+    title: "Operação e Gestão Diária",
+    subtitle: "Ambos os planos entregam o núcleo operacional de ótica para atender clientes e vender com eficiência.",
     tiers: [
       {
-        planId: "start",
-        label: "Operação organizada",
-        detail: "Controle e simplicidade para operar bem: PDV, estoque, OS e financeiro básico com rotina profissional."
+        planId: "basic",
+        label: "Operação Essencial Completa",
+        detail: "PDV rápido, emissão de OS para laboratórios, controle de receitas oftalmológicas, caixa e estoque físico."
       },
       {
         planId: "pro",
-        label: "Gestão inteligente",
-        detail: "Mais produtividade e controle: dados, indicadores e automações operacionais para reduzir tarefas manuais."
-      },
-      {
-        planId: "plus",
-        label: "Inteligência + escala + decisão",
-        detail:
-          "Automação avançada, governança e multiunidade para escalar com previsibilidade — e decidir com visão executiva."
+        label: "Operação + Gestão Estratégica",
+        detail: "Todos os recursos do Basic integrados à análise financeira e gerencial para tomada de decisão ágil."
       }
     ]
   },
   {
     id: "dashboards",
-    title: "Dashboards e relatórios",
-    subtitle: "Da visão essencial à leitura executiva: profundidade, filtros e comparativos aumentam por plano.",
+    title: "Relatórios e Análise Financeira",
+    subtitle: "Da visão essencial de vendas até a análise aprofundada de resultados gerenciais.",
     tiers: [
       {
-        planId: "start",
-        label: "Visão essencial",
-        detail: "Indicadores principais e relatórios essenciais para manter o controle do dia a dia."
+        planId: "basic",
+        label: "Visão Operacional",
+        detail: "Relatórios de vendas, estoque, fluxo de caixa e contas a pagar/receber."
       },
       {
         planId: "pro",
-        label: "Visão gerencial",
-        detail: "Comparativos, recortes e relatórios mais completos para decisões de compra, venda e equipe."
-      },
-      {
-        planId: "plus",
-        label: "Visão executiva",
-        detail: "Camada estratégica com leitura mais profunda: performance, tendência e governança em escala."
-      }
-    ]
-  },
-  {
-    id: "automation",
-    title: "Automações",
-    subtitle: "Você não perde o sistema completo — ganha inteligência para fazer mais com menos trabalho manual.",
-    tiers: [
-      {
-        planId: "start",
-        label: "Base sólida",
-        detail: "Processos consistentes, com operação manual bem guiada e padrões de uso."
-      },
-      {
-        planId: "pro",
-        label: "Automações operacionais",
-        detail: "Rotinas automáticas para reduzir repetição e acelerar atendimento, estoque e acompanhamento."
-      },
-      {
-        planId: "plus",
-        label: "Automações avançadas",
-        detail: "Fluxos inteligentes, regras e gatilhos para operações mais exigentes e multiunidade."
+        label: "Visão Executiva (DRE)",
+        detail: "DRE Gerencial por competência e regime de caixa, lucratividade detalhada por item e filial."
       }
     ]
   },
   {
     id: "crm",
-    title: "CRM e pós-venda",
-    subtitle: "Relacionamento evolui de básico para estruturado e, depois, para acompanhamento premium e estratégico.",
+    title: "CRM e Inteligência Comercial",
+    subtitle: "Ferramentas para aumentar o faturamento e a taxa de retorno dos seus clientes.",
     tiers: [
       {
-        planId: "start",
-        label: "Básico",
-        detail: "Base de clientes organizada e rotinas essenciais de relacionamento."
+        planId: "basic",
+        label: "Histórico de Clientes",
+        detail: "Cadastro completo, histórico de compras e prescrições médicas arquivadas."
       },
       {
         planId: "pro",
-        label: "Estruturado",
-        detail: "Mais filtros, indicadores e acompanhamento comercial para aumentar retorno e recorrência."
-      },
-      {
-        planId: "plus",
-        label: "Estratégico",
-        detail: "Camada premium de acompanhamento e inteligência para maximizar valor e retenção."
+        label: "CRM Inteligente com IA",
+        detail: "Insights preditivos de retorno para troca de lentes, automação pós-venda e campanhas direcionadas."
       }
     ]
   },
   {
     id: "team",
-    title: "Equipe, permissões e governança",
-    subtitle: "Controle cresce de permissões básicas para governança e regras mais completas.",
+    title: "Equipe, Metas e Comissões",
+    subtitle: "Acompanhamento e motivação da equipe de vendas.",
     tiers: [
       {
-        planId: "start",
-        label: "Permissões básicas",
-        detail: "Controle do essencial para equipe pequena com papéis simples."
+        planId: "basic",
+        label: "Controle por Usuário",
+        detail: "Acesso por perfil e permissões de segurança para cada operador."
       },
       {
         planId: "pro",
-        label: "Permissões refinadas",
-        detail: "Mais ajuste por função e melhor acompanhamento de performance e rotina."
-      },
-      {
-        planId: "plus",
-        label: "Governança avançada",
-        detail: "Regras, controle e padronização para operações maiores e multiunidade."
+        label: "Gestão de Metas e Comissões",
+        detail: "Definição de metas por filial e vendedor, acompanhamento em tempo real e cálculo automatizado de comissões."
       }
     ]
   },
   {
     id: "scale-support",
-    title: "Escala e suporte",
-    subtitle: "O suporte acompanha a complexidade da operação — e a capacidade de escalar aumenta com governança.",
+    title: "Suporte e Expansão de Rede",
+    subtitle: "Condições e atendimento para cada momento do seu negócio.",
     tiers: [
       {
-        planId: "start",
-        label: "Suporte padrão",
-        detail: "Atendimento confiável para manter a operação rodando com estabilidade."
+        planId: "basic",
+        label: "Suporte Padrão",
+        detail: "R$ 299,00 por loja/mês com atendimento em horário comercial e base de conhecimento completa."
       },
       {
         planId: "pro",
-        label: "Suporte prioritário",
-        detail: "Mais agilidade na resposta e orientação para otimizar a operação e os relatórios."
-      },
-      {
-        planId: "plus",
-        label: "Suporte premium",
-        detail: "Onboarding e acompanhamento mais refinado, com foco em performance, governança e escala."
+        label: "Suporte Prioritário",
+        detail: "R$ 499,00 por loja/mês com fila de atendimento acelerada e suporte prioritário."
       }
     ]
   }
@@ -346,51 +226,27 @@ export const planFeatureGroups: PlanFeatureGroup[] = [
 
 export const planFaq: PlanFAQItem[] = [
   {
-    id: "full-access",
-    question: "Todos os planos têm acesso ao sistema completo?",
+    id: "official-plans",
+    question: "Quais são os planos comerciais oficiais do HB Vision X?",
     answer:
-      "Sim. Todos os planos incluem o sistema completo em nível funcional. A diferença está na profundidade: automações, inteligência de gestão, governança, escala e suporte."
+      "O HB Vision X possui dois planos comerciais oficiais: Basic (R$ 299,00 por loja/mês) para operação essencial completa, e Pro (R$ 499,00 por loja/mês) para gestão inteligente com DRE, CRM com IA e metas."
   },
   {
-    id: "what-changes",
-    question: "O que muda de um plano para outro?",
+    id: "pricing-per-store",
+    question: "A cobrança é realizada por filial ou por empresa?",
     answer:
-      "Start entrega uma operação profissional essencial. Pro adiciona produtividade, automações e visão gerencial. Plus adiciona governança avançada, recursos para escala/multiunidade e um nível superior de acompanhamento e suporte."
+      "A assinatura é cobrada por filial/loja ativa. Redes com múltiplas lojas contam com desconto progressivo no faturamento consolidado."
   },
   {
-    id: "upgrade",
-    question: "Posso começar no Start e migrar depois?",
+    id: "upgrade-migration",
+    question: "Posso começar com o plano Basic e migrar para o Pro depois?",
     answer:
-      "Pode. Você pode evoluir de plano conforme sua operação cresce, mantendo histórico e continuidade de uso."
+      "Sim. A migração de plano é realizada de forma transparente sem perda de dados ou histórico. A alteração pode ser solicitada diretamente no painel."
   },
   {
-    id: "commitment",
-    question: "Existe fidelidade?",
+    id: "support-difference",
+    question: "Qual a diferença de suporte entre Basic e Pro?",
     answer:
-      "A contratação pode ser ajustada conforme as condições comerciais vigentes. Nosso objetivo é manter um plano que faça sentido para sua fase de operação."
-  },
-  {
-    id: "support",
-    question: "O suporte muda entre os planos?",
-    answer:
-      "Sim. Start tem suporte padrão, Pro tem suporte prioritário e Plus tem suporte premium com acompanhamento mais refinado."
-  },
-  {
-    id: "multiunit",
-    question: "Posso ter mais de uma loja?",
-    answer:
-      "A plataforma suporta evolução de operação. Para multiunidade e governança avançada, o Plus é o mais indicado."
-  },
-  {
-    id: "plus-fit",
-    question: "O plano Plus é indicado para quê?",
-    answer:
-      "Para operações com maior exigência de controle, múltiplas unidades (ou expansão), governança e leitura estratégica."
-  },
-  {
-    id: "pro-fit",
-    question: "O Pro é o mais recomendado para qual perfil?",
-    answer:
-      "Para a maioria das óticas em crescimento: quando você quer vender mais com controle, ganhar produtividade e ter visão gerencial com excelente custo-benefício."
+      "O plano Basic inclui suporte padrão em dias úteis com tempo de resposta ágil. O plano Pro conta com fila de suporte prioritário e acompanhamento direcionado."
   }
 ];

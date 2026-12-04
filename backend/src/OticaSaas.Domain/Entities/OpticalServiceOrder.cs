@@ -110,7 +110,7 @@ public class OpticalServiceOrder : AuditableEntity
 
     public void UpdateFrame(ServiceOrderFrame frame)
     {
-        if (Status != ServiceOrderStatus.DRAFT && Status != ServiceOrderStatus.AWAITING_FRAME)
+        if (Status != ServiceOrderStatus.DRAFT && Status != ServiceOrderStatus.AWAITING_FRAME && Status != ServiceOrderStatus.REMAKE)
         {
             throw new InvalidOperationException($"Não é possível alterar a armação quando a OS está em status '{Status}'.");
         }
@@ -120,12 +120,19 @@ public class OpticalServiceOrder : AuditableEntity
 
     public void AddEventLog(ServiceOrderStatus fromStatus, ServiceOrderStatus toStatus, Guid userId, string reason, string? metadataJson = null)
     {
-        EventLogs.Add(new ServiceOrderEventLog(Id, fromStatus, toStatus, userId, reason, metadataJson));
+        EventLogs.Add(new ServiceOrderEventLog(Id, toStatus.ToString(), fromStatus, toStatus, userId, reason, metadataJson));
     }
 
-    public void AddRemake(int sequence, Guid inspectionId, string reason, RemakeResponsibleParty responsibleParty, decimal cost, string costAssignedTo, Guid? labSupplierId, string notes)
+    public void AddEventLog(string eventType, ServiceOrderStatus fromStatus, ServiceOrderStatus toStatus, Guid userId, string reason, string? metadataJson = null)
     {
-        Remakes.Add(new ServiceOrderRemake(Id, sequence, inspectionId, reason, responsibleParty, cost, costAssignedTo, labSupplierId, notes));
+        EventLogs.Add(new ServiceOrderEventLog(Id, eventType, fromStatus, toStatus, userId, reason, metadataJson));
+    }
+
+    public ServiceOrderRemake AddRemake(int sequence, Guid inspectionId, string reason, RemakeResponsibleParty responsibleParty, decimal cost, string costAssignedTo, Guid? labSupplierId, string notes, Guid? remakeId = null)
+    {
+        var remake = new ServiceOrderRemake(Id, sequence, inspectionId, reason, responsibleParty, cost, costAssignedTo, labSupplierId, notes, remakeId);
+        Remakes.Add(remake);
+        return remake;
     }
 
     public void IncrementVersion() { Version++; }
@@ -136,8 +143,6 @@ public class OpticalServiceOrder : AuditableEntity
     
     public DateTimeOffset? ExpectedDeliveryAt { get; private set; } // Optional in DRAFT
     public DateTimeOffset? DeliveredAt { get; private set; }
-    
-    [ConcurrencyCheck]
     public long Version { get; private set; }
 
     public OpticalPrescriptionSnapshot PrescriptionSnapshot { get; private set; }

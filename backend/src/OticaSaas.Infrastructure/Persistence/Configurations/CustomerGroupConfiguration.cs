@@ -23,6 +23,7 @@ public class CustomerGroupConfiguration : IEntityTypeConfiguration<CustomerGroup
             .HasPrecision(8, 4);
 
         builder.Property(x => x.Active)
+            .HasColumnName("is_active")
             .IsRequired();
 
         builder.HasIndex(x => new { x.TenantId, x.Name, x.DeletedAt })

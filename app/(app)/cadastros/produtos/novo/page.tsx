@@ -378,7 +378,13 @@ export default function NovoProdutoPage() {
                     loadOptions={async (query) => {
                       try {
                         const list = await masterDataApi.lookups.brands({ q: query, activeOnly: true });
-                        return (list || []).map((b) => ({ id: b.id, label: b.label, code: b.code, isActive: b.isActive }));
+                        return (list || []).map((b) => ({
+                          id: b.id,
+                          label: b.label,
+                          code: b.code,
+                          isActive: b.isActive,
+                          data: b
+                        }));
                       } catch {
                         return [];
                       }
@@ -398,6 +404,9 @@ export default function NovoProdutoPage() {
                           brandId: newBrandId,
                           brandName: item?.label || ""
                         }));
+                        if (item?.data?.defaultWarrantyMonths && !lensForm.warrantyMonths) {
+                          setLensForm((lf) => ({ ...lf, warrantyMonths: String(item.data.defaultWarrantyMonths) }));
+                        }
                       }
                     }}
                     quickCreateEntity="brand"

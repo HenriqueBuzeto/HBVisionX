@@ -1,11 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function DELETE(
-  request: NextRequest,
-  props: { params: Promise<{ id: string; supplierId: string }> }
-) {
-  const params = await props.params;
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string; supplierId: string }> }) {
+  const params = await context.params;
   try {
     const { res, payload } = await fetchBackendJson({
       path: `/catalog/products/${encodeURIComponent(params.id)}/suppliers/${encodeURIComponent(params.supplierId)}`,

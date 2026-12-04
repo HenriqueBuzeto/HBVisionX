@@ -158,7 +158,121 @@ public sealed class AdminUsersController : ControllerBase
 
         return Ok(new { message = "Permissões atualizadas com sucesso." });
     }
+
+    [HttpPut("change-password")]
+    public async Task<IActionResult> ChangeOwnPassword([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        var adminUserIdClaim = User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value 
+            ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(adminUserIdClaim) || !Guid.TryParse(adminUserIdClaim, out var adminUserId))
+        {
+            return Unauthorized(new { message = "Não autenticado." });
+        }
+
+        if (string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 6)
+        {
+            return BadRequest(new { message = "A nova senha deve possuir no mínimo 6 caracteres." });
+        }
+
+        var adminUser = await _dbContext.InternalAdminUsers.FirstOrDefaultAsync(u => u.Id == adminUserId, cancellationToken);
+        if (adminUser == null)
+        {
+            return NotFound(new { message = "Usuário não encontrado." });
+        }
+
+        adminUser.PasswordHash = PasswordHasher.Hash(request.NewPassword);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await _auditService.LogAsync(
+            adminUserId,
+            "ADMIN_PASSWORD_CHANGED",
+            "InternalAdminUser",
+            adminUser.Id.ToString(),
+            $"Senha alterada com sucesso pelo próprio administrador {adminUser.Email}",
+            HttpContext.Connection.RemoteIpAddress?.ToString() ?? "0.0.0.0",
+            HttpContext.Request.Headers["User-Agent"].ToString(),
+            cancellationToken: cancellationToken);
+
+        return Ok(new { message = "Senha alterada com sucesso!" });
+    }
+
+    [HttpPut("{id:guid}")]
+    [InternalAdminAuthorize("admin.users.manage_permissions")]
+    public async Task<IActionResult> UpdateUser(Guid id, [FromBody] UpdateAdminUserRequest request, CancellationToken cancellationToken)
+    {
+        var actorUserIdClaim = User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value 
+            ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        Guid.TryParse(actorUserIdClaim, out var actorUserId);
+
+        var targetUser = await _dbContext.InternalAdminUsers
+            .Include(u => u.UserPermissions)
+            .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+
+        if (targetUser == null)
+        {
+            return NotFound(new { message = "Usuário administrativo não encontrado." });
+        }
+
+        var oldName = targetUser.Name;
+        var oldStatus = targetUser.Status;
+        var oldPermissions = targetUser.UserPermissions.Select(p => p.PermissionKey).ToList();
+
+        if (!string.IsNullOrWhiteSpace(request.Name))
+        {
+            targetUser.Name = request.Name.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Status))
+        {
+            var validStatus = request.Status.ToLower().Trim();
+            if (validStatus == "active" || validStatus == "blocked")
+            {
+                targetUser.Status = validStatus;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.NewPassword) && request.NewPassword.Length >= 6)
+        {
+            targetUser.PasswordHash = PasswordHasher.Hash(request.NewPassword);
+        }
+
+        if (request.Permissions != null)
+        {
+            _dbContext.InternalAdminUserPermissions.RemoveRange(targetUser.UserPermissions);
+            foreach (var perm in request.Permissions.Distinct())
+            {
+                if (!string.IsNullOrWhiteSpace(perm))
+                {
+                    _dbContext.InternalAdminUserPermissions.Add(new InternalAdminUserPermission
+                    {
+                        Id = Guid.NewGuid(),
+                        InternalAdminUserId = targetUser.Id,
+                        PermissionKey = perm.Trim()
+                    });
+                }
+            }
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await _auditService.LogAsync(
+            actorUserId,
+            "ADMIN_USER_UPDATED",
+            "InternalAdminUser",
+            targetUser.Id.ToString(),
+            $"Cadastro e permissões do usuário administrativo {targetUser.Name} ({targetUser.Email}) foram atualizados.",
+            HttpContext.Connection.RemoteIpAddress?.ToString() ?? "0.0.0.0",
+            HttpContext.Request.Headers["User-Agent"].ToString(),
+            oldValues: new { Name = oldName, Status = oldStatus, Permissions = oldPermissions },
+            newValues: new { Name = targetUser.Name, Status = targetUser.Status, Permissions = request.Permissions },
+            cancellationToken: cancellationToken);
+
+        return Ok(new { message = "Dados e permissões do usuário atualizados com sucesso!" });
+    }
 }
 
 public record CreateAdminUserRequest(string Name, string Email, string Password, string[] Permissions);
+public record UpdateAdminUserRequest(string? Name, string? Status, string? NewPassword, string[]? Permissions);
 public record UpdatePermissionsRequest(string[] Permissions);
+public record ChangePasswordRequest(string NewPassword);

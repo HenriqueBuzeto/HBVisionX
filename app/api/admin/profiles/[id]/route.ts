@@ -4,8 +4,8 @@ import { enrichAuthWithAccess } from "@/app/api/_access/enrichAuth";
 import { getProfile, patchProfile, writeAuditEvent } from "@/app/api/_access/storage";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
-export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     try {
       const { res, payload } = await fetchBackendJson({
@@ -40,8 +40,8 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
     if (!profile) {
       return jsonBackendError({
         res: new Response(null, { status: 404, statusText: "Not Found" }),
-        payload: { message: "Não encontrado", code: "not_found" },
-        defaultMessage: "Não encontrado"
+        payload: { message: "NÃ£o encontrado", code: "not_found" },
+        defaultMessage: "NÃ£o encontrado"
       });
     }
 
@@ -55,8 +55,8 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
   }
 }
 
-export async function PATCH(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
     try {
@@ -93,8 +93,8 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
     if (!current) {
       return jsonBackendError({
         res: new Response(null, { status: 404, statusText: "Not Found" }),
-        payload: { message: "Não encontrado", code: "not_found" },
-        defaultMessage: "Não encontrado"
+        payload: { message: "NÃ£o encontrado", code: "not_found" },
+        defaultMessage: "NÃ£o encontrado"
       });
     }
 
@@ -135,8 +135,8 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
     if (err?.message === "NotFound") {
       return jsonBackendError({
         res: new Response(null, { status: 404, statusText: "Not Found" }),
-        payload: { message: "Não encontrado", code: "not_found" },
-        defaultMessage: "Não encontrado"
+        payload: { message: "NÃ£o encontrado", code: "not_found" },
+        defaultMessage: "NÃ£o encontrado"
       });
     }
     return jsonBackendError({
@@ -147,8 +147,8 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
   }
 }
 
-export async function DELETE(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     try {
       const { res, payload } = await fetchBackendJson({
@@ -169,8 +169,8 @@ export async function DELETE(request: Request, props: { params: Promise<{ id: st
 
     return jsonBackendError({
       res: new Response(null, { status: 404, statusText: "Not Found" }),
-      payload: { message: "Não encontrado", code: "not_found" },
-      defaultMessage: "Não encontrado"
+      payload: { message: "NÃ£o encontrado", code: "not_found" },
+      defaultMessage: "NÃ£o encontrado"
     });
   } catch (err: any) {
     return jsonBackendError({

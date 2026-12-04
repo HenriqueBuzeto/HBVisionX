@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { getUploadFilePath } from "../../_registry/storage";
-import { getAccessTokenFromCookies } from "@/app/api/_proxy/backendAuth";
+import { getAccessTokenFromCookiesAsync } from "@/app/api/_proxy/backendAuth";
 
 function mimeFromExt(ext: string) {
   const e = ext.toLowerCase();
@@ -16,17 +16,17 @@ function mimeFromExt(ext: string) {
   return "application/octet-stream";
 }
 
-export async function GET(_request: Request, props: { params: Promise<{ slug: string[] }> }) {
-  const params = await props.params;
+export async function GET(_request: Request, context: { params: Promise<{ slug: string[] }> }) {
+  const params = await context.params;
   try {
     const slug = (params.slug ?? []).join("/");
     if (!slug || slug.length > 400) {
-      return NextResponse.json({ message: "Slug inválido" }, { status: 400 });
+      return NextResponse.json({ message: "Slug invÃƒÂ¡lido" }, { status: 400 });
     }
 
     try {
       const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "https://localhost:5001";
-      const token = await getAccessTokenFromCookies();
+const token = await getAccessTokenFromCookiesAsync(_request.headers);
       const headers: Record<string, string> = {};
       if (token) headers.authorization = `Bearer ${token}`;
 
@@ -61,7 +61,7 @@ export async function GET(_request: Request, props: { params: Promise<{ slug: st
       }
     });
   } catch (err: any) {
-    return NextResponse.json({ message: "Arquivo não encontrado" }, { status: 404 });
+    return NextResponse.json({ message: "Arquivo nÃƒÂ£o encontrado" }, { status: 404 });
   }
 }
 

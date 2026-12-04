@@ -1,9 +1,18 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Search, RefreshCcw, Download, Inbox } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-
+import { 
+  Search, 
+  RefreshCcw, 
+  ArrowRightLeft, 
+  Filter, 
+  Eye, 
+  Clock, 
+  AlertTriangle,
+  Package,
+  Layers,
+  ChevronRight
+} from "lucide-react";
 import { RegistryPageLayout } from "@/components/registry/RegistryPageLayout";
 import { RegistryHeader } from "@/components/registry/RegistryHeader";
 import { RegistryListTable } from "@/components/registry/RegistryListTable";
@@ -11,303 +20,406 @@ import { KpiCard } from "@/features/dashboard/components/KpiCard";
 import type { KpiItem } from "@/features/dashboard/types";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { 
+  useDeadStock, 
+  DeadStockItem, 
+  RedistributionOpportunity 
+} from "@/hooks/useDeadStock";
+import { DeadStockDetailDrawer } from "./_components/DeadStockDetailDrawer";
+import { RedistributionModal } from "./_components/RedistributionModal";
 
 export default function EstoqueParadosPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [isNewModalOpen, setIsNewModalOpen] = useState(false);
-  const [period, setPeriod] = useState("90");
+  const [ageRangeFilter, setAgeRangeFilter] = useState("ALL");
+  const [situationFilter, setSituationFilter] = useState("ALL");
+  const [selectedBranchId, setSelectedBranchId] = useState<string | undefined>(undefined);
 
-  const { data: reportData, isLoading, refetch } = useQuery({
-    queryKey: ["reports", "stock", "parados", period],
-    queryFn: async () => {
-      const end = new Date();
-      const start = new Date();
-      start.setDate(start.getDate() - parseInt(period));
-      
-      const res = await fetch(`/api/reports/stock?startDate=${start.toISOString()}&endDate=${end.toISOString()}`);
-      if (!res.ok) throw new Error("Failed to fetch stock report");
-      return res.json();
-    }
+  // Gavetas e Modais
+  const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
+  const [redistributionModalOpen, setRedistributionModalOpen] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<DeadStockItem | null>(null);
+  const [selectedOpportunity, setSelectedOpportunity] = useState<RedistributionOpportunity | null>(null);
+
+  const {
+    items,
+    kpis,
+    isLoading,
+    refetch,
+    redistribute,
+  } = useDeadStock({
+    branchId: selectedBranchId,
+    ageRange: ageRangeFilter,
+    situation: situationFilter,
+    search: search,
+    onlyWithStock: true,
   });
 
-  const { items, kpis, totalCost } = useMemo(() => {
-    const giroList = reportData?.giro || [];
-    
-    // Filtro por "parados" baseados no período escolhido (ex: 90 dias)
-    const threshold = parseInt(period);
-    const paradosList = giroList.filter((g: any) => (g.daysWithoutSale || 0) >= threshold && (g.currentStock || 0) > 0);
-
-    const mappedItems = paradosList.map((g: any) => {
-      const cost = g.cost || 0;
-      const total = (g.currentStock || 0) * cost;
-      return {
-        id: g.productId,
-        code: g.sku,
-        product: g.productName,
-        category: "Geral", 
-        currentStock: g.currentStock,
-        days: g.daysWithoutSale,
-        lastSale: g.lastSaleDate ? new Date(g.lastSaleDate).toLocaleDateString("pt-BR") : "Nunca",
-        cost: cost,
-        totalCost: total
-      };
-    });
-
-    const filteredItems = mappedItems.filter((i: any) => 
-      !search || i.product.toLowerCase().includes(search.toLowerCase()) || (i.code && i.code.toLowerCase().includes(search.toLowerCase()))
-    );
-
-    const totalItemsCount = paradosList.length;
-    const capitalImobilizado = mappedItems.reduce((acc: number, item: any) => acc + item.totalCost, 0);
-    const maxDays = mappedItems.length > 0 ? Math.max(...mappedItems.map((i: any) => i.days)) : 0;
-
-    const mappedKpis: KpiItem[] = [
+  // 6 KPIs Reais de Produtos Parados
+  const kpiItems: KpiItem[] = useMemo(() => {
+    return [
       {
-        id: "parados-itens",
-        label: "Total de Itens Parados",
-        value: totalItemsCount.toString(),
-        trend: "neutral",
-        comparisonLabel: "Na página atual",
-        comparisonValue: `Sem movimentação > ${period} dias`
+        id: "no-sales-90",
+        label: "Sem Venda (> 90 dias)",
+        value: (kpis?.totalWithoutSales90Days ?? 0).toString(),
+        trend: "down",
+        comparisonLabel: "Baixo giro",
+        comparisonValue: "Aguardando ação comercial",
       },
       {
-        id: "parados-capital",
+        id: "never-sold",
+        label: "Nunca Vendidos",
+        value: (kpis?.totalNeverSold ?? 0).toString(),
+        trend: "neutral",
+        comparisonLabel: "Sem histórico",
+        comparisonValue: "Desde a entrada física",
+      },
+      {
+        id: "over-180",
+        label: "Encalhados (> 180 dias)",
+        value: (kpis?.totalOver180Days ?? 0).toString(),
+        trend: "down",
+        comparisonLabel: "Risco de obsolescência",
+        comparisonValue: "Candidatos a queima/devolução",
+      },
+      {
+        id: "capital-tied-up",
         label: "Capital Imobilizado",
-        value: new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(capitalImobilizado),
+        value: kpis?.totalCapitalTiedUp !== undefined && kpis?.totalCapitalTiedUp !== null
+          ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(kpis.totalCapitalTiedUp)
+          : "Sob Sigilo",
         trend: "neutral",
-        comparisonLabel: "Na página atual",
-        comparisonValue: "Custo dos produtos"
+        comparisonLabel: "Valor de Custo",
+        comparisonValue: "Estoque parado",
       },
       {
-        id: "parados-tempo",
-        label: "Maior Tempo Parado",
-        value: `${maxDays} dias`,
+        id: "excess-products",
+        label: "Produtos com Excesso",
+        value: (kpis?.totalExcessProducts ?? 0).toString(),
         trend: "neutral",
-        comparisonLabel: "Na página atual",
-        comparisonValue: "Item mais antigo"
-      }
+        comparisonLabel: "Acima do máximo",
+        comparisonValue: "Sobras para remanejamento",
+      },
+      {
+        id: "redist-opportunities",
+        label: "Oportunidades de Remanejamento",
+        value: (kpis?.totalRedistributionOpportunities ?? 0).toString(),
+        trend: "up",
+        comparisonLabel: "Demanda na rede",
+        comparisonValue: "Filiais com falta de estoque",
+      },
     ];
+  }, [kpis]);
 
-    return {
-      items: filteredItems,
-      kpis: mappedKpis,
-      totalCost: capitalImobilizado
-    };
-  }, [reportData, search, period]);
-
-  const handleRefresh = () => {
-    refetch();
+  const handleOpenDetail = (item: DeadStockItem) => {
+    setSelectedItem(item);
+    setDetailDrawerOpen(true);
   };
 
-  const totalItems = items.length;
-  const paginatedItems = items.slice((page - 1) * 20, page * 20);
+  const handleOpenRedistribute = (item: DeadStockItem, opp: RedistributionOpportunity) => {
+    setSelectedItem(item);
+    setSelectedOpportunity(opp);
+    setDetailDrawerOpen(false);
+    setRedistributionModalOpen(true);
+  };
+
+  const paginatedData = useMemo(() => {
+    const start = (page - 1) * 20;
+    return items.slice(start, start + 20);
+  }, [items, page]);
 
   return (
     <RegistryPageLayout
       header={
         <RegistryHeader
           title="Produtos Parados"
-          description="Identificação de produtos sem giro (dead stock) para facilitar promoções ou devoluções."
+          subtitle="Identifique mercadorias com baixa rotatividade e oportunidades de redistribuição."
           breadcrumbs={[
             { label: "Dashboard", href: "/dashboard" },
             { label: "Estoque", href: "/estoque/geral" },
-            { label: "Produtos Parados" }
+            { label: "Produtos Parados" },
           ]}
           actions={
-            <Button variant="outline" className="h-10" onClick={() => setIsNewModalOpen(true)}>
-              <Download className="mr-2 h-4 w-4" />
-              Ações de Escoamento
+            <Button
+              variant="outline"
+              className="h-10 border-border/60 shadow-sm"
+              onClick={() => refetch()}
+            >
+              <RefreshCcw className={`mr-2 h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+              Recalcular Indicadores
             </Button>
           }
         />
       }
       statusCard={
         <div className="space-y-4">
+          {/* BARRA DE FILTROS E PESQUISA */}
           <div className="rounded-xl border border-border/50 bg-card p-4 shadow-sm">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative max-w-md flex-1 flex gap-2">
-                <div className="relative flex-1">
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div className="flex flex-1 flex-col sm:flex-row items-center gap-3">
+                <div className="relative w-full sm:max-w-md">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
-                    placeholder="Buscar produto ou categoria..."
+                    placeholder="Pesquisar por produto, código ou SKU..."
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="pl-9 bg-white dark:bg-zinc-950 h-10"
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setPage(1);
+                    }}
+                    className="pl-9 bg-background h-10"
                   />
                 </div>
-                <Select value={period} onValueChange={setPeriod}>
-                  <SelectTrigger className="w-[180px] bg-white dark:bg-zinc-950 h-10">
-                    <SelectValue placeholder="Parado há..." />
+
+                <Select
+                  value={ageRangeFilter}
+                  onValueChange={(val) => {
+                    setAgeRangeFilter(val);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-full sm:w-[190px] h-10 bg-background">
+                    <SelectValue placeholder="Faixa de Antiguidade" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="90">Mais de 90 dias</SelectItem>
-                    <SelectItem value="120">Mais de 120 dias</SelectItem>
-                    <SelectItem value="180">Mais de 180 dias</SelectItem>
-                    <SelectItem value="360">Mais de 360 dias</SelectItem>
+                    <SelectItem value="ALL">Todas as Faixas</SelectItem>
+                    <SelectItem value="UP_TO_30">Até 30 dias</SelectItem>
+                    <SelectItem value="31_TO_60">31 a 60 dias</SelectItem>
+                    <SelectItem value="61_TO_90">61 a 90 dias</SelectItem>
+                    <SelectItem value="91_TO_180">91 a 180 dias</SelectItem>
+                    <SelectItem value="OVER_180">Mais de 180 dias</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={situationFilter}
+                  onValueChange={(val) => {
+                    setSituationFilter(val);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-full sm:w-[210px] h-10 bg-background">
+                    <SelectValue placeholder="Situação Comercial" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Todas as Situações</SelectItem>
+                    <SelectItem value="NEVER_SOLD">Nunca Vendidos</SelectItem>
+                    <SelectItem value="NO_SALES">Sem Venda (90–179d)</SelectItem>
+                    <SelectItem value="DEAD_STOCK">Encalhado (&gt; 180d)</SelectItem>
+                    <SelectItem value="SLOW_MOVING">Baixa Rotatividade</SelectItem>
+                    <SelectItem value="EXCESS_COVERAGE">Excesso de Cobertura</SelectItem>
+                    <SelectItem value="RECENT_NO_HISTORY">Recente (&lt; 30d)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" className="h-10" onClick={handleRefresh} disabled={isLoading}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-10"
+                  onClick={() => refetch()}
+                  disabled={isLoading}
+                >
                   <RefreshCcw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
                   Atualizar
                 </Button>
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {kpis.map((kpi) => (
+
+          {/* GRID DE 6 KPIS OFICIAIS */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+            {kpiItems.map((kpi) => (
               <KpiCard key={kpi.id} item={kpi} />
             ))}
           </div>
         </div>
       }
     >
-      <div className="min-h-[400px]">
+      <div className="min-h-[450px]">
         <RegistryListTable
-          rowKey={(row: any) => row.id}
+          rowKey={(row: DeadStockItem) => `${row.productId}-${row.branchId}`}
           columns={[
-            { key: "code", label: "Código", sortable: true, render: (row: any) => row.code || "-" },
-            { key: "product", label: "Produto", sortable: true },
-            { key: "category", label: "Categoria", sortable: true },
-            { key: "currentStock", label: "Estoque Atual", sortable: true, render: (row: any) => `${row.currentStock} unid` },
-            { key: "days", label: "Dias Parado", sortable: true, render: (row: any) => <Badge variant="secondary" className="bg-rose-500/10 text-rose-500 hover:bg-rose-500/20">{row.days} dias</Badge> },
-            { key: "lastSale", label: "Última Venda" },
-            { key: "totalCost", label: "Capital Preso", render: (row: any) => <span className="font-medium text-amber-600 dark:text-amber-400">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(row.totalCost)}</span> }
+            {
+              key: "product",
+              label: "Produto",
+              sortable: true,
+              render: (row: DeadStockItem) => (
+                <div className="flex flex-col max-w-[280px]">
+                  <span className="font-medium text-foreground truncate">{row.productName}</span>
+                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span>{row.productSku || "S/N"}</span>
+                    <span>•</span>
+                    <span>{row.brandName || "Geral"}</span>
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: "branch",
+              label: "Filial",
+              sortable: true,
+              render: (row: DeadStockItem) => (
+                <span className="text-xs font-medium text-muted-foreground">
+                  {row.branchName}
+                </span>
+              ),
+            },
+            {
+              key: "available",
+              label: "Disponível",
+              sortable: true,
+              render: (row: DeadStockItem) => (
+                <div className="flex flex-col">
+                  <span className="font-semibold text-foreground">
+                    {row.availableQuantity} un
+                  </span>
+                  {row.currentPhysical !== row.availableQuantity && (
+                    <span className="text-[10px] text-muted-foreground">
+                      Físico: {row.currentPhysical} un
+                    </span>
+                  )}
+                </div>
+              ),
+            },
+            {
+              key: "lastSale",
+              label: "Última Venda",
+              render: (row: DeadStockItem) => (
+                <span className="text-xs text-muted-foreground">
+                  {row.lastSaleAt ? new Date(row.lastSaleAt).toLocaleDateString("pt-BR") : "Nunca"}
+                </span>
+              ),
+            },
+            {
+              key: "daysWithoutSale",
+              label: "Dias sem Venda",
+              render: (row: DeadStockItem) => {
+                if (row.neverSold) {
+                  return <Badge variant="outline" className="text-purple-600 border-purple-500/20 text-xs">Nunca Vendido</Badge>;
+                }
+                const days = row.daysSinceLastSale ?? 0;
+                return (
+                  <Badge
+                    variant="outline"
+                    className={
+                      days >= 180
+                        ? "bg-red-500/10 text-red-500 border-red-500/20"
+                        : days >= 90
+                        ? "bg-amber-500/10 text-amber-500 border-amber-500/20"
+                        : "text-muted-foreground"
+                    }
+                  >
+                    {days} dias
+                  </Badge>
+                );
+              },
+            },
+            {
+              key: "ageRange",
+              label: "Antiguidade",
+              render: (row: DeadStockItem) => (
+                <div className="flex flex-col">
+                  <span className="text-xs font-mono">{row.daysInInventory} dias em loja</span>
+                  <span className="text-[10px] text-muted-foreground">
+                    Desde {row.firstReceivedAt ? new Date(row.firstReceivedAt).toLocaleDateString("pt-BR") : "N/D"}
+                  </span>
+                </div>
+              ),
+            },
+            {
+              key: "totalCost",
+              label: "Valor Estoque",
+              render: (row: DeadStockItem) => {
+                if (row.totalCost === undefined || row.totalCost === null) {
+                  return <span className="text-xs text-muted-foreground italic">Restrito</span>;
+                }
+                return (
+                  <span className="text-xs font-semibold text-foreground">
+                    {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(row.totalCost)}
+                  </span>
+                );
+              },
+            },
+            {
+              key: "situation",
+              label: "Situação",
+              render: (row: DeadStockItem) => (
+                <Badge
+                  variant="outline"
+                  className={
+                    row.situation === "DEAD_STOCK"
+                      ? "bg-red-500/10 text-red-500 border-red-500/20"
+                      : row.situation === "NO_SALES" || row.situation === "NEVER_SOLD"
+                      ? "bg-amber-500/10 text-amber-500 border-amber-500/20"
+                      : "text-muted-foreground"
+                  }
+                >
+                  {row.situationLabel}
+                </Badge>
+              ),
+            },
+            {
+              key: "actions",
+              label: "Ações",
+              render: (row: DeadStockItem) => (
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 px-2"
+                    title="Ver Diagnóstico de Antiguidade"
+                    onClick={() => handleOpenDetail(row)}
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                  {row.redistributionOpportunities.length > 0 && (
+                    <Button
+                      variant="default"
+                      size="sm"
+                      className="h-8 px-2.5 text-xs bg-primary"
+                      onClick={() => handleOpenRedistribute(row, row.redistributionOpportunities[0])}
+                    >
+                      <ArrowRightLeft className="h-3 w-3 mr-1" />
+                      Remanejar ({row.redistributionOpportunities.length})
+                    </Button>
+                  )}
+                </div>
+              ),
+            },
           ]}
-          data={paginatedItems}
+          data={paginatedData}
           emptyMessage={
             search
-              ? "Nenhum resultado encontrado para a sua busca."
-              : `Não há produtos parados há mais de ${period} dias.`
+              ? "Nenhum produto atendeu aos critérios de busca informados."
+              : "Nenhum produto com baixa rotatividade identificado nos parâmetros selecionados."
           }
           isLoading={isLoading}
           pageIndex={page}
           pageSize={20}
-          totalCount={totalItems}
+          totalCount={items.length}
           onPaginationChange={setPage}
         />
       </div>
 
-      {/* MODAL 16:9: Ações de Escoamento */}
-      <Dialog open={isNewModalOpen} onOpenChange={setIsNewModalOpen}>
-        <DialogContent className="sm:max-w-[95vw] lg:max-w-6xl w-[95vw] h-[85vh] flex flex-col p-0 overflow-hidden bg-background">
-          <DialogHeader className="px-6 py-4 border-b shrink-0 bg-muted/30 flex flex-row items-center justify-between">
-            <DialogTitle className="text-xl">Planejar Escoamento (Liquidação / Promoção)</DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 overflow-hidden flex flex-col relative">
-            {isLoading && (
-              <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/50 backdrop-blur-sm">
-                <RefreshCcw className="h-8 w-8 animate-spin text-primary" />
-              </div>
-            )}
-            <div className="p-6 border-b shrink-0 bg-muted/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="space-y-2">
-                <Label>Nome da Campanha</Label>
-                <Input placeholder="Ex: Queima de Estoque Inverno" className="bg-white dark:bg-zinc-950 h-10" />
-              </div>
-              <div className="space-y-2">
-                <Label>Desconto Padrão (%)</Label>
-                <Input type="number" placeholder="20" className="bg-white dark:bg-zinc-950 h-10" />
-              </div>
-              <div className="space-y-2">
-                <Label>Início da Promoção</Label>
-                <Input type="date" className="bg-white dark:bg-zinc-950 h-10" />
-              </div>
-              <div className="space-y-2">
-                <Label>Fim da Promoção</Label>
-                <Input type="date" className="bg-white dark:bg-zinc-950 h-10" />
-              </div>
-            </div>
-            
-            <div className="flex-1 overflow-auto p-6 bg-background">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-semibold text-lg text-foreground">Selecionar Itens Parados para a Campanha</h3>
-                <span className="text-sm text-muted-foreground">{items.length} produtos elegíveis</span>
-              </div>
-              <div className="rounded-xl border bg-card h-[calc(100%-3rem)] flex flex-col overflow-hidden shadow-sm">
-                <Table className="w-full text-sm relative">
-                  <TableHeader className="bg-muted/40 border-b sticky top-0 z-10">
-                    <TableRow>
-                      <TableHead className="h-11 px-4 text-center font-semibold text-muted-foreground w-12">
-                        <input type="checkbox" className="rounded border-input" defaultChecked />
-                      </TableHead>
-                      <TableHead className="h-11 px-4 text-left font-semibold text-muted-foreground">Produto / Código</TableHead>
-                      <TableHead className="h-11 px-4 text-center font-semibold text-muted-foreground w-24">Dias Parado</TableHead>
-                      <TableHead className="h-11 px-4 text-right font-semibold text-muted-foreground w-24">Est. Atual</TableHead>
-                      <TableHead className="h-11 px-4 text-right font-semibold text-muted-foreground w-32">Custo Unit.</TableHead>
-                      <TableHead className="h-11 px-4 text-right font-semibold text-muted-foreground w-32">Preço Atual</TableHead>
-                      <TableHead className="h-11 px-4 text-right font-semibold text-muted-foreground w-32">Preço Sugerido</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {items.length === 0 && !isLoading ? (
-                       <TableRow>
-                         <TableCell colSpan={7} className="h-48 text-center text-muted-foreground">
-                           <div className="flex flex-col items-center justify-center">
-                              <Inbox className="h-8 w-8 mb-2 opacity-40 text-muted-foreground" />
-                              <p>Nenhum produto parado no período atual.</p>
-                           </div>
-                         </TableCell>
-                       </TableRow>
-                    ) : (
-                      items.map((item: any) => {
-                        const suggestedPrice = item.cost * 1.1; // ex: 10% markup just to clear
-                        return (
-                          <TableRow key={item.id}>
-                            <TableCell className="text-center"><input type="checkbox" className="rounded border-input" defaultChecked /></TableCell>
-                            <TableCell>
-                              <div className="flex flex-col">
-                                <span className="font-medium">{item.product}</span>
-                                <span className="text-xs text-muted-foreground">{item.code || "S/N"}</span>
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-center text-rose-500 font-medium">{item.days}</TableCell>
-                            <TableCell className="text-right">{item.currentStock}</TableCell>
-                            <TableCell className="text-right text-muted-foreground">
-                               {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.cost)}
-                            </TableCell>
-                            <TableCell className="text-right">
-                               {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.cost * 2)} {/* Fake price for layout */}
-                            </TableCell>
-                            <TableCell className="text-right font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/5">
-                               {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(suggestedPrice)}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </div>
-            
-            <div className="p-6 border-t shrink-0 flex items-center justify-between bg-muted/10">
-              <div>
-                <span className="text-muted-foreground text-sm">Capital Potencial Liberado (Venda c/ Desconto)</span>
-                <div className="text-2xl font-bold text-foreground mt-1">
-                   {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalCost * 1.1)}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" className="h-10" onClick={() => setIsNewModalOpen(false)}>Cancelar</Button>
-                <Button className="bg-orange-500 hover:bg-orange-600 h-10 text-white border-0 shadow-sm transition-all">Salvar Campanha de Preços</Button>
-              </div>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* DRAWER DE DIAGNÓSTICO */}
+      <DeadStockDetailDrawer
+        open={detailDrawerOpen}
+        onOpenChange={setDetailDrawerOpen}
+        item={selectedItem}
+        onRedistribute={handleOpenRedistribute}
+      />
+
+      {/* MODAL DE REMANEJAMENTO */}
+      <RedistributionModal
+        open={redistributionModalOpen}
+        onOpenChange={setRedistributionModalOpen}
+        item={selectedItem}
+        opportunity={selectedOpportunity}
+        onConfirm={redistribute}
+      />
     </RegistryPageLayout>
   );
 }

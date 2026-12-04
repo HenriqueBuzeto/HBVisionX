@@ -31,6 +31,7 @@ public class InventoryRbacIntegrationTests : PostgresTestBase
             {
                 builder.UseEnvironment("Development");
                 builder.UseSetting("SkipMigrations", "true");
+                builder.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString);
                 builder.UseSetting("Security:EnforcementMode", "Enforced");
                 builder.ConfigureTestServices(services =>
                 {

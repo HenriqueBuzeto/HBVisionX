@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-export async function POST(request: Request, props: { params: Promise<{ branchId: string }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ branchId: string }> }) {
+  const params = await context.params;
   const body = await request.json();
   const { searchParams } = new URL(request.url);
   const tenantId = searchParams.get("tenantId") || "a1b2c3d4-e5f6-7890-1234-567890abcdef";
@@ -23,7 +23,7 @@ export async function POST(request: Request, props: { params: Promise<{ branchId
   }
 
   return NextResponse.json({
-    message: "Exceção de desconto submetida para a Governança de Alçadas com sucesso.",
+    message: "ExceÃ§Ã£o de desconto submetida para a GovernanÃ§a de AlÃ§adas com sucesso.",
     approvalRequestId: "appr-pricing-998877",
     pricingDecisionSnapshotId: "snap-pricing-12345",
     inputHash: "SIM-HASH-PRICING-12345",

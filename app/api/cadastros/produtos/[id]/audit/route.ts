@@ -2,12 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 import { parseQueryPaging, normalizeBackendListResult, jsonPaged, jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 
-export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const productId = params.id;
     if (!productId) {
-      return NextResponse.json({ message: "ID do produto inválido" }, { status: 400 });
+      return NextResponse.json({ message: "ID do produto invÃ¡lido" }, { status: 400 });
     }
 
     const url = new URL(request.url);
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
 
     if (res.status === 403) {
       return NextResponse.json(
-        { message: "Sem permissão para visualizar auditoria deste produto." },
+        { message: "Sem permissÃ£o para visualizar auditoria deste produto." },
         { status: 403 }
       );
     }
@@ -39,7 +39,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     return jsonBackendError({
       res,
       payload,
-      defaultMessage: "Falha ao buscar histórico de auditoria do produto."
+      defaultMessage: "Falha ao buscar histÃ³rico de auditoria do produto."
     });
   } catch (err: any) {
     return NextResponse.json({ message: err?.message ?? "Erro interno" }, { status: 500 });

@@ -21,6 +21,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RouteGuard } from "@/components/security/RouteGuard";
+import { useSecurity } from "@/components/providers/SecurityProvider";
 import { ChartCard } from "@/features/dashboard/components/ChartCard";
 import { FinancialAccountsTable } from "@/features/dashboard/components/FinancialAccountsTable";
 import type { FinancialPeriod, FinancialSummaryPayload } from "@/features/dashboard/financial-summary-types";
@@ -30,6 +32,7 @@ const CHART_COLORS_DARK = ["#f97316", "#fb923c", "#fdba74", "#fed7aa", "#ffedd5"
 
 export default function ResumoFinanceiroPage() {
   const { theme } = useTheme();
+  const { can, isLoaded } = useSecurity();
   const [loading, setLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [period, setPeriod] = useState<FinancialPeriod>("month");
@@ -44,7 +47,8 @@ export default function ResumoFinanceiroPage() {
   }, []);
 
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || !isLoaded) return;
+    if (!can("finance.dashboard.view")) return;
     let cancelled = false;
 
     async function load() {
@@ -69,7 +73,7 @@ export default function ResumoFinanceiroPage() {
     return () => {
       cancelled = true;
     };
-  }, [branch, mounted, period]);
+  }, [branch, can, isLoaded, mounted, period]);
 
   function applyRefresh() {
     if (!mounted) return;
@@ -97,7 +101,12 @@ export default function ResumoFinanceiroPage() {
   }
 
   return (
-    <div className="space-y-10">
+    <RouteGuard
+      permission="finance.dashboard.view"
+      fallbackTitle="Acesso Restrito ao Resumo Financeiro"
+      fallbackMessage="Você não possui permissão para visualizar o Resumo Financeiro. Caso precise desse acesso, solicite ao administrador responsável."
+    >
+      <div className="space-y-10">
       <section className="relative rounded-2xl card-premium px-6 py-6 overflow-hidden">
         <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-primary/30 to-transparent opacity-80" />
 
@@ -294,7 +303,8 @@ export default function ResumoFinanceiroPage() {
           </section>
         </>
       )}
-    </div>
+      </div>
+    </RouteGuard>
   );
 }
 

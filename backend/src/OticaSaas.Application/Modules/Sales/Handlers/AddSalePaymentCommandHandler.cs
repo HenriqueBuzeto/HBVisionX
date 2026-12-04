@@ -106,7 +106,10 @@ public class AddSalePaymentCommandHandler : ICommandHandler<AddSalePaymentComman
             CreatedBy = _currentUser.UserId!.Value
         };
 
-        if (request.Method == "GiftCard")
+        var isGiftCard = string.Equals(request.Method, "GiftCard", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(request.Method, "gift_card", StringComparison.OrdinalIgnoreCase);
+
+        if (isGiftCard)
         {
             if (string.IsNullOrWhiteSpace(request.ProviderRef))
             {
@@ -118,7 +121,7 @@ public class AddSalePaymentCommandHandler : ICommandHandler<AddSalePaymentComman
                 TenantId = _currentTenant.TenantId.Value,
                 RedeemingBranchId = sale.BranchId,
                 SaleId = sale.Id,
-                Code = request.ProviderRef,
+                Code = request.ProviderRef.Trim(),
                 Amount = request.Amount,
                 IdempotencyKey = $"REDEEM_{sale.Id}_{payment.Id}"
             };

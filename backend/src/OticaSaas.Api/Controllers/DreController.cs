@@ -1,7 +1,9 @@
 using System;
+using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using OticaSaas.Api.Attributes;
 using OticaSaas.Api.Security;
@@ -39,11 +41,18 @@ public sealed class DreController : ControllerBase
 
         if (includeAllBranches)
         {
-            var hasGlobalPermission = User.HasClaim("permission", "financeiro.dre.visualizar_todas_filiais") ||
-                                      User.IsInRole("Admin") || User.IsInRole("Owner");
+            var hasGlobalPermission = User.HasClaim("permission", Permissions.Finance.DreViewAllBranches) ||
+                                      User.HasClaim("permission", "financeiro.dre.visualizar_todas_filiais") ||
+                                      User.HasClaim("Permission", Permissions.Finance.DreViewAllBranches) ||
+                                      User.HasClaim("Permission", "financeiro.dre.visualizar_todas_filiais");
+
             if (!hasGlobalPermission)
             {
-                return Forbid("Acesso negado para consolidação multi-filial da DRE.");
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    code = "forbidden",
+                    message = "Acesso negado: a consolidação multi-filial da DRE exige a permissão canônica 'finance.dre.view_all_branches'."
+                });
             }
         }
 

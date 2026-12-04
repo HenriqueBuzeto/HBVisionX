@@ -74,6 +74,34 @@ export async function setAuthCookies(input: {
   });
 }
 
+export function applyAuthCookiesToResponse(
+  response: { cookies: { set: (name: string, value: string, options?: any) => void } },
+  input: {
+    accessToken: string;
+    refreshToken: string;
+    accessMaxAgeSeconds: number;
+    refreshMaxAgeSeconds: number;
+  }
+) {
+  const names = getAuthCookieNames();
+  const flags = getCookieSecurityFlags();
+
+  response.cookies.set(names.accessToken, input.accessToken, {
+    httpOnly: true,
+    secure: flags.secure,
+    sameSite: flags.sameSite,
+    path: flags.path,
+    maxAge: input.accessMaxAgeSeconds
+  });
+
+  response.cookies.set(names.refreshToken, input.refreshToken, {
+    httpOnly: true,
+    secure: flags.secure,
+    sameSite: flags.sameSite,
+    path: flags.path,
+    maxAge: input.refreshMaxAgeSeconds
+  });
+}
 export async function setPermissionsCookie(permissions: Record<string, boolean>, maxAgeSeconds: number) {
   const jar = await cookies();
   const flags = getCookieSecurityFlags();
@@ -140,4 +168,43 @@ export async function clearAuthCookies() {
   });
 
   await clearPermissionsCookie();
+}
+
+export function applyClearAuthCookiesToResponse(
+  response: { cookies: { set: (name: string, value: string, options?: any) => void } }
+) {
+  const names = getAuthCookieNames();
+  const flags = getCookieSecurityFlags();
+
+  response.cookies.set(names.accessToken, "", {
+    httpOnly: true,
+    secure: flags.secure,
+    sameSite: flags.sameSite,
+    path: flags.path,
+    maxAge: 0
+  });
+
+  response.cookies.set(names.refreshToken, "", {
+    httpOnly: true,
+    secure: flags.secure,
+    sameSite: flags.sameSite,
+    path: flags.path,
+    maxAge: 0
+  });
+
+  response.cookies.set("XSRF-TOKEN", "", {
+    httpOnly: false,
+    secure: flags.secure,
+    sameSite: flags.sameSite,
+    path: flags.path,
+    maxAge: 0
+  });
+
+  response.cookies.set("user_permissions", "", {
+    httpOnly: false,
+    secure: flags.secure,
+    sameSite: "strict",
+    path: "/",
+    maxAge: 0
+  });
 }

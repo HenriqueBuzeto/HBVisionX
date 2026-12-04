@@ -19,4 +19,20 @@ public static class StockMovementTypes
     public const string TransferOut = "TRANSFER_OUT";
     public const string TransferIn = "TRANSFER_IN";
     public const string TransferReversal = "TRANSFER_REVERSAL";
+
+    // Fase 2: Condicional Óptica
+    public const string ConditionalOut = "CONDITIONAL_OUT";
+    public const string ConditionalReturn = "CONDITIONAL_RETURN";
+    public const string ConditionalSale = "CONDITIONAL_SALE";
+
+    // Fase 2: Consignação Mercantil
+    public const string ConsignmentReceipt = "CONSIGNMENT_RECEIPT";
+    public const string ConsignmentReturn = "CONSIGNMENT_RETURN";
+    public const string ConsignmentShipment = "CONSIGNMENT_SHIPMENT";
+    public const string ConsignmentShipmentReturn = "CONSIGNMENT_SHIPMENT_RETURN";
+    public const string ConsignmentSale = "CONSIGNMENT_SALE";
+    
+    // Gate 08: Laboratório & Refações de OS
+    public const string RemakeOut = "REMAKE_OUT";
+    public const string RemakeReturn = "REMAKE_RETURN";
 }

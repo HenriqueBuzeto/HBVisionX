@@ -3,8 +3,8 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 import { parseAuthFromHeaders, requirePermission } from "@/app/api/_registry/authz";
 import { enrichAuthWithAccess } from "@/app/api/_access/enrichAuth";
 
-export async function GET(request: Request, props: { params: Promise<{ userId: string }> }) {
-  const params = await props.params;
+export async function GET(request: Request, context: { params: Promise<{ userId: string }> }) {
+  const params = await context.params;
   try {
     try {
       const { res, payload } = await fetchBackendJson({
@@ -44,8 +44,8 @@ export async function GET(request: Request, props: { params: Promise<{ userId: s
   }
 }
 
-export async function PUT(request: Request, props: { params: Promise<{ userId: string }> }) {
-  const params = await props.params;
+export async function PUT(request: Request, context: { params: Promise<{ userId: string }> }) {
+  const params = await context.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
 

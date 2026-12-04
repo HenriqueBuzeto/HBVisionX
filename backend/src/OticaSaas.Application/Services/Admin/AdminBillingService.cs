@@ -125,6 +125,8 @@ public sealed class AdminBillingService
 
         var query = _dbContext.SubscriptionInvoices
             .Include(i => i.Tenant)
+            .Include(i => i.Branch)
+            .Include(i => i.LegalEntity)
             .AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -132,7 +134,7 @@ public sealed class AdminBillingService
             var searchLower = search.ToLower();
             query = query.Where(i => 
                 (i.Tenant != null && i.Tenant.Name.ToLower().Contains(searchLower)) ||
-                i.InvoiceNumber.Contains(search) ||
+                (i.InvoiceNumber != null && i.InvoiceNumber.Contains(search)) ||
                 (i.ProviderInvoiceId != null && i.ProviderInvoiceId.Contains(search))
             );
         }
@@ -151,18 +153,22 @@ public sealed class AdminBillingService
             .Select(i => new AdminInvoiceDto
             {
                 Id = i.Id,
-                InvoiceNumber = i.InvoiceNumber,
+                InvoiceNumber = i.InvoiceNumber ?? string.Empty,
                 TenantId = i.TenantId,
                 TenantName = i.Tenant != null ? i.Tenant.Name : "Desconhecido",
                 Amount = i.Amount,
-                Status = i.Status,
+                Status = i.Status ?? "open",
                 DueDate = i.DueDate,
                 IssueDate = i.IssueDate,
                 PaidAt = i.PaidAt,
-                Competence = i.Competence,
+                Competence = i.Competence ?? string.Empty,
                 BoletoUrl = i.BoletoUrl,
                 PaymentLinkUrl = i.PaymentLinkUrl,
-                Provider = i.Provider
+                Provider = i.Provider ?? "none",
+                BranchId = i.BranchId,
+                BranchName = i.BranchNameSnapshot ?? (i.Branch != null ? i.Branch.Name : null),
+                LegalEntityCnpj = i.LegalEntityCnpjSnapshot ?? (i.LegalEntity != null ? i.LegalEntity.Cnpj : null),
+                PlanCode = i.PlanCodeSnapshot
             })
             .ToListAsync(cancellationToken);
 
@@ -181,7 +187,8 @@ public sealed class AdminBillingService
         DateOnly dueDate,
         string competence,
         Guid adminUserId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? billingType = "PIX")
     {
         var tenant = await _dbContext.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
         if (tenant == null) throw new KeyNotFoundException("Tenant não encontrado.");
@@ -219,7 +226,7 @@ public sealed class AdminBillingService
         var invoiceNumber = $"INV-{DateTime.UtcNow:yyyyMM}-{new Random().Next(1000, 9999)}";
 
         // Call Gateway
-        var gatewayResult = await _billingGateway.CreateInvoiceAsync(tenantId, amount, dueDate, competence, cancellationToken);
+        var gatewayResult = await _billingGateway.CreateInvoiceAsync(tenantId, amount, dueDate, competence, cancellationToken, billingType);
 
         // Create Invoice Record
         var invoice = new SubscriptionInvoice
@@ -440,7 +447,7 @@ public sealed class AdminBillingService
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task AddToLedgerAsync(
+    public async Task AddToLedgerAsync(
         Guid tenantId,
         string transactionType,
         string referenceType,
@@ -531,4 +538,8 @@ public sealed class AdminInvoiceDto
     public string? BoletoUrl { get; set; }
     public string? PaymentLinkUrl { get; set; }
     public string Provider { get; set; } = string.Empty;
+    public Guid? BranchId { get; set; }
+    public string? BranchName { get; set; }
+    public string? LegalEntityCnpj { get; set; }
+    public string? PlanCode { get; set; }
 }

@@ -3,8 +3,8 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
 export const runtime = "nodejs";
 
-export async function GET(request: Request, props: { params: Promise<{ branchId: string }> }) {
-  const params = await props.params;
+export async function GET(request: Request, context: { params: Promise<{ branchId: string }> }) {
+  const params = await context.params;
   try {
     const { searchParams } = new URL(request.url);
     const { res, payload } = await fetchBackendJson({
@@ -15,12 +15,12 @@ export async function GET(request: Request, props: { params: Promise<{ branchId:
     });
     return NextResponse.json(payload ?? null, { status: res.status });
   } catch (err: any) {
-    return NextResponse.json({ message: err?.message ?? "Erro interno ao buscar orçamentos" }, { status: 500 });
+    return NextResponse.json({ message: err?.message ?? "Erro interno ao buscar orÃ§amentos" }, { status: 500 });
   }
 }
 
-export async function POST(request: Request, props: { params: Promise<{ branchId: string }> }) {
-  const params = await props.params;
+export async function POST(request: Request, context: { params: Promise<{ branchId: string }> }) {
+  const params = await context.params;
   try {
     const body = await request.json();
     const { res, payload } = await fetchBackendJson({
@@ -31,6 +31,6 @@ export async function POST(request: Request, props: { params: Promise<{ branchId
     });
     return NextResponse.json(payload ?? null, { status: res.status });
   } catch (err: any) {
-    return NextResponse.json({ message: err?.message ?? "Erro interno ao criar orçamento" }, { status: 500 });
+    return NextResponse.json({ message: err?.message ?? "Erro interno ao criar orÃ§amento" }, { status: 500 });
   }
 }

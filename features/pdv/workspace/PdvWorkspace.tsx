@@ -214,6 +214,13 @@ export function PdvWorkspace({
   const [customerLookupQuery, setCustomerLookupQuery] = useState("");
   const [customerNotes, setCustomerNotes] = useState("");
 
+  const [basketDrafts, setBasketDrafts] = useState<any[]>([]);
+
+  useEffect(() => {
+    // Carrega rascunhos de cestas apenas no client após montar, prevenindo hydration mismatch
+    setBasketDrafts(actions.listBasketDrafts());
+  }, [actions]);
+
   const [operatorOptions, setOperatorOptions] = useState<Array<{ value: string; label: string; id?: string; sellerProfileId?: string | null }>>([]);
   const [agreementOptions, setAgreementOptions] = useState<Array<{ value: string; label: string }>>([
     { value: "", label: "—" }
@@ -752,7 +759,10 @@ export function PdvWorkspace({
 
       const completeRes = await fetch(`/api/sales/${saleId}/complete`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          "Idempotency-Key": idempotencyKey
+        },
         body: JSON.stringify({ idempotencyKey })
       });
       const completePayload = await completeRes.json().catch(() => null);
@@ -1152,8 +1162,11 @@ export function PdvWorkspace({
               });
             }}
             fetchProductRows={fetchProductRows}
-            drafts={actions.listBasketDrafts()}
-            onLoadDraft={(id) => actions.loadBasketDraft(id)}
+            drafts={basketDrafts}
+            onLoadDraft={(id) => {
+              actions.loadBasketDraft(id);
+              setBasketDrafts(actions.listBasketDrafts());
+            }}
           />
 
           <SaleItemsTable
@@ -1228,8 +1241,18 @@ export function PdvWorkspace({
             setCustomerCpfCnpj("");
             setSelectedPayments([]);
           }}
-          onSuspend={() => actions.saveBasketDraft()}
-          onSaveBudget={modeConfig.mode === "QUOTE" ? handleSaveQuote : () => actions.saveBasketDraft()}
+          onSuspend={() => {
+            actions.saveBasketDraft();
+            setBasketDrafts(actions.listBasketDrafts());
+          }}
+          onSaveBudget={
+            modeConfig.mode === "QUOTE"
+              ? handleSaveQuote
+              : () => {
+                  actions.saveBasketDraft();
+                  setBasketDrafts(actions.listBasketDrafts());
+                }
+          }
           onFinalize={handleFinalize}
           finalizeDisabled={finalizeDisabled}
         />

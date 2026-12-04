@@ -61,9 +61,9 @@ const PdvSaleContext = createContext<PdvSaleContextValue | null>(null);
 
 export function PdvSaleProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PdvSaleState>({
-    operator: { id: "1", name: "João", sellerProfileId: null },
-    company: { id: "0", name: "Ótica Centro" },
-    branch: { id: "0", name: "Loja 01" },
+    operator: { id: "", name: "", sellerProfileId: null },
+    company: { id: "", name: "" },
+    branch: { id: "", name: "" },
     customer: { id: "0", name: "Consumidor" },
     saleType: "cash",
     paymentCondition: { id: "2002", label: "Dinheiro - à vista" },

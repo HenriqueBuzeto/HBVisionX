@@ -287,7 +287,18 @@ public sealed class CatalogController : ControllerBase
             ));
         }
 
-        var brandLookup = product.Brand != null ? new ProductBrandLookupDto(product.Brand.Id, product.Brand.Name, product.Brand.Code, product.Brand.IsActive, product.Brand.Version) : null;
+        var brandLookup = product.Brand != null ? new ProductBrandLookupDto(
+            product.Brand.Id,
+            product.Brand.Name,
+            product.Brand.Code,
+            product.Brand.DefaultSupplierId,
+            product.Brand.DefaultSupplier?.Name,
+            product.Brand.Segment,
+            product.Brand.DefaultWarrantyMonths,
+            product.Brand.SuggestedMarkupPercent,
+            product.Brand.IsActive,
+            product.Brand.Version
+        ) : null;
         var modelLookup = product.Model != null ? new ProductModelLookupDto(product.Model.Id, product.Model.BrandId, product.Model.Name, product.Model.Code, product.Model.IsActive, product.Model.Version) : null;
         var categoryLookup = product.Category != null ? new ProductCategoryLookupDto(product.Category.Id, product.Category.Name, product.Category.Code, product.Category.NodeType, product.Category.ParentId, product.Category.IsActive, product.Category.Version) : null;
         var collectionLookup = product.Collection != null ? new ProductCollectionLookupDto(product.Collection.Id, product.Collection.Name) : null;

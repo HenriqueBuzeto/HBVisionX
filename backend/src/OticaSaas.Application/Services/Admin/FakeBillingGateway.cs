@@ -11,7 +11,8 @@ public sealed class FakeBillingGateway : IBillingGateway
         decimal amount,
         DateOnly dueDate,
         string competence,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? billingType = "PIX")
     {
         var randomId = Guid.NewGuid().ToString("N");
         return Task.FromResult(new BillingGatewayResult

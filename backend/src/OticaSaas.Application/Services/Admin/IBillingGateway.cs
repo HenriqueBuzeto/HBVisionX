@@ -11,7 +11,8 @@ public interface IBillingGateway
         decimal amount,
         DateOnly dueDate,
         string competence,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? billingType = "PIX");
 
     Task CancelInvoiceAsync(string providerInvoiceId, CancellationToken cancellationToken);
 

@@ -80,8 +80,12 @@ function toClienteData(dto: BackendCustomerDto): ClienteData {
     email: dto.email ?? ""
   };
 
+  const codeTag = (dto.tags ?? []).find((t) => t.startsWith("code:"));
+  const friendlyCode = codeTag ? codeTag.replace("code:", "") : (dto.code || (dto.id?.slice(0, 8) ?? ""));
+  const cleanTags = (dto.tags ?? []).filter((t) => !t.startsWith("code:"));
+
   return {
-    code: dto.code || (dto.id?.slice(0, 8) ?? ""),
+    code: friendlyCode,
     name: dto.name ?? "",
     document: (dto.cpf ?? "").replace(/\D/g, ""),
     rg: (dto.rg ?? "").replace(/\D/g, "") || undefined,
@@ -89,7 +93,7 @@ function toClienteData(dto: BackendCustomerDto): ClienteData {
     address,
     gender: (dto.gender as any) ?? undefined,
     birthDate: dto.birthDate ?? undefined,
-    tags: dto.tags ?? [],
+    tags: cleanTags,
     notes: dto.notes ?? "",
     convenio: null,
     tipo: (dto.customerType as any) ?? undefined
@@ -174,6 +178,11 @@ export async function POST(request: NextRequest) {
     const normalizedDocument = String(values.document ?? "").replace(/\D/g, "");
     const cpf = normalizedDocument.length === 11 ? normalizedDocument : null;
 
+    const tags = Array.isArray(values.tags) ? [...values.tags] : [];
+    if (values.code && !tags.some((t) => t.startsWith("code:"))) {
+      tags.push(`code:${values.code}`);
+    }
+
     const backendBody = {
       name: String(values.name ?? "").trim(),
       cpf,
@@ -184,7 +193,7 @@ export async function POST(request: NextRequest) {
       phone: values.contact?.phone ? String(values.contact.phone).replace(/\D/g, "") : null,
       whatsapp: values.contact?.phone ? String(values.contact.phone).replace(/\D/g, "") : null,
       address: values.address ? JSON.stringify(values.address) : null,
-      tags: Array.isArray(values.tags) ? values.tags : [],
+      tags,
       notes: typeof values.notes === "string" ? values.notes : null,
       insuranceId: null,
       customerType: values.tipo ?? null

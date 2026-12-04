@@ -61,6 +61,7 @@ type AccrualDreStatementData = {
 };
 
 import { RouteGuard } from "@/components/security/RouteGuard";
+import { useSecurity } from "@/components/providers/SecurityProvider";
 
 export default function AccrualDrePage() {
   return (
@@ -72,10 +73,24 @@ export default function AccrualDrePage() {
 
 function AccrualDreContent() {
   const router = useRouter();
+  const { user, branches, can } = useSecurity();
   const [loading, setLoading] = useState(false);
   const [year, setYear] = useState("2026");
   const [month, setMonth] = useState("9");
   const [includeAllBranches, setIncludeAllBranches] = useState(false);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>("");
+
+  useEffect(() => {
+    if (user?.primaryBranchId) {
+      setSelectedBranchId(user.primaryBranchId);
+    } else if (branches && branches.length > 0) {
+      setSelectedBranchId(branches[0].id);
+    }
+  }, [user, branches]);
+
+  const activeBranchId = selectedBranchId || user?.primaryBranchId || (branches?.[0]?.id ?? "");
+
+  const canConsolidateMultiBranch = can("financeiro.dre.visualizar_todas_filiais") || can("finance.dre.view_all_branches");
 
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({
     "1": true,
@@ -89,36 +104,17 @@ function AccrualDreContent() {
     month: 9,
     periodFormatted: "09/2026",
     isConsolidated: false,
-    grossRevenueAmount: 150000.00,
-    netRevenueAmount: 141000.00,
-    cpvAmount: 45000.00,
-    grossMarginAmount: 96000.00,
-    grossMarginPercent: 68.09,
-    operatingExpensesAmount: 36000.00,
-    ebitdaAmount: 60000.00,
-    netFinancialAmount: 0.00,
-    netProfitAmount: 60000.00,
-    netProfitPercent: 42.55,
-    treeNodes: [
-      { id: "1", code: "1", name: "RECEITA OPERACIONAL BRUTA", amount: 150000.00, type: "total", drillDownUrl: "/vendas?status=completed", children: [
-        { id: "1.1", code: "1.1", name: "Vendas de Armações & Lentes (Produtos)", amount: 150000.00, type: "positive", drillDownUrl: "/vendas" }
-      ]},
-      { id: "2", code: "2", name: "(-) DEDUÇÕES E IMPOSTOS DA RECEITA BRUTA", amount: 9000.00, type: "negative", drillDownUrl: "/fiscal/documentos", children: [
-        { id: "2.1", code: "2.1", name: "Impostos Estimados / Simples Nacional", amount: 9000.00, type: "negative", drillDownUrl: "/fiscal/documentos" }
-      ]},
-      { id: "3", code: "3", name: "(=) RECEITA OPERACIONAL LÍQUIDA", amount: 141000.00, type: "total" },
-      { id: "4", code: "4", name: "(-) CUSTO DOS PRODUTOS VENDIDOS (CPV/CMV)", amount: 45000.00, type: "negative", drillDownUrl: "/estoque/movimentacoes", children: [
-        { id: "4.1", code: "4.1", name: "Custo Real dos Produtos Efetivamente Baixados", amount: 45000.00, type: "negative", drillDownUrl: "/estoque/movimentacoes" }
-      ]},
-      { id: "5", code: "5", name: "(=) MARGEM BRUTA OPERACIONAL", amount: 96000.00, type: "total" },
-      { id: "6", code: "6", name: "(-) DESPESAS OPERACIONAIS FIXAS & VARIÁVEIS", amount: 36000.00, type: "negative", drillDownUrl: "/financeiro/pagar", children: [
-        { id: "6.1", code: "6.1", name: "Despesas de Pessoal & Comissões de Vendas", amount: 12000.00, type: "negative", drillDownUrl: "/comissoes" },
-        { id: "6.2", code: "6.2", name: "Outras Despesas Operacionais / Fornecedores", amount: 24000.00, type: "negative", drillDownUrl: "/financeiro/pagar" }
-      ]},
-      { id: "7", code: "7", name: "(=) RESULTADO OPERACIONAL (EBITDA)", amount: 60000.00, type: "total" },
-      { id: "8", code: "8", name: "(+/-) RESULTADO FINANCEIRO LÍQUIDO", amount: 0.00, type: "total" },
-      { id: "9", code: "9", name: "(=) RESULTADO LÍQUIDO DO EXERCÍCIO (RLE)", amount: 60000.00, type: "total" }
-    ]
+    grossRevenueAmount: 0,
+    netRevenueAmount: 0,
+    cpvAmount: 0,
+    grossMarginAmount: 0,
+    grossMarginPercent: 0,
+    operatingExpensesAmount: 0,
+    ebitdaAmount: 0,
+    netFinancialAmount: 0,
+    netProfitAmount: 0,
+    netProfitPercent: 0,
+    treeNodes: []
   });
 
   const toggleNode = (id: string) => {
@@ -126,12 +122,16 @@ function AccrualDreContent() {
   };
 
   const loadDre = async () => {
+    if (!activeBranchId && !includeAllBranches) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/v1/branches/00000000-0000-0000-0000-000000000000/financial/dre/accrual-statement?year=${year}&month=${month}&includeAllBranches=${includeAllBranches}`).catch(() => null);
+      const targetBranchId = includeAllBranches ? "00000000-0000-0000-0000-000000000000" : activeBranchId;
+      const res = await fetch(`/api/v1/branches/${targetBranchId}/financial/dre/accrual-statement?year=${year}&month=${month}&includeAllBranches=${includeAllBranches}`).catch(() => null);
       if (res?.ok) {
         const data = await res.json();
         setStatement(data);
+      } else {
+        toast.error("Não foi possível carregar a DRE para o período selecionado.");
       }
     } catch (err) {
       toast.error("Erro ao carregar DRE Gerencial por Competência.");
@@ -142,7 +142,7 @@ function AccrualDreContent() {
 
   useEffect(() => {
     loadDre();
-  }, [year, month, includeAllBranches]);
+  }, [activeBranchId, year, month, includeAllBranches]);
 
   // KPIs da DRE
   const kpis: FinancialKpi[] = useMemo(() => {
@@ -217,12 +217,28 @@ function AccrualDreContent() {
         pageKey="dre"
         actions={
           <div className="flex items-center gap-3">
-            <div className="flex items-center space-x-2 bg-card/60 border border-border px-3 py-1.5 rounded-full">
-              <Switch id="all-branches-dre" checked={includeAllBranches} onCheckedChange={setIncludeAllBranches} />
-              <Label htmlFor="all-branches-dre" className="text-xs font-bold cursor-pointer flex items-center gap-1">
-                <Building2 className="h-3.5 w-3.5 text-primary" /> Consolidar Filiais
-              </Label>
-            </div>
+            {branches && branches.length > 1 && !includeAllBranches && (
+              <Select value={activeBranchId} onValueChange={setSelectedBranchId}>
+                <SelectTrigger className="w-[160px] h-9 rounded-full text-xs font-semibold">
+                  <SelectValue placeholder="Filial" />
+                </SelectTrigger>
+                <SelectContent>
+                  {branches.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>
+                      {b.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {canConsolidateMultiBranch && (
+              <div className="flex items-center space-x-2 bg-card/60 border border-border px-3 py-1.5 rounded-full">
+                <Switch id="all-branches-dre" checked={includeAllBranches} onCheckedChange={setIncludeAllBranches} />
+                <Label htmlFor="all-branches-dre" className="text-xs font-bold cursor-pointer flex items-center gap-1">
+                  <Building2 className="h-3.5 w-3.5 text-primary" /> Consolidar Filiais
+                </Label>
+              </div>
+            )}
             <Select value={month} onValueChange={setMonth}>
               <SelectTrigger className="w-[120px] h-9 rounded-full text-xs font-semibold">
                 <SelectValue placeholder="Mês" />

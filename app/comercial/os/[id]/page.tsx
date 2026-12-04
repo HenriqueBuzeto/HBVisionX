@@ -1,3 +1,4 @@
+import React from "react";
 import OSWorkspace from "@/components/optical/OSWorkspace";
 
 export default async function EditOpticalServiceOrderPage(props: { params: Promise<{ id: string }> }) {

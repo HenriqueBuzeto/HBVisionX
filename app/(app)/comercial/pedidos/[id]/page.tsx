@@ -34,8 +34,8 @@ export default function EditSalesOrderPage(props: { params: Promise<{ id: string
   const handleConvert = async () => {
     if (!confirm("Deseja realmente converter este pedido em uma venda?")) return;
     try {
-      await convertMutation.mutateAsync(id);
-      router.push("/comercial/pedidos");
+      const saleId = await convertMutation.mutateAsync({ id, version: order.version });
+      router.push(`/comercial/vendas/${saleId}`);
     } catch (e) { }
   };
 

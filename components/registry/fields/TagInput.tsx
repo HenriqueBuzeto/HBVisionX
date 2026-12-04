@@ -23,17 +23,14 @@ export function TagInput<T extends FieldValues>({
   placeholder?: string;
 }) {
   const [draft, setDraft] = useState("");
-  const error = (errors as any)?.[name] as any;
-
-  const canAdd = useMemo(() => draft.trim().length > 0, [draft]);
-
   return (
-    <FieldBase label={label} description={description} error={error}>
+    <FieldBase label={label} description={description} errors={errors} name={name}>
       <Controller
         name={name}
         control={control}
         render={({ field }) => {
           const value: string[] = Array.isArray(field.value) ? field.value : [];
+          const canAdd = draft.trim().length > 0 && !value.includes(draft.trim());
 
           return (
             <div className="space-y-3">

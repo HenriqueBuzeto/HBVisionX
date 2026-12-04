@@ -6,6 +6,7 @@ using OticaSaas.Api.Common;
 using OticaSaas.Api.Security;
 using OticaSaas.Api.Services;
 using OticaSaas.Domain.Entities;
+using OticaSaas.Domain.Services;
 using OticaSaas.Infrastructure.Persistence;
 
 namespace OticaSaas.Api.Controllers;
@@ -37,6 +38,97 @@ public sealed class AuthController : ControllerBase
     {
         Console.WriteLine("[Test Endpoint] Reached");
         return Ok(new { message = "Test endpoint reached", timestamp = DateTime.UtcNow });
+    }
+
+    [HttpPost("validate-coupon")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ValidateCouponPublic([FromBody] PublicCouponValidateRequest request, CancellationToken cancellationToken)
+    {
+        if (request == null || string.IsNullOrWhiteSpace(request.Code))
+        {
+            return BadRequest(new { valid = false, message = "Código do cupom é obrigatório." });
+        }
+
+        var normalizedCode = request.Code.Trim().ToUpperInvariant();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var coupon = await _dbContext.PlatformCoupons
+            .FirstOrDefaultAsync(c => c.Code == normalizedCode, cancellationToken);
+
+        if (coupon == null)
+        {
+            return NotFound(new { valid = false, message = "Cupom inexistente ou inválido." });
+        }
+
+        if (!coupon.IsActive)
+        {
+            return BadRequest(new { valid = false, message = "Este cupom foi desativado." });
+        }
+
+        if (coupon.ValidFrom > today)
+        {
+            return BadRequest(new { valid = false, message = $"Este cupom só passa a valer a partir de {coupon.ValidFrom:dd/MM/yyyy}." });
+        }
+
+        if (coupon.ValidUntil.HasValue && coupon.ValidUntil.Value < today)
+        {
+            return BadRequest(new { valid = false, message = $"Este cupom expirou em {coupon.ValidUntil.Value:dd/MM/yyyy}." });
+        }
+
+        if (coupon.MaxUses.HasValue && coupon.UsesCount >= coupon.MaxUses.Value)
+        {
+            return BadRequest(new { valid = false, message = "Limite máximo de utilizações deste cupom já foi atingido." });
+        }
+
+        if (!string.IsNullOrWhiteSpace(coupon.TargetPlanCode) && !string.IsNullOrWhiteSpace(request.PlanCode) && 
+            !string.Equals(coupon.TargetPlanCode, request.PlanCode, StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { valid = false, message = $"Este cupom só é aplicável ao plano {coupon.TargetPlanCode}." });
+        }
+
+        decimal baseAmount = request.BaseAmount > 0 
+            ? request.BaseAmount 
+            : OticaSaas.Domain.Services.CommercialPlanCatalog.GetBasePrice(request.PlanCode ?? "BASIC");
+
+        if (coupon.MinimumAmount.HasValue && baseAmount < coupon.MinimumAmount.Value)
+        {
+            return BadRequest(new { valid = false, message = $"Valor mínimo para aplicar este cupom é de R$ {coupon.MinimumAmount.Value:N2}." });
+        }
+
+        decimal discountAmount = 0.00m;
+        decimal discountPercentage = 0.00m;
+
+        if (coupon.DiscountType == "percentage")
+        {
+            discountPercentage = Math.Clamp(coupon.DiscountValue, 0.00m, 100.00m);
+            discountAmount = Math.Round((baseAmount * discountPercentage) / 100m, 2);
+        }
+        else
+        {
+            discountAmount = Math.Min(coupon.DiscountValue, baseAmount);
+            discountPercentage = baseAmount > 0 
+                ? Math.Round((discountAmount / baseAmount) * 100m, 2) 
+                : 0.00m;
+        }
+
+        decimal finalAmount = Math.Max(0.00m, baseAmount - discountAmount);
+
+        return Ok(new
+        {
+            valid = true,
+            code = coupon.Code,
+            description = coupon.Description,
+            discountType = coupon.DiscountType,
+            discountValue = coupon.DiscountValue,
+            durationMonths = coupon.DurationMonths,
+            calculated = new
+            {
+                baseAmount,
+                discountPercentage,
+                discountAmount,
+                finalAmount
+            }
+        });
     }
 
     [HttpPost("login")]
@@ -108,6 +200,33 @@ public sealed class AuthController : ControllerBase
 
 
 
+        // Validar se a empresa/tenant foi homologada e liberada pela equipe HBVision X
+        var userTenant = await _dbContext.Tenants
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == user.TenantId, cancellationToken);
+
+        if (userTenant != null)
+        {
+            if (string.Equals(userTenant.Status, "pending_approval", StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogWarning("Login recusado para {Email}: empresa {TenantId} aguardando liberação de acesso.", cleanEmail, userTenant.Id);
+                return StatusCode(403, new 
+                { 
+                    code = "TENANT_PENDING_APPROVAL", 
+                    message = "Usuário pendente de aceite e liberação de conta pela equipe HBVisionX. Aguarde a homologação do seu acesso ou entre em contato com nosso suporte via WhatsApp." 
+                });
+            }
+
+            if (string.Equals(userTenant.Status, "suspended", StringComparison.OrdinalIgnoreCase))
+            {
+                return StatusCode(403, new 
+                { 
+                    code = "TENANT_SUSPENDED", 
+                    message = "Acesso temporariamente suspenso. Entre em contato com o suporte HBVision X." 
+                });
+            }
+        }
+
         // Validar se o usuário está ativo
         if (!string.IsNullOrWhiteSpace(user.Status) && user.Status.ToLowerInvariant() != "active")
         {
@@ -123,12 +242,12 @@ public sealed class AuthController : ControllerBase
 
         if (user.MfaEnabled)
         {
-            var challenge = await _serviceProvider.GetRequiredService<StaffMfaService>().ChallengeAsync(user,cancellationToken);
-            if (challenge == null) return StatusCode(403,new { code = "MFA_RECOVERY_REQUIRED", message = "MFA temporariamente bloqueado ou não configurado. Procure o suporte." });
+            var challenge = await _serviceProvider.GetRequiredService<StaffMfaService>().ChallengeAsync(user, cancellationToken);
+            if (challenge == null) return StatusCode(403, new { code = "MFA_RECOVERY_REQUIRED", message = "MFA temporariamente bloqueado ou não configurado. Procure o suporte." });
             return Ok(new { requiresMfa = true, mfaToken = challenge });
         }
 
-        return await IssueSessionAsync(user,false,cancellationToken);
+        return await IssueSessionAsync(user, false, cancellationToken);
     }
 
     private async Task<IActionResult> IssueSessionAsync(User user, bool mfaVerified, CancellationToken cancellationToken)
@@ -157,7 +276,7 @@ public sealed class AuthController : ControllerBase
 
         _dbContext.RefreshTokens.Add(refreshTokenEntity);
         await _dbContext.SaveChangesAsync(cancellationToken);
-        if (mfaVerified) await _serviceProvider.GetRequiredService<StaffMfaService>().MarkVerifiedAsync(refreshTokenEntity,cancellationToken);
+        if (mfaVerified) await _serviceProvider.GetRequiredService<StaffMfaService>().MarkVerifiedAsync(refreshTokenEntity, cancellationToken);
 
         return Ok(new
         {
@@ -478,6 +597,15 @@ public sealed class AuthController : ControllerBase
                 return BadRequest(new { code = "INVALID_CNPJ", message = "CNPJ inválido.", details = new { cnpj = normalizedCnpj } });
             }
 
+            // Validar e normalizar PlanCode canônico (apenas BASIC e PRO são aceitos em novas contratações)
+            var normalizedPlan = request.PlanCode?.Trim().ToUpperInvariant();
+            if (normalizedPlan != CommercialPlanCatalog.PlanBasic && normalizedPlan != CommercialPlanCatalog.PlanPro)
+            {
+                _logger.LogWarning("Signup-v2 falhou: Plano comercial inválido ou descontinuado {PlanCode}", request.PlanCode);
+                return BadRequest(new { code = "INVALID_PLAN", message = "Plano comercial inválido ou descontinuado. Os planos oficiais para novas contratações são BASIC e PRO.", details = new { planCode = request.PlanCode } });
+            }
+            request = request with { PlanCode = normalizedPlan };
+
             // Verificar se domainSlug já existe
             var existingTenant = await _dbContext.Tenants
                 .AsNoTracking()
@@ -506,7 +634,7 @@ public sealed class AuthController : ControllerBase
 
             await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-            // Criar Tenant
+            // Criar Tenant (inicia como pendente de liberação pela equipe HBVision X)
             var tenant = new OticaSaas.Domain.Entities.Tenant
             {
                 Id = Guid.NewGuid(),
@@ -516,7 +644,8 @@ public sealed class AuthController : ControllerBase
                 BillingEmail = request.SecondaryEmail,
                 PlanCode = request.PlanCode,
                 CnpjRoot = normalizedCnpj.Length >= 8 ? normalizedCnpj.Substring(0, 8) : normalizedCnpj,
-                Status = "active",
+                Status = "pending_approval",
+                SubscriptionStatus = "trial",
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow
             };
@@ -538,6 +667,205 @@ public sealed class AuthController : ControllerBase
             };
 
             _dbContext.Branches.Add(branch);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            // Enterprise Platform Domain: Provisionamento automático da Entidade Legal, Contrato e Assinatura por Loja
+            var baseMonthlyPrice = OticaSaas.Domain.Services.CommercialPlanCatalog.GetBasePrice(normalizedPlan);
+            var legalEntity = new OticaSaas.Domain.Entities.PlatformLegalEntity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenant.Id,
+                Cnpj = normalizedCnpj,
+                RazaoSocial = !string.IsNullOrWhiteSpace(request.LegalName) ? request.LegalName.Trim() : (!string.IsNullOrWhiteSpace(request.TradeName) ? request.TradeName.Trim() : "Empresa Contratante"),
+                NomeFantasia = !string.IsNullOrWhiteSpace(request.TradeName) ? request.TradeName.Trim() : request.LegalName?.Trim(),
+                EstablishmentType = "matriz",
+                InscricaoEstadual = request.StateRegistration,
+                Telefone = normalizedPhone,
+                EmailFinanceiro = request.SecondaryEmail,
+                EmailFiscal = request.SecondaryEmail,
+                IsActive = true,
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            };
+            _dbContext.PlatformLegalEntities.Add(legalEntity);
+
+            int chosenBillingDay = request.BillingDay.HasValue && new[] { 1, 5, 10, 15, 20, 25 }.Contains(request.BillingDay.Value) 
+                ? request.BillingDay.Value 
+                : 10;
+
+            // Cálculo preciso da próxima renovação (pelo menos 30 dias gratuitos + alinhamento com o dia de vencimento)
+            var signupUtc = DateTime.UtcNow;
+            var trialMinDate = DateOnly.FromDateTime(signupUtc.AddDays(30)); // Mínimo de 30 dias gratuitos
+            var targetYear = trialMinDate.Year;
+            var targetMonth = trialMinDate.Month;
+
+            // Se o dia de vencimento neste mês cair antes da data mínima de teste, projeta para o próximo mês
+            if (chosenBillingDay < trialMinDate.Day)
+            {
+                targetMonth++;
+                if (targetMonth > 12)
+                {
+                    targetMonth = 1;
+                    targetYear++;
+                }
+            }
+
+            var daysInTargetMonth = DateTime.DaysInMonth(targetYear, targetMonth);
+            var actualBillingDay = Math.Min(chosenBillingDay, daysInTargetMonth);
+            var nextRenewalDateOnly = new DateOnly(targetYear, targetMonth, actualBillingDay);
+            var nextRenewalDateTimeOffset = new DateTimeOffset(nextRenewalDateOnly.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+
+            tenant.NextBillingAt = nextRenewalDateTimeOffset;
+            tenant.TrialStartedAt = signupUtc;
+            tenant.TrialEndsAt = nextRenewalDateTimeOffset;
+            _dbContext.Tenants.Update(tenant);
+
+            var fullContractTerms = $@"INSTRUMENTO PARTICULAR DE CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE TECNOLOGIA DA INFORMAÇÃO, LICENCIAMENTO DE SOFTWARE SAAS (SOFTWARE AS A SERVICE) E TRATAMENTO DE DADOS (LGPD) - PLATAFORMA HBVISION X
+
+CONTRATADA (PROVEDORA DA PLATAFORMA):
+HBVision X Soluções em Tecnologia Ltda.
+CNPJ: 50.123.456/0001-89 | São Paulo - SP | Suporte Comercial WhatsApp: +55 (11) 99999-8888
+Diretoria Executiva / CEO: Henrique Buzeto
+
+CONTRATANTE:
+Razão Social: {legalEntity.RazaoSocial} {(string.IsNullOrWhiteSpace(legalEntity.NomeFantasia) ? "" : $"({legalEntity.NomeFantasia})")}
+CNPJ: {legalEntity.Cnpj}
+Endereço Eletrônico (Financeiro/Fiscal): {request.SecondaryEmail}
+Responsável Legal: {request.FirstName} {request.LastName} | CPF: {normalizedCpf ?? "N/A"}
+
+CLÁUSULA 1ª - DO OBJETO E ESCOPO DOS SERVIÇOS
+O presente instrumento regula o licenciamento não exclusivo, temporário e intransferível de uso do software integrado de gestão óptica e retaguarda ERP HBVision X, operando em regime de computação em nuvem (SaaS), abrangendo os módulos de PDV, Ordens de Serviço (OS), Gestão de Armações, Lentes e Laboratórios, DRE Gerencial, CRM e Governança Fiscal (NFC-e / NF-e).
+
+CLÁUSULA 2ª - DO PLANO CONTRATADO E CONDIÇÕES COMERCIAIS
+Plano Selecionado: {normalizedPlan}
+Mensalidade Base Oficial: R$ {(normalizedPlan == "PRO" ? "499,00" : "299,00")} por filial/loja ao mês.
+Dia de Vencimento Efetivo Escolhido: Todo dia {chosenBillingDay} de cada mês.
+Período de Demonstração / Avaliação Comercial: Concedido período gratuito de 30 (trinta) dias a contar da ativação, sujeito à homologação e validação da equipe de suporte HBVision X.
+
+CLÁUSULA 3ª - DA PRIVACIDADE, SEGURANÇA E PROTEÇÃO DE DADOS (LGPD)
+As partes declaram total conformidade com a Lei Federal nº 13.709/2018 (Lei Geral de Proteção de Dados Pessoais - LGPD). A HBVision X adota criptografia de ponta a ponta, backups automáticos diários e isolamento multi-tenant seguro das informações de clientes e prescrições médicas ópticas.
+
+CLÁUSULA 4ª - DO CANCELAMENTO, RESCISÃO E REAJUSTES
+O presente contrato possui prazo indeterminado. O cancelamento pode ser formalizado a qualquer momento pela contratante mediante aviso prévio de 30 (trinta) dias no painel administrativo, sem aplicação de multas rescisórias abusivas, assegurando-se a exportação integral de todos os cadastros e dados da empresa.
+
+ASSINATURAS E VALIDADE JURÍDICA:
+O presente instrumento é formalizado com plena validade jurídica digital, dispensando assinatura de próprio punho com base no art. 10, § 2º da MP 2.200-2/2001.
+
+_______________________________________________
+HBVISION X TECNOLOGIA LTDA (PROVEDORA)
+Henrique Buzeto - Diretor Executivo (CEO)
+
+_______________________________________________
+CONTRATANTE: {legalEntity.RazaoSocial}
+Representante Legal: {request.FirstName} {request.LastName}
+CPF: {normalizedCpf ?? ""}";
+
+            var saasContract = new OticaSaas.Domain.Entities.SaasContract
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenant.Id,
+                LegalEntityId = legalEntity.Id,
+                ContractNumber = $"CTR-{DateTime.UtcNow:yyyyMM}-{normalizedCnpj.Substring(Math.Max(0, normalizedCnpj.Length - 4))}-{Guid.NewGuid().ToString("N").Substring(0, 4).ToUpperInvariant()}",
+                Status = "pending_acceptance",
+                ApprovalStatus = "pending",
+                Version = 1,
+                StartDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                BillingDay = chosenBillingDay,
+                TermsContent = fullContractTerms,
+                AcceptedAt = DateTimeOffset.UtcNow,
+                AcceptedByName = $"{request.FirstName} {request.LastName}",
+                AcceptedByCpf = normalizedCpf,
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            };
+            _dbContext.SaasContracts.Add(saasContract);
+
+            // Verificação e Aplicação de Cupom Promocional (se informado pelo cliente)
+            decimal discountPercentage = 0.00m;
+            decimal finalMonthlyPrice = baseMonthlyPrice;
+            string? appliedCouponCode = null;
+            string commercialDiscountType = "standard";
+            DateOnly? commercialDiscountExpiresAt = null;
+            int? commercialDiscountRemainingCycles = null;
+            string? commercialDiscountReason = null;
+
+            if (!string.IsNullOrWhiteSpace(request.CouponCode))
+            {
+                var normCoupon = request.CouponCode.Trim().ToUpperInvariant();
+                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+                var coupon = await _dbContext.PlatformCoupons
+                    .FirstOrDefaultAsync(c => c.Code == normCoupon && c.IsActive, cancellationToken);
+
+                if (coupon != null)
+                {
+                    bool isDateValid = coupon.ValidFrom <= today && (!coupon.ValidUntil.HasValue || coupon.ValidUntil.Value >= today);
+                    bool isMaxUsesValid = !coupon.MaxUses.HasValue || coupon.UsesCount < coupon.MaxUses.Value;
+                    bool isPlanValid = string.IsNullOrWhiteSpace(coupon.TargetPlanCode) || string.Equals(coupon.TargetPlanCode, normalizedPlan, StringComparison.OrdinalIgnoreCase);
+                    bool isMinAmountValid = !coupon.MinimumAmount.HasValue || baseMonthlyPrice >= coupon.MinimumAmount.Value;
+
+                    if (isDateValid && isMaxUsesValid && isPlanValid && isMinAmountValid)
+                    {
+                        appliedCouponCode = coupon.Code;
+                        coupon.UsesCount++;
+                        coupon.UpdatedAt = DateTimeOffset.UtcNow;
+
+                        decimal discountAmount = 0.00m;
+                        if (coupon.DiscountType == "percentage")
+                        {
+                            discountPercentage = Math.Clamp(coupon.DiscountValue, 0.00m, 100.00m);
+                            discountAmount = Math.Round((baseMonthlyPrice * discountPercentage) / 100m, 2);
+                        }
+                        else
+                        {
+                            discountAmount = Math.Min(coupon.DiscountValue, baseMonthlyPrice);
+                            discountPercentage = baseMonthlyPrice > 0 
+                                ? Math.Round((discountAmount / baseMonthlyPrice) * 100m, 2) 
+                                : 0.00m;
+                        }
+
+                        finalMonthlyPrice = Math.Max(0.00m, baseMonthlyPrice - discountAmount);
+                        commercialDiscountType = coupon.DurationMonths.HasValue && coupon.DurationMonths.Value > 0 ? "temporary" : "permanent";
+                        commercialDiscountRemainingCycles = coupon.DurationMonths;
+                        if (coupon.DurationMonths.HasValue)
+                        {
+                            commercialDiscountExpiresAt = today.AddMonths(coupon.DurationMonths.Value);
+                        }
+                        commercialDiscountReason = $"Cupom promocional {coupon.Code} aplicado no cadastro.";
+                        _logger.LogInformation("Cupom {CouponCode} aplicado com sucesso no signup do tenant {TenantId}. Desconto: {DiscountAmount:C2}", coupon.Code, tenant.Id, discountAmount);
+                    }
+                    else
+                    {
+                        _logger.LogWarning("Cupom {CouponCode} informado no signup é inválido para as regras do plano/vigência.", normCoupon);
+                    }
+                }
+            }
+
+            var branchSubscription = new OticaSaas.Domain.Entities.BranchSubscription
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenant.Id,
+                BranchId = branch.Id,
+                LegalEntityId = legalEntity.Id,
+                ContractId = saasContract.Id,
+                PlanCode = normalizedPlan,
+                Status = "active",
+                BaseMonthlyPrice = baseMonthlyPrice,
+                DiscountPercentage = discountPercentage,
+                FinalMonthlyPrice = finalMonthlyPrice,
+                AppliedCouponCode = appliedCouponCode,
+                CommercialDiscountType = commercialDiscountType,
+                CommercialDiscountExpiresAt = commercialDiscountExpiresAt,
+                CommercialDiscountRemainingCycles = commercialDiscountRemainingCycles,
+                CommercialDiscountReason = commercialDiscountReason,
+                NetworkStorePosition = 1,
+                CurrentPeriodStart = DateOnly.FromDateTime(signupUtc),
+                CurrentPeriodEnd = nextRenewalDateOnly,
+                NextBillingDate = nextRenewalDateOnly,
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            };
+            _dbContext.BranchSubscriptions.Add(branchSubscription);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
             // Criar User admin
@@ -616,7 +944,15 @@ public sealed class AuthController : ControllerBase
                     internalEmail,
                     internalEmailDomain,
                     domainSlug = tenant.DomainSlug,
-                    planCode = tenant.PlanCode
+                    planCode = tenant.PlanCode,
+                    contract = new
+                    {
+                        id = saasContract.Id,
+                        contractNumber = saasContract.ContractNumber,
+                        termsContent = saasContract.TermsContent,
+                        billingDay = saasContract.BillingDay,
+                        createdAt = saasContract.CreatedAt
+                    }
                 }
             });
         }
@@ -644,35 +980,7 @@ public sealed class AuthController : ControllerBase
 
     private static bool IsValidCnpj(string cnpj)
     {
-        if (string.IsNullOrEmpty(cnpj) || cnpj.Length != 14 || cnpj.Any(c => c < '0' || c > '9'))
-            return false;
-
-        if (cnpj.All(c => c == '0'))
-            return false;
-
-        // Validação do CNPJ
-        int[] multiplicadores1 = { 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2 };
-        int[] multiplicadores2 = { 6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2 };
-
-        var tempCnpj = cnpj.Substring(0, 12);
-        var soma = 0;
-
-        for (int i = 0; i < 12; i++)
-            soma += int.Parse(tempCnpj[i].ToString()) * multiplicadores1[i];
-
-        var resto = soma % 11;
-        var digito1 = resto < 2 ? 0 : 11 - resto;
-
-        tempCnpj += digito1;
-        soma = 0;
-
-        for (int i = 0; i < 13; i++)
-            soma += int.Parse(tempCnpj[i].ToString()) * multiplicadores2[i];
-
-        resto = soma % 11;
-        var digito2 = resto < 2 ? 0 : 11 - resto;
-
-        return cnpj.EndsWith(digito1.ToString() + digito2.ToString());
+        return BrazilianDocumentValidator.IsValidCnpj(cnpj);
     }
 
     private static string DetermineRole(User user, List<UserProfile> userProfiles)
@@ -728,7 +1036,15 @@ public record SignupV2Request(
     string? JobTitle,
     string Password,
     string PlanCode,
-    bool AcceptTerms
+    bool AcceptTerms,
+    string? CouponCode = null,
+    int? BillingDay = null
+);
+
+public record PublicCouponValidateRequest(
+    string Code,
+    string? PlanCode = null,
+    decimal BaseAmount = 0.00m
 );
 
 public record MfaEnrollmentRequest(string Password);

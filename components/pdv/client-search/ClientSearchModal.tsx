@@ -27,7 +27,8 @@ export function ClientSearchModal({
   getRowId,
   emptyTitle = "Nenhum cliente encontrado",
   emptyDescription = "Tente outro termo de busca",
-  emptyIcon
+  emptyIcon,
+  onQueryChange
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -43,6 +44,7 @@ export function ClientSearchModal({
   emptyTitle?: string;
   emptyDescription?: string;
   emptyIcon?: React.ReactNode;
+  onQueryChange?: (q: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState(initialQuery ?? "");
@@ -60,9 +62,12 @@ export function ClientSearchModal({
 
   useEffect(() => {
     if (!open) return;
-    const t = window.setTimeout(() => setDebouncedQuery(query), 250);
+    const t = window.setTimeout(() => {
+      setDebouncedQuery(query);
+      onQueryChange?.(query);
+    }, 250);
     return () => window.clearTimeout(t);
-  }, [open, query]);
+  }, [open, query, onQueryChange]);
 
   const filtered = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();

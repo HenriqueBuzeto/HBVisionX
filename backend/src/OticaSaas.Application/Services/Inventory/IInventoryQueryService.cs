@@ -13,6 +13,11 @@ public interface IInventoryQueryService
         Guid? branchId, 
         Guid? warehouseId, 
         Guid? productId, 
+        string? search,
+        string? category,
+        string? brand,
+        string? status,
+        string? lowStock,
         int page, 
         int pageSize, 
         bool canViewCost,
@@ -41,7 +46,9 @@ public class StockBalanceDto
 {
     public Guid TenantId { get; set; }
     public Guid BranchId { get; set; }
+    public string? BranchName { get; set; }
     public Guid? WarehouseId { get; set; }
+    public string? WarehouseName { get; set; }
     public Guid ProductId { get; set; }
     public Guid? ProductVariantId { get; set; }
     
@@ -57,6 +64,8 @@ public class StockBalanceDto
     public decimal BlockedQuantity { get; set; }
     public decimal QuarantineQuantity { get; set; }
     public decimal AvailableQuantity { get; set; }
+    public decimal InTransitQuantity { get; set; }
+    public decimal MinimumStock { get; set; }
     public string Status { get; set; } = "";
 
     public decimal? AverageCost { get; set; }
@@ -74,6 +83,9 @@ public class StockBalanceSummaryDto
     public decimal TotalPhysical { get; set; }
     public decimal TotalReserved { get; set; }
     public decimal TotalAvailable { get; set; }
+    public decimal TotalBlocked { get; set; }
+    public decimal TotalInTransit { get; set; }
+    public int BelowMinimumCount { get; set; }
     public decimal? TotalValue { get; set; }
 }
 

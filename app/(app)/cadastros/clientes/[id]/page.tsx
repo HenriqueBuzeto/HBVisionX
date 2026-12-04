@@ -1126,6 +1126,7 @@ export default function ClientesDetailPage() {
       breadcrumbs={[
         { label: "Dashboard", href: "/dashboard" },
         { label: "Cadastros", href: "/cadastros/clientes" },
+        { label: "Clientes", href: "/cadastros/clientes" },
         { label: title },
       ]}
       footer={

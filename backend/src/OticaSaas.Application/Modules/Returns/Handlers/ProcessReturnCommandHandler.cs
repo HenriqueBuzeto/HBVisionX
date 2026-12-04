@@ -108,15 +108,20 @@ public class ProcessReturnCommandHandler : IRequestHandler<Commands.ProcessRetur
         await _mediator.Send(gcRevCmd, cancellationToken);
         
         // 3.2 Metas (Reduction)
+        var goalCompetency = ret.CreatedAt.ToString("yyyy-MM");
         var goalCmd = new SalesGoals.Commands.UpdateSalesGoalProgressCommand
         {
             TenantId = request.TenantId,
             BranchId = request.BranchId,
-            SellerUserId = request.UserId, // Ideally from the original sale's seller, but simplistic fallback
+            SellerId = ret.SellerId != Guid.Empty ? ret.SellerId : (Guid?)null,
+            SellerUserId = ret.SellerId != Guid.Empty ? ret.SellerId : request.UserId,
+            CompetencyPeriod = goalCompetency,
             Date = DateTimeOffset.UtcNow,
             DeltaAmount = -ret.Items.Sum(i => i.RefundAmount),
+            SourceReturnId = ret.Id,
             ReferenceId = ret.Id,
             ReferenceType = "RETURN",
+            Reason = $"Estorno automático por Devolução {ret.ReturnNumber}",
             IdempotencyKey = $"GOAL_RET_{ret.Id}"
         };
         await _mediator.Send(goalCmd, cancellationToken);

@@ -2,15 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { fetchBackendRaw } from "@/app/api/_proxy/backendFetch";
 import { readEntityFile, writeEntityFile, createAuditEntry } from "@/app/api/_registry/storage";
 
-export async function DELETE(
-  request: NextRequest,
-  props: { params: Promise<{ id: string; attachmentId: string }> }
-) {
-  const params = await props.params;
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string; attachmentId: string }> }) {
+  const params = await context.params;
   try {
     const { id: productId, attachmentId } = params;
     if (!productId || !attachmentId) {
-      return NextResponse.json({ message: "Parâmetros inválidos" }, { status: 400 });
+      return NextResponse.json({ message: "ParÃ¢metros invÃ¡lidos" }, { status: 400 });
     }
 
     // Try backend proxy if available
@@ -36,7 +33,7 @@ export async function DELETE(
     const store = await readEntityFile("produtos");
     const current = store.items[productId];
     if (!current) {
-      return NextResponse.json({ message: "Produto não encontrado" }, { status: 404 });
+      return NextResponse.json({ message: "Produto nÃ£o encontrado" }, { status: 404 });
     }
 
     const removedAttachment = (current.attachments || []).find((a: any) => a.id === attachmentId);
@@ -52,7 +49,7 @@ export async function DELETE(
         createAuditEntry({
           action: "ATTACHMENT_DELETE",
           userName: "Sistema",
-          note: removedAttachment ? `Remoção do anexo: ${removedAttachment.name}` : "Anexo removido"
+          note: removedAttachment ? `RemoÃ§Ã£o do anexo: ${removedAttachment.name}` : "Anexo removido"
         })
       ]
     };

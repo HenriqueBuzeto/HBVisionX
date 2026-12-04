@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import { apiFetchList } from '@/lib/apiFetch';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiFetch, apiFetchList } from '@/lib/apiFetch';
 import type { PaginatedResult, Quote, QuoteFilters } from './types';
 
 export const fetchQuotes = async (filters: QuoteFilters): Promise<PaginatedResult<Quote>> => {
@@ -37,3 +37,47 @@ export const useQuotes = (filters: QuoteFilters) => {
     placeholderData: (previousData) => previousData,
   });
 };
+
+export function useConvertQuoteToSalesOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      quoteId,
+      branchId,
+      version,
+      idempotencyKey
+    }: {
+      quoteId: string;
+      branchId?: string;
+      version?: number;
+      idempotencyKey?: string;
+    }) => {
+      const key = idempotencyKey || crypto.randomUUID();
+      const res = (await apiFetch(`/api/sales-orders/${quoteId}/convert`, {
+        method: 'POST',
+        headers: {
+          'Idempotency-Key': key,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          quoteId,
+          branchId: branchId || '00000000-0000-0000-0000-000000000000',
+          version
+        })
+      })) as any;
+
+      if (!res.ok) {
+        if (res.status === 409) {
+          throw new Error('Conflito de concorrência ou orçamento já convertido.');
+        }
+        throw new Error('Erro ao converter orçamento em pedido de venda');
+      }
+
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['quotes'] });
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+    }
+  });
+}

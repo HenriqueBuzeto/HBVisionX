@@ -22,6 +22,7 @@ public static class LegacyPermissionAliases
         new("comercial.devolucoes.processar", "returns.process", "MIGRATED", "Alias em portugues legado para canonico"),
         new("estoque.inventario.aprovar", "stock.inventory.approve", "MIGRATED", "Alias em portugues legado para canonico"),
         new("financeiro.dre.visualizar", "finance.dre.view", "MIGRATED", "Alias em portugues legado para canonico"),
+        new("financeiro.dre.visualizar_todas_filiais", "finance.dre.view_all_branches", "MIGRATED", "Alias em portugues legado para canonico consolidado"),
         new("financeiro.fluxo.visualizar", "finance.cashflow.view", "MIGRATED", "Alias em portugues legado para canonico")
     };
 

@@ -9,9 +9,9 @@ export const updateGeneralSchema = z.object({
   name: z.string().trim().min(2, "Nome é obrigatório e deve ter no mínimo 2 caracteres"),
   sku: z.string().trim().optional().nullable(),
   description: z.string().trim().optional().nullable(),
-  brandId: z.string().uuid("ID de marca inválido").optional().nullable().or(z.literal("")),
-  categoryId: z.string().uuid("ID de categoria inválido").optional().nullable().or(z.literal("")),
-  collectionId: z.string().uuid("ID de coleção inválido").optional().nullable().or(z.literal("")),
+  brandId: z.guid("ID de marca inválido").optional().nullable().or(z.literal("")),
+  categoryId: z.guid("ID de categoria inválido").optional().nullable().or(z.literal("")),
+  collectionId: z.guid("ID de coleção inválido").optional().nullable().or(z.literal("")),
   status: z.enum(["active", "inactive", "blocked"]).default("active"),
   stockControl: z.boolean().default(true),
   productType: z.enum(["frame", "lens", "contact_lens", "sunglass", "accessory", "service"]).default("frame"),
@@ -66,8 +66,8 @@ export type UpdateOpticalSpecificationFormValues = z.infer<typeof updateOpticalS
  * Corresponds 1:1 to UpdateProductCommercialRequest backend DTO
  */
 export const updateCommercialSchema = z.object({
-  price: z.number({ invalid_type_error: "Preço de venda deve ser numérico" }).min(0, "Preço de venda não pode ser negativo"),
-  cost: z.number({ invalid_type_error: "Custo deve ser numérico" }).min(0, "Custo não pode ser negativo").optional().nullable(),
+  price: z.number({ error: "Preço de venda deve ser numérico" }).min(0, "Preço de venda não pode ser negativo"),
+  cost: z.number({ error: "Custo deve ser numérico" }).min(0, "Custo não pode ser negativo").optional().nullable(),
   version: z.number().int()
 });
 

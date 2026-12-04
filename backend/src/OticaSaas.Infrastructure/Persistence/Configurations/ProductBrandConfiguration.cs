@@ -16,14 +16,37 @@ public class ProductBrandConfiguration : IEntityTypeConfiguration<ProductBrand>
             .HasDefaultValueSql("gen_random_uuid()");
 
         builder.Property(x => x.Name)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(200);
 
         builder.Property(x => x.Code)
             .HasMaxLength(50);
 
         builder.Property(x => x.NormalizedName)
             .IsRequired()
-            .HasDefaultValue(string.Empty);
+            .HasDefaultValue(string.Empty)
+            .HasMaxLength(200);
+
+        builder.Property(x => x.ManufacturerName)
+            .HasMaxLength(200);
+
+        builder.Property(x => x.Segment)
+            .HasMaxLength(100);
+
+        builder.Property(x => x.SuggestedMarkupPercent)
+            .HasPrecision(8, 2);
+
+        builder.Property(x => x.RepresentativeName)
+            .HasMaxLength(150);
+
+        builder.Property(x => x.RepresentativePhone)
+            .HasMaxLength(30);
+
+        builder.Property(x => x.RepresentativeEmail)
+            .HasMaxLength(150);
+
+        builder.Property(x => x.Notes)
+            .HasMaxLength(1000);
 
         builder.Property(x => x.IsActive)
             .HasDefaultValue(true);
@@ -45,5 +68,18 @@ public class ProductBrandConfiguration : IEntityTypeConfiguration<ProductBrand>
             .HasDatabaseName("ux_product_brands_tenant_normalized_name")
             .IsUnique()
             .HasFilter("\"deleted_at\" IS NULL");
+
+        builder.HasIndex(x => new { x.TenantId, x.DefaultSupplierId })
+            .HasDatabaseName("ix_product_brands_tenant_default_supplier_id");
+
+        builder.HasOne(x => x.DefaultSupplier)
+            .WithMany()
+            .HasForeignKey(x => x.DefaultSupplierId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasMany(x => x.BrandSuppliers)
+            .WithOne(x => x.Brand)
+            .HasForeignKey(x => x.BrandId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

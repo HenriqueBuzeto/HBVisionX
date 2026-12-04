@@ -14,6 +14,7 @@ public class Branch : BaseEntity, OticaSaas.Domain.Common.ITenantScopedEntity
     public Tenant Tenant { get; set; } = null!;
     public ICollection<CashSession> CashSessions { get; set; } = [];
     public ICollection<StockMovement> StockMovements { get; set; } = [];
+    public ICollection<BranchSubscription> Subscriptions { get; set; } = [];
 
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public int MaxAppointmentsPerSlot { get; set; }

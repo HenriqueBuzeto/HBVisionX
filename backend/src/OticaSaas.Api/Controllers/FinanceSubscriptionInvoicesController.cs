@@ -21,15 +21,34 @@ public sealed class FinanceSubscriptionInvoicesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<SubscriptionInvoice>>> List(CancellationToken cancellationToken)
+    public async Task<ActionResult<List<SubscriptionInvoice>>> List(
+        [FromQuery] string? status = null,
+        [FromQuery] Guid? branchId = null,
+        CancellationToken cancellationToken = default)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
 
-        var invoices = await _dbContext.SubscriptionInvoices
+        var query = _dbContext.SubscriptionInvoices
             .AsNoTracking()
             .Include(si => si.Subscription)
-            .Where(si => si.Subscription.TenantId == tenantId)
-            .OrderByDescending(si => si.IssueDate)
+            .Include(si => si.Branch)
+            .Include(si => si.LegalEntity)
+            .Where(si => si.TenantId == tenantId);
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalizedStatus = status.Trim().ToLowerInvariant();
+            query = query.Where(si => si.Status.ToLower() == normalizedStatus);
+        }
+
+        if (branchId.HasValue)
+        {
+            query = query.Where(si => si.BranchId == branchId.Value);
+        }
+
+        var invoices = await query
+            .OrderByDescending(si => si.DueDate)
+            .ThenByDescending(si => si.IssueDate)
             .ToListAsync(cancellationToken);
 
         return Ok(invoices);

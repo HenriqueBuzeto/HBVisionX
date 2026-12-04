@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/utils/cn";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { NfceDanfePrint } from "@/components/fiscal/NfceDanfePrint";
+import { Printer } from "lucide-react";
 
 type FiscalStatusModalProps = {
   open: boolean;
@@ -89,6 +91,8 @@ export function FiscalStatusModal({ open, onOpenChange, saleId, bootstrapError, 
     if (code.includes("provider")) return "/fiscal/provider";
     return null;
   }, [doc?.sefazStatusCode]);
+
+  const [showDanfe, setShowDanfe] = useState(false);
 
   const canClose = useMemo(() => {
     if (step === "error") return true;
@@ -242,17 +246,49 @@ export function FiscalStatusModal({ open, onOpenChange, saleId, bootstrapError, 
               Aguarde o processamento fiscal para fechar.
             </p>
           ) : null}
+
+          {showDanfe && doc ? (
+            <div className="mt-3 p-2 bg-neutral-100 rounded-xl border border-border max-h-72 overflow-y-auto">
+              <NfceDanfePrint
+                document={{
+                  id: doc.id,
+                  model: doc.model,
+                  number: doc.number,
+                  series: doc.series,
+                  accessKey: doc.accessKey,
+                  status: doc.status,
+                  environment: doc.environment,
+                  sefazStatusCode: doc.sefazStatusCode,
+                  sefazMessage: doc.sefazMessage
+                }}
+                compact={true}
+              />
+            </div>
+          ) : null}
         </div>
 
         <DialogFooter className={cn("gap-2 sm:justify-between")}> 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={!canClose}
-          >
-            Voltar para o PDV
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={!canClose}
+            >
+              Voltar para o PDV
+            </Button>
+            {doc?.accessKey || currentStatus === "authorized" || currentStatus === "contingency" ? (
+              <Button
+                type="button"
+                variant="secondary"
+                data-testid="btn-view-danfe"
+                onClick={() => setShowDanfe((v) => !v)}
+              >
+                <Printer className="mr-1 h-3.5 w-3.5" />
+                {showDanfe ? "Ocultar Cupom" : "Visualizar Cupom (DANFE)"}
+              </Button>
+            ) : null}
+          </div>
           <div className="flex gap-2">
             <Button
               type="button"

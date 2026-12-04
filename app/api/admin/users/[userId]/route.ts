@@ -3,8 +3,8 @@ import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 import { parseAuthFromHeaders, requirePermission } from "@/app/api/_registry/authz";
 import { enrichAuthWithAccess } from "@/app/api/_access/enrichAuth";
 
-export async function GET(request: Request, props: { params: Promise<{ userId: string }> }) {
-  const params = await props.params;
+export async function GET(request: Request, context: { params: Promise<{ userId: string }> }) {
+  const params = await context.params;
   try {
     try {
       const { res, payload } = await fetchBackendJson({
@@ -17,7 +17,7 @@ export async function GET(request: Request, props: { params: Promise<{ userId: s
         return jsonData(data);
       }
       if (res.status !== 404) {
-        return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar usuário" });
+        return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar usuÃ¡rio" });
       }
     } catch {
       // fallback to legacy implementation
@@ -37,8 +37,8 @@ export async function GET(request: Request, props: { params: Promise<{ userId: s
 
     return jsonBackendError({
       res: new Response(null, { status: 404, statusText: "Not Found" }),
-      payload: { message: "Não encontrado", code: "not_found" },
-      defaultMessage: "Não encontrado"
+      payload: { message: "NÃ£o encontrado", code: "not_found" },
+      defaultMessage: "NÃ£o encontrado"
     });
   } catch (err: any) {
     return jsonBackendError({
@@ -49,8 +49,8 @@ export async function GET(request: Request, props: { params: Promise<{ userId: s
   }
 }
 
-export async function PATCH(request: Request, props: { params: Promise<{ userId: string }> }) {
-  const params = await props.params;
+export async function PATCH(request: Request, context: { params: Promise<{ userId: string }> }) {
+  const params = await context.params;
   try {
     const body = (await request.json().catch(() => null)) as any;
     try {
@@ -65,7 +65,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ userId:
         return jsonAction(data);
       }
       if (res.status !== 404 && res.status !== 405) {
-        return jsonBackendError({ res, payload, defaultMessage: "Falha ao atualizar usuário" });
+        return jsonBackendError({ res, payload, defaultMessage: "Falha ao atualizar usuÃ¡rio" });
       }
     } catch {
       // fallback to legacy implementation
@@ -83,17 +83,16 @@ export async function PATCH(request: Request, props: { params: Promise<{ userId:
       });
     }
 
-    return jsonAction({ success: true, message: "Usuário atualizado com sucesso." });
+    return jsonAction({ success: true, message: "UsuÃ¡rio atualizado com sucesso." });
   } catch (err: any) {
     return jsonBackendError({
       res: new Response(null, { status: 400, statusText: "Bad Request" }),
-      payload: { message: err?.message ?? "Erro ao atualizar usuário", code: "bad_request" },
-      defaultMessage: "Erro ao atualizar usuário"
+      payload: { message: err?.message ?? "Erro ao atualizar usuÃ¡rio", code: "bad_request" },
+      defaultMessage: "Erro ao atualizar usuÃ¡rio"
     });
   }
 }
 
-export async function PUT(request: Request, props: { params: Promise<{ userId: string }> }) {
-  const params = await props.params;
-  return PATCH(request, { params: Promise.resolve(params) });
+export async function PUT(request: Request, context: { params: Promise<{ userId: string }> }) {
+  return PATCH(request, context);
 }

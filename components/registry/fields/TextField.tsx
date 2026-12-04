@@ -14,6 +14,7 @@ export function TextField<T extends FieldValues>({
   placeholder,
   type = "text",
   autoComplete,
+  required,
   ...inputProps
 }: {
   name: Path<T>;
@@ -24,11 +25,10 @@ export function TextField<T extends FieldValues>({
   placeholder?: string;
   type?: InputHTMLAttributes<HTMLInputElement>["type"];
   autoComplete?: string;
+  required?: boolean;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "name" | "type" | "defaultValue">) {
-  const error = (errors as any)?.[name] as any;
-
   return (
-    <FieldBase label={label} description={description} error={error}>
+    <FieldBase label={label} description={description} errors={errors} name={name} required={required}>
       <Input
         {...register(name)}
         type={type}

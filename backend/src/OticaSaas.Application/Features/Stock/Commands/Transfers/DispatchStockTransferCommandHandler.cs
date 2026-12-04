@@ -3,10 +3,12 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using OticaSaas.Application.DTOs.Inventory;
 using OticaSaas.Application.Services.Inventory;
+using OticaSaas.Domain.Constants;
+using OticaSaas.Domain.Entities;
 using OticaSaas.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace OticaSaas.Application.Features.Stock.Commands.Transfers;
 
@@ -43,15 +45,33 @@ public class DispatchStockTransferCommandHandler : IRequestHandler<DispatchStock
                 return new StockMovementResultDto { Success = false, ErrorCode = "NOT_FOUND", ErrorMessage = "Transferência não encontrada." };
             }
 
-            if (transfer.Status != "REQUESTED" && transfer.Status != "APPROVED")
+            if (transfer.Status != StockTransferConstants.StatusRequested && 
+                transfer.Status != StockTransferConstants.StatusApproved)
             {
-                return new StockMovementResultDto { Success = false, ErrorCode = "INVALID_STATUS", ErrorMessage = "A transferência não pode ser despachada no estado atual." };
+                return new StockMovementResultDto
+                {
+                    Success = false,
+                    ErrorCode = "INVALID_STATUS",
+                    ErrorMessage = $"A transferência no status '{transfer.Status}' não pode ser despachada. Esperado: REQUESTED ou APPROVED."
+                };
+            }
+
+            // Validação de Pré-requisito Fiscal:
+            // Se a operação exige NF-e (ex: transferência entre filiais do mesmo titular), não pode ser despachada se rejeitada.
+            if (transfer.FiscalStatus == StockTransferConstants.FiscalStatusRejected)
+            {
+                return new StockMovementResultDto
+                {
+                    Success = false,
+                    ErrorCode = "FISCAL_DOCUMENT_REJECTED",
+                    ErrorMessage = "A expedição está bloqueada porque o documento fiscal foi rejeitado pela SEFAZ. Regularize a pendência fiscal."
+                };
             }
 
             foreach (var item in transfer.Items)
             {
-                // Para simplificar o MVP, vamos despachar a mesma quantidade requisitada
                 item.DispatchedQuantity = item.RequestedQuantity;
+                item.UpdatedAt = DateTimeOffset.UtcNow;
 
                 var postingId = $"AUTO:TRANSFER_OUT:{transfer.Id}:{item.Id}:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
 
@@ -66,7 +86,7 @@ public class DispatchStockTransferCommandHandler : IRequestHandler<DispatchStock
                     ReservedDelta = 0,
                     BlockedDelta = 0,
                     QuarantineDelta = 0,
-                    MovementType = "TRANSFER_OUT",
+                    MovementType = StockMovementTypes.TransferOut,
                     ReferenceType = "TRANSFER",
                     ReferenceId = transfer.Id,
                     SourceModule = "inventory",
@@ -80,11 +100,23 @@ public class DispatchStockTransferCommandHandler : IRequestHandler<DispatchStock
                 if (!movementResult.Success)
                 {
                     await transaction.RollbackAsync(cancellationToken);
-                    return movementResult; // Retorna o erro (ex: INSUFFICIENT_STOCK)
+                    return movementResult; // Retorna erro de saldo insuficiente
+                }
+
+                // Capturar o custo registrado para rastreabilidade
+                if (movementResult.MovementId.HasValue)
+                {
+                    var mov = await _dbContext.StockMovements
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(m => m.Id == movementResult.MovementId.Value, cancellationToken);
+                    if (mov != null)
+                    {
+                        item.UnitCost = mov.UnitCost;
+                    }
                 }
             }
 
-            transfer.Status = "DISPATCHED"; // ou IN_TRANSIT
+            transfer.Status = StockTransferConstants.StatusDispatched;
             transfer.DispatchedBy = request.UserId;
             transfer.DispatchedAt = DateTimeOffset.UtcNow;
             transfer.UpdatedAt = DateTimeOffset.UtcNow;

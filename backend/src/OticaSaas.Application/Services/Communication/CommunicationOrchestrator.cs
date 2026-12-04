@@ -18,17 +18,20 @@ public sealed class CommunicationOrchestrator
     private readonly CustomerConsentService _consentService;
     private readonly IEnumerable<ICommunicationProvider> _providers;
     private readonly IEncryptionService _encryptionService;
+    private readonly TimeProvider _timeProvider;
 
     public CommunicationOrchestrator(
         AppDbContext dbContext,
         CustomerConsentService consentService,
         IEnumerable<ICommunicationProvider> providers,
-        IEncryptionService encryptionService)
+        IEncryptionService encryptionService,
+        TimeProvider? timeProvider = null)
     {
         _dbContext = dbContext;
         _consentService = consentService;
         _providers = providers;
         _encryptionService = encryptionService;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public async Task PublishEventAsync(Guid tenantId, string eventType, object payload, CancellationToken cancellationToken)
@@ -280,7 +283,7 @@ public sealed class CommunicationOrchestrator
             {
                 var endHours = pref?.QuietHoursEnd ?? settings.DefaultQuietHoursEnd;
                 msg.Status = "scheduled";
-                msg.ScheduledAt = DateTimeOffset.UtcNow.Date.AddDays(1).Add(endHours.ToTimeSpan());
+                msg.ScheduledAt = new DateTimeOffset(_timeProvider.GetUtcNow().UtcDateTime.Date.AddDays(1).Add(endHours.ToTimeSpan()), TimeSpan.Zero);
             }
 
             _dbContext.CommunicationMessages.Add(msg);
@@ -301,7 +304,7 @@ public sealed class CommunicationOrchestrator
     {
         var start = customerPref?.QuietHoursStart ?? tenantSettings.DefaultQuietHoursStart;
         var end = customerPref?.QuietHoursEnd ?? tenantSettings.DefaultQuietHoursEnd;
-        var currentTime = TimeOnly.FromDateTime(DateTime.UtcNow);
+        var currentTime = TimeOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
 
         if (start < end)
         {
@@ -341,12 +344,13 @@ public sealed class CommunicationOrchestrator
 
     public async Task SendPendingMessagesAsync(CancellationToken cancellationToken)
     {
+        var now = _timeProvider.GetUtcNow();
         var messages = await _dbContext.CommunicationMessages
-            .Where(x => (x.Status == "pending" || x.Status == "scheduled" || (x.Status == "failed" && x.Retries < 3 && x.NextRetryAt <= DateTimeOffset.UtcNow)))
+            .Where(x => (x.Status == "pending" || x.Status == "scheduled" || (x.Status == "failed" && x.Retries < 3 && x.NextRetryAt <= now)))
             .ToListAsync(cancellationToken);
 
         // Filter scheduled messages whose scheduled time has arrived
-        var activeMessages = messages.Where(x => x.Status != "scheduled" || (x.ScheduledAt != null && x.ScheduledAt <= DateTimeOffset.UtcNow)).ToList();
+        var activeMessages = messages.Where(x => x.Status != "scheduled" || (x.ScheduledAt != null && x.ScheduledAt <= now)).ToList();
 
         foreach (var msg in activeMessages)
         {

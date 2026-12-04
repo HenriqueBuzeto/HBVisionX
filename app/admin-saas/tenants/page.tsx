@@ -20,12 +20,20 @@ interface Tenant {
   status: string;
   subscriptionStatus: string;
   cnpjRoot: string | null;
+  cnpj: string | null;
   billingEmail: string | null;
   domainSlug: string | null;
   planCode: string | null;
   createdAt: string;
   nextBillingAt: string | null;
   trialEndsAt: string | null;
+}
+
+function formatCnpj(v: string | null | undefined): string {
+  if (!v) return "-";
+  const clean = v.replace(/\D/g, "");
+  if (clean.length !== 14) return v;
+  return clean.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
 }
 
 interface PagedResult {
@@ -188,7 +196,7 @@ export default function AdminTenantsPage() {
               <thead>
                 <tr className="border-b border-slate-900 bg-slate-900/30 text-slate-400 text-xs font-semibold uppercase tracking-wider">
                   <th className="px-6 py-4">Ótica / Empresa</th>
-                  <th className="px-6 py-4">CNPJ Root</th>
+                  <th className="px-6 py-4">CNPJ</th>
                   <th className="px-6 py-4">Plano</th>
                   <th className="px-6 py-4">Criado em</th>
                   <th className="px-6 py-4">Status Acesso</th>
@@ -210,8 +218,8 @@ export default function AdminTenantsPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 font-mono text-xs text-slate-400">
-                        {tenant.cnpjRoot ?? "Não cadastrado"}
+                      <td className="px-6 py-4 font-mono text-xs text-slate-300 font-medium">
+                        {formatCnpj(tenant.cnpj || tenant.cnpjRoot)}
                       </td>
                       <td className="px-6 py-4 text-xs font-semibold text-slate-400">
                         {tenant.planCode ? tenant.planCode.toUpperCase() : "BÁSICO"}
@@ -226,7 +234,7 @@ export default function AdminTenantsPage() {
                       </td>
                       <td className="px-6 py-4 text-right">
                         <Link 
-                          href={`/admin-saas/tenants/${tenant.id}`}
+                          href={`/adminhbvisionx/tenants/${tenant.id}`}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-750 border border-slate-700 text-xs font-bold text-slate-200 rounded-lg transition-colors"
                         >
                           <Eye size={12} />

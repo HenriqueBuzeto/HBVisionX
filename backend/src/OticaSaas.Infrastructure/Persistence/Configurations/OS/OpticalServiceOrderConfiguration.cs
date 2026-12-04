@@ -71,6 +71,9 @@ public class OpticalServiceOrderConfiguration : IEntityTypeConfiguration<Optical
         
         builder.OwnsOne(x => x.LabTracking, l =>
         {
+            l.ToTable("service_order_lab_trackings");
+            l.WithOwner().HasForeignKey("OpticalServiceOrderId");
+            l.Property<Guid>("OpticalServiceOrderId").HasColumnName("id");
             l.HasOne(x => x.LabSupplier).WithMany().HasForeignKey(x => x.LabSupplierId).OnDelete(DeleteBehavior.SetNull);
         });
 
@@ -168,10 +171,20 @@ public class ServiceOrderInspectionConfiguration : IEntityTypeConfiguration<Serv
 
 public class ServiceOrderRemakeConfiguration : IEntityTypeConfiguration<ServiceOrderRemake>
 {
+    private static RemakeResponsibleParty ParseResponsibleParty(string v)
+    {
+        if (string.Equals(v, "STORE_OPTICAL", StringComparison.OrdinalIgnoreCase)) return RemakeResponsibleParty.STORE;
+        return Enum.TryParse<RemakeResponsibleParty>(v, true, out var parsed) ? parsed : RemakeResponsibleParty.STORE;
+    }
+
     public void Configure(EntityTypeBuilder<ServiceOrderRemake> builder)
     {
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.ResponsibleParty).HasConversion<string>();
+        builder.Property(x => x.ResponsibleParty)
+            .HasConversion(
+                v => v.ToString(),
+                v => ParseResponsibleParty(v)
+            );
         builder.Property(x => x.AdditionalCost).HasPrecision(12, 2);
         builder.Ignore(x => x.Sequence);
         builder.Ignore(x => x.InspectionId);
@@ -182,10 +195,18 @@ public class ServiceOrderRemakeConfiguration : IEntityTypeConfiguration<ServiceO
 
 public class ServiceOrderEventLogConfiguration : IEntityTypeConfiguration<ServiceOrderEventLog>
 {
+    private static ServiceOrderStatus ParseStatus(string v)
+    {
+        return Enum.TryParse<ServiceOrderStatus>(v, true, out var parsed) ? parsed : ServiceOrderStatus.DRAFT;
+    }
+
     public void Configure(EntityTypeBuilder<ServiceOrderEventLog> builder)
     {
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.FromStatus).HasColumnName("event_type").HasConversion<string>();
+        builder.Property(x => x.EventType)
+            .HasColumnName("event_type")
+            .IsRequired();
+        builder.Ignore(x => x.FromStatus);
         builder.Ignore(x => x.ToStatus);
         builder.Property(x => x.Reason).HasColumnName("details");
         builder.HasIndex(x => new { x.OpticalServiceOrderId, x.OccurredAt });

@@ -26,7 +26,8 @@ export function PhoneField<T extends FieldValues>({
   control,
   errors,
   description,
-  placeholder
+  placeholder,
+  required
 }: {
   name: Path<T>;
   label: string;
@@ -34,6 +35,7 @@ export function PhoneField<T extends FieldValues>({
   errors?: FieldErrors<T>;
   description?: string;
   placeholder?: string;
+  required?: boolean;
 }) {
   return (
     <MaskedField<T>
@@ -45,6 +47,7 @@ export function PhoneField<T extends FieldValues>({
       placeholder={placeholder ?? "(11) 99999-9999"}
       format={formatPhone}
       unformat={(masked) => onlyDigits(masked)}
+      required={required}
     />
   );
 }

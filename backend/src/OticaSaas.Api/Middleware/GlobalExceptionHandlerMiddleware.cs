@@ -124,11 +124,11 @@ public sealed class GlobalExceptionHandlerMiddleware
     {
         return pgEx.SqlState switch
         {
-            "23505" => "Violação de restrição única. Já existe um registro com este valor.",
-            "23503" => "Violação de chave estrangeira. Registro referenciado não existe.",
-            "23502" => "Violação de restrição não nula. Campo obrigatório está vazio.",
-            "23514" => "Violação de restrição de verificação. Valor inválido para o campo.",
-            _ => "Erro de banco de dados. Tente novamente."
+            "23505" => $"Violação de restrição única ({pgEx.ConstraintName}). Já existe um registro com este valor.",
+            "23503" => $"Violação de chave estrangeira ({pgEx.ConstraintName}). Registro referenciado não existe.",
+            "23502" => $"Violação de restrição não nula na coluna {pgEx.ColumnName}. Campo obrigatório está vazio.",
+            "23514" => $"Violação de restrição de verificação ({pgEx.ConstraintName}). Valor inválido para o campo.",
+            _ => $"Erro de banco de dados ({pgEx.SqlState}): {pgEx.MessageText}"
         };
     }
 }

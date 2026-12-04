@@ -2,11 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000';
 
-export async function POST(
-  request: NextRequest,
-  props: { params: Promise<{ branchId: string; id: string }> }
-) {
-  const params = await props.params;
+export async function POST(request: NextRequest, context: { params: Promise<{ branchId: string; id: string }> }) {
+  const params = await context.params;
   const authHeader = request.headers.get('authorization');
   const body = await request.json();
 

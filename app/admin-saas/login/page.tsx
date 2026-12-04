@@ -2,12 +2,14 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, Loader2 } from "lucide-react";
+import { Lock, Mail, Loader2, ShieldCheck, KeyRound, ArrowLeft } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+  const [mfaStep, setMfaStep] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -17,29 +19,64 @@ export default function AdminLoginPage() {
     setIsLoading(true);
 
     try {
+      const payload: { email: string; password: string; totpCode?: string } = {
+        email,
+        password
+      };
+
+      if (mfaStep) {
+        if (!totpCode || totpCode.trim().length !== 6) {
+          throw new Error("Digite o código de 6 dígitos do autenticador.");
+        }
+        payload.totpCode = totpCode.trim();
+      }
+
       const response = await fetch("/api/admin-saas/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify(payload)
       });
 
-      const resData = await response.json();
+      const resData = await response.json().catch(() => ({}));
 
-      if (!response.ok) {
-        throw new Error(resData.message || "Falha na autenticação administrativa.");
+      // Extrai possíveis propriedades tanto se vier direto quanto normalizado por proxy
+      const mfaRequired = resData?.mfaRequired ?? resData?.error?.details?.mfaRequired;
+      const mfaEnrollmentNeeded = resData?.mfaEnrollmentNeeded ?? resData?.error?.details?.mfaEnrollmentNeeded;
+      const errorMessage = resData?.message ?? resData?.error?.message ?? "Falha na autenticação administrativa.";
+
+      // Desafio de Segundo Fator Compulsório (403 mfaRequired)
+      if (response.status === 403 && mfaRequired) {
+        setMfaStep(true);
+        if (mfaEnrollmentNeeded) {
+          setError("Segundo fator (MFA) obrigatório para este perfil administrativo. Digite o código de 6 dígitos gerado.");
+        } else {
+          setError("");
+        }
+        setIsLoading(false);
+        return;
       }
 
-      // Store in localStorage
+      if (!response.ok) {
+        throw new Error(errorMessage);
+      }
+
+      // Sessão administrativa confirmada
       localStorage.setItem("admin_token", resData.data.accessToken);
       localStorage.setItem("admin_user", JSON.stringify(resData.data.user));
 
-      // Redirect to admin dashboard
-      router.push("/admin-saas/dashboard");
+      // Redireciona para o Dashboard Administrativo do CEO
+      router.push("/adminhbvisionx/dashboard");
     } catch (err: any) {
-      setError(err?.message ?? "Erro ao tentar efetuar login.");
+      setError(err?.message ?? "Erro ao tentar efetuar login administrativo.");
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleBackToCredentials = () => {
+    setMfaStep(false);
+    setTotpCode("");
+    setError("");
   };
 
   return (
@@ -54,9 +91,11 @@ export default function AdminLoginPage() {
             A
           </div>
           <h1 className="text-2xl font-bold bg-gradient-to-r from-slate-100 to-slate-400 bg-clip-text text-transparent">
-            Acesso Administrativo
+            {mfaStep ? "Autenticação em Duas Etapas" : "Acesso Administrativo"}
           </h1>
-          <p className="text-sm text-slate-500 mt-1">HBVisionX Painel Interno B2B</p>
+          <p className="text-sm text-slate-500 mt-1">
+            {mfaStep ? "Desafio TOTP de Segurança" : "HBVisionX Control Plane Enterprise"}
+          </p>
         </div>
 
         {error && (
@@ -66,35 +105,73 @@ export default function AdminLoginPage() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-400 block">E-mail Corporativo</label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-2.5 text-slate-500" size={16} />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nome@oticasaas.com"
-                className="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-800 rounded-lg text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all"
-              />
-            </div>
-          </div>
+          {!mfaStep ? (
+            <>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-400 block">E-mail Corporativo</label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-2.5 text-slate-500" size={16} />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="admin@oticasaas.com"
+                    className="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-800 rounded-lg text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all"
+                  />
+                </div>
+              </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-400 block">Senha Master ou Suporte</label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-2.5 text-slate-500" size={16} />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-800 rounded-lg text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all"
-              />
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-400 block">Senha Master ou Suporte</label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-2.5 text-slate-500" size={16} />
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-800 rounded-lg text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all"
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-cyan-500/20 bg-cyan-950/20 p-3.5 flex items-start gap-3">
+                <ShieldCheck className="h-5 w-5 text-cyan-400 shrink-0 mt-0.5" />
+                <div className="text-xs text-slate-300">
+                  <span className="font-semibold text-cyan-300">Segundo Fator Ativo:</span> Abra seu aplicativo de autenticação (Google Authenticator ou similar) e informe o código de 6 dígitos.
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-400 block">Código TOTP (6 dígitos)</label>
+                <div className="relative">
+                  <KeyRound className="absolute left-3 top-2.5 text-slate-500" size={16} />
+                  <input
+                    type="text"
+                    required
+                    maxLength={6}
+                    autoFocus
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
+                    placeholder="000000"
+                    className="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-800 rounded-lg text-center tracking-[0.5em] font-mono text-base font-bold text-cyan-300 placeholder-slate-600 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleBackToCredentials}
+                className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors"
+              >
+                <ArrowLeft size={14} /> Voltar para credenciais
+              </button>
             </div>
-          </div>
+          )}
 
           <button
             type="submit"
@@ -104,10 +181,10 @@ export default function AdminLoginPage() {
             {isLoading ? (
               <>
                 <Loader2 className="animate-spin" size={16} />
-                <span>Autenticando...</span>
+                <span>{mfaStep ? "Validando TOTP..." : "Autenticando..."}</span>
               </>
             ) : (
-              <span>Entrar no Painel</span>
+              <span>{mfaStep ? "Confirmar Código e Entrar" : "Continuar para Desafio MFA"}</span>
             )}
           </button>
         </form>
