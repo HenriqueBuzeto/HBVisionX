@@ -190,7 +190,49 @@ async function tryRefreshTokens(requestHeaders?: Headers): Promise<string | null
   return session.accessToken;
 }
 
+export function validateBffCsrf(method: string, requestHeaders?: Headers): { ok: true } | { ok: false; code: string; message: string } {
+  const m = (method || "GET").toUpperCase();
+  if (m === "GET" || m === "HEAD" || m === "OPTIONS" || !requestHeaders) {
+    return { ok: true };
+  }
+
+  const origin = requestHeaders.get("origin");
+  const host = requestHeaders.get("x-forwarded-host") || requestHeaders.get("host");
+  if (origin && host) {
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      if (originHost !== host.toLowerCase()) {
+        return { ok: false, code: "csrf_origin_mismatch", message: "Origem inválida para requisição de escrita." };
+      }
+    } catch {
+      return { ok: false, code: "csrf_origin_invalid", message: "Cabeçalho Origin inválido." };
+    }
+  }
+
+  const headerToken = requestHeaders.get("x-xsrf-token") || requestHeaders.get("x-csrf-token");
+  if (headerToken !== null) {
+    const cookieHeader = requestHeaders.get("cookie") ?? "";
+    const xsrfEntry = cookieHeader
+      .split(";")
+      .map((v) => v.trim())
+      .find((v) => v.startsWith("XSRF-TOKEN="));
+    const cookieToken = xsrfEntry ? decodeURIComponent(xsrfEntry.slice("XSRF-TOKEN=".length)) : "";
+    if (!cookieToken || cookieToken !== headerToken) {
+      return { ok: false, code: "csrf_token_mismatch", message: "Token CSRF inválido ou ausente." };
+    }
+  }
+
+  return { ok: true };
+}
+
 export async function fetchBackendJson(input: FetchBackendJsonInput) {
+  const csrf = validateBffCsrf(input.method ?? "GET", input.requestHeaders);
+  if (!csrf.ok) {
+    return {
+      res: new Response(null, { status: 403, statusText: "Forbidden" }),
+      payload: { code: csrf.code, message: csrf.message }
+    };
+  }
   const anonymousAuth = ["/auth/login", "/auth/refresh", "/auth/signup", "/auth/signup-v2", "/auth/mfa-verify", "/auth/mfa/verify"].includes(input.path);
   const clientAuth = anonymousAuth ? null : input.requestHeaders?.get("authorization");
   const cookieToken = await getAccessTokenFromCookies();

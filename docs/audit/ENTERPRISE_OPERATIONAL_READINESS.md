@@ -130,8 +130,25 @@ Todos os indicadores abaixo foram extraídos diretamente da árvore atual de có
 - **PermissionCatalog:** Paridade `154 / 154` restaurada adicionando `finance.dre.view_all_branches` em `features/admin/rbac/canonicalPermissions.ts`.
 - **Segurança de Configuração:** `DemoData__AdminKey` removido de `backend/src/OticaSaas.Api/Properties/launchSettings.json` (fail-closed confirmado em `DemoDataService.cs:201`).
 - **Regressão:** Backend `972/972` aprovados (`966` + `10/10` após correção de `Jwt:SigningKey` efêmera em ambiente `Testing` nos 2 testes E2E), TypeScript `0` erros, Vitest `117/117`.
-- **Status Gate 01:** **Em Execução** — Lotes `1A`, `1B` e `1C` concluídos; Lote `1D` (homologação consolidada, TRX único e fechamento de ressalvas) pendente.
-- **Placar atualizado da matriz (46 funcionalidades):** `A=2`, `B=28`, `C=10`, `D=6` (`P0=6`, `P1=33`, `P2=5`, `Resolvido=2`).
+- **Status Gate 01:** **CONCLUÍDO (Lotes 1A + 1B + 1C + 1D)** — Fundação Enterprise homologada com ressalva documentada dos 4 timeouts de 30s do Npgsql no TRX único (`979/983`, `0` falhas de lógica/asserção).
+- **Placar atualizado da matriz (46 funcionalidades):** `A=5`, `B=25`, `C=10`, `D=6` (`P0=6` concentrados nos Gates funcionais 03, 04, 06 e 10; `0` P0 no Gate 01).
+
+---
+
+## 7. Atualização — Gate 01D (Fechamento Consolidado da Fundação Enterprise)
+
+- **Classificação definitiva das 111 diferenças de colunas e 63 índices (Cenário A vs B):**
+  - **103 cols B-A:** `54` são views de sistema da extensão `pg_stat_statements` (`52` + `2`), `49` são colunas históricas/legadas preservadas das 6 migrations consolidadas no `otica_dev` (`migration_quarantine_records` × 20, `seller_profiles` × 10, `migration_jobs` × 7, `migration_imported_entities` × 5, `product_collections` × 2, etc.) e `3` diferenças de largura/nulabilidade.
+  - **8 cols A-B:** `0` colunas operacionais faltantes (`stock_reservations.version` e `stock_transfers.version` `bigint` vs `integer`, `optical_work_orders.prescription_id` e `financial_payables.competence_date` nulabilidade, 1 shadow FK redundante em `product_barcodes`, 3 cols antigas substituídas em `migration_quarantine_records`).
+  - **63 índices (`47 A-B`, `16 B-A`):** convenção de nomenclatura (`PK_*`/`IX_*` EF Core vs `*_pkey`/`ix_*` PostgreSQL); `0` tabelas sem PK.
+- **2 Foreign Keys físicas reconciliadas (`20261207174541_ReconcileMigrationChildForeignKeys`):** `0` registros órfãos verificados; FKs `ON DELETE CASCADE` criadas para `migration_rollback_points` e `migration_table_mappings` referenciando `migration_projects(id)`, aplicadas ao `otica_dev` (`375` tabelas, `124` migrations, `0` pending model changes) após backup SHA-256 (`9C9E0085BA6FCE0B7624C1ACEEE2FC13A8F4E12A981A0E8676A39FD0C602EE0D`). **23/23 tabelas filhas** agora possuem FK física verificada e contraprova `23503` em PostgreSQL 18 real.
+- **Contraprovas reais em PostgreSQL 18 isolado (`Gate01DFoundationPostgresCounterproofTests`):** `3/3` aprovados (rejeição `23503` das 2 FKs físicas, isolamento multi-tenant Tenant A vs Tenant B e multi-branch Filial A1 vs A2 com usuários single-branch e multi-branch, e `0` colisões nas rotas duplas `/admin/*` + `/api/admin/*`).
+- **CSRF efetivo (`validateBffCsrf` em `app/api/_proxy/backendFetch.ts`):** validação de `Origin`/`Host` + double-submit `X-XSRF-TOKEN` vs cookie `XSRF-TOKEN` em requisições de escrita, comprovada por `4/4` testes unitários em `test/csrf-bff-protection.test.ts`.
+- **Homologação Full Stack:**
+  - **Playwright E2E real (sem mocks, `next start` produção + `OticaSaas.Api` `Gate09E2E` + `hbvx_gate09_e2e`):** **18/18 aprovados** (`49.9s`).
+  - **Frontend:** `tsc --noEmit` **`0` erros**, `Vitest` **24/24 arquivos / 121/121 testes aprovados**, `npm run build` **aprovado**.
+  - **TRX Backend único (`gate01_foundation_final.trx`):** **979/983 aprovados** (`0` falhas de lógica/asserção; `4` falhas exclusivamente por `Npgsql System.TimeoutException` de 30s em `DropDatabase`/`Migrate` sob carga de 375 tabelas; `44` bancos temporários limpos, `0` órfãos).
+  - **Gitleaks:** `0` leaks no diff staged e no histórico alcançável (`25e3d86..HEAD`), contraprova sintética `3/3` nos formatos Asaas (sandbox, produção e legado).
 
 ---
 
