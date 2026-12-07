@@ -3,5 +3,5 @@ useDefault = true
 
 [[rules]]
 id = "asaas-api-token"
-description = "Asaas API Token (sandbox or production)"
-regex = '''\$aact_(?:hmlg|prod)_[A-Za-z0-9_=\-]{20,}'''
+description = "Asaas API Token (sandbox, production, or legacy)"
+regex = '''\$aact_[A-Za-z0-9_=\-:]{20,}'''

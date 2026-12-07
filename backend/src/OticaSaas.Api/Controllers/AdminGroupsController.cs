@@ -11,6 +11,7 @@ namespace OticaSaas.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("admin/profiles")]
+[Route("api/admin/profiles")]
 public sealed class AdminGroupsController : ControllerBase
 {
     private readonly AppDbContext _dbContext;

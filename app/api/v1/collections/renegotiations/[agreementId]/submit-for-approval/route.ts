@@ -1,26 +1,29 @@
 import { NextResponse } from "next/server";
+import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
+import { jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 
 export async function POST(request: Request, context: { params: Promise<{ agreementId: string }> }) {
-  const params = await context.params;
-  const { searchParams } = new URL(request.url);
-  const tenantId = searchParams.get("tenantId") || "a1b2c3d4-e5f6-7890-1234-567890abcdef";
-
-  const backendUrl = `http://localhost:5000/api/v1/collections/renegotiations/${params.agreementId}/submit-for-approval?tenantId=${tenantId}`;
-
   try {
-    const res = await fetch(backendUrl, { method: "POST" });
+    const params = await context.params;
+    const url = new URL(request.url);
+    const query = new URLSearchParams(url.searchParams);
+    const body = await request.json().catch(() => undefined);
+    const { res, payload } = await fetchBackendJson({
+      path: `/api/v1/collections/renegotiations/${encodeURIComponent(params.agreementId)}/submit-for-approval`,
+      method: "POST",
+      query,
+      body,
+      requestHeaders: request.headers
+    });
     if (res.ok) {
-      const data = await res.json();
-      return NextResponse.json(data);
+      return NextResponse.json(payload ?? {}, { status: res.status });
     }
-  } catch (err) {
-    // Fallback Mock
+    return jsonBackendError({ res, payload, defaultMessage: "Falha ao submeter renegociação para aprovação" });
+  } catch (err: any) {
+    return jsonBackendError({
+      res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+      payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+      defaultMessage: "Falha ao submeter renegociação para aprovação"
+    });
   }
-
-  return NextResponse.json({
-    message: "Proposta de renegociaÃ§Ã£o enviada para a GovernanÃ§a de AlÃ§adas com sucesso.",
-    approvalRequestId: "appr-reneg-554433",
-    agreementId: params.agreementId,
-    status: "PENDING_APPROVAL"
-  });
 }

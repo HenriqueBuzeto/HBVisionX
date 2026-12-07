@@ -130,8 +130,23 @@ Todos os indicadores abaixo foram extraídos diretamente da árvore atual de có
 - **PermissionCatalog:** Paridade `154 / 154` restaurada adicionando `finance.dre.view_all_branches` em `features/admin/rbac/canonicalPermissions.ts`.
 - **Segurança de Configuração:** `DemoData__AdminKey` removido de `backend/src/OticaSaas.Api/Properties/launchSettings.json` (fail-closed confirmado em `DemoDataService.cs:201`).
 - **Regressão:** Backend `972/972` aprovados (`966` + `10/10` após correção de `Jwt:SigningKey` efêmera em ambiente `Testing` nos 2 testes E2E), TypeScript `0` erros, Vitest `117/117`.
-- **Status Gate 01:** **Em Execução** — Lotes `1A` e `1B` concluídos; Lotes `1C` (Auth/BFF/prefixos/mocks) e `1D` (regressão consolidada e aceite definitivo) pendentes.
-- **Placar atualizado da matriz (46 funcionalidades):** `A=2`, `B=22`, `C=10`, `D=12` (`P0=11`, `P1=28`, `P2=5`, `Resolvido=2`).
+- **Status Gate 01:** **Em Execução** — Lotes `1A`, `1B` e `1C` concluídos; Lote `1D` (homologação consolidada, TRX único e fechamento de ressalvas) pendente.
+- **Placar atualizado da matriz (46 funcionalidades):** `A=2`, `B=28`, `C=10`, `D=6` (`P0=6`, `P1=33`, `P2=5`, `Resolvido=2`).
+
+---
+
+## 6. Atualização — Gate 01 | Lote 1C (Concluído — GO)
+
+- **BFFs corrigidos (36 arquivos):**
+  - **15 BFFs operacionais mockados → 0:** `collections` (6), `credit` (6), `clv` (2), `pricing/discount-exceptions` (1) migrados para `fetchBackendJson` + `jsonBackendError`, eliminando `http://localhost:5000`, `tenantId` hardcoded e JSON estático (reconciliada a contagem exata: 15 arquivos únicos).
+  - **6 BFFs de Ordens de Serviço Ópticas (`/api/branches/[branchId]/optical-service-orders/**`):** migrados para `fetchBackendJson` com propagação canônica de cookies HttpOnly JWT.
+  - **15 BFFs administrativos (`/api/admin/**`):** removidos 100% dos fallbacks `_access/storage` e `_registry/authz` (`15 → 0`); erros `401`/`403`/`404`/`500` preservados e falha de comunicação retornando `502` sem máscara.
+  - **8 controllers administrativos backend:** adicionada rota `[Route("api/admin/...")]` eliminando todos os prefix mismatches (`/api/admin/profiles`, `/sessions`, `/permission-changes`, `/security-policies`, `/demo`, `/runtime`, `/data-migration-templates`, `/seller-profiles`, somando-se ao `/audit`).
+- **`InventoryController.FixMigration`:** removido definitivamente da superfície HTTP operacional (`0` consumidores encontrados; travado em teste arquitetural).
+- **Autorização residual (`776` endpoints):** `516` protegidos corretamente, `65` administração de plataforma, `24` públicos legítimos, `23` autenticação interna, `2` webhooks autenticados, `7` `AdminDemoController` (fail-closed fora de Development + `AdminKey`), `139` `[Authorize]` residuais em 44 controllers auxiliares/sessão (fechamento no Gate 01D).
+- **Autenticação e cookies:** auditados `lib/auth/sessionCookies.ts` e `app/api/_proxy/backendAuth.ts` (`__Host-access_token`/`__Host-refresh_token` em produção, `HttpOnly`, `Secure` em HTTPS, `SameSite=lax`, CSRF `XSRF-TOKEN`, sem `localStorage`).
+- **Gitleaks Asaas:** regex expandida para `\$aact_[A-Za-z0-9_=\-:]{20,}` sem BOM UTF-8; contraprova sintética `3/3` (sandbox, produção e legado).
+- **Testes:** Backend Auth/MFA/Arch `42/42` aprovados (`gate01_lote1c_backend.trx`), TypeScript `0` erros, Vitest `117/117`.
 
 ---
 

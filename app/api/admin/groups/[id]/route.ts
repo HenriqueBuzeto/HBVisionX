@@ -1,8 +1,5 @@
 import { jsonAction, jsonBackendError, jsonData } from "@/app/api/_proxy/responseNormalization";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
-import { parseAuthFromHeaders, requirePermission } from "@/app/api/_registry/authz";
-import { enrichAuthWithAccess } from "@/app/api/_access/enrichAuth";
-import { getProfile, patchProfile } from "@/app/api/_access/storage";
 import type { PermissionKey } from "@/features/registry/security/permissions";
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -24,35 +21,14 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
           permissionCodes
         });
       }
-      if (res.status !== 404) {
-        return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar grupo" });
-      }
-    } catch {
-      // fallback to legacy implementation
-    }
-
-    const rawAuth = parseAuthFromHeaders(request.headers);
-    const auth = await enrichAuthWithAccess(rawAuth);
-
-    const decision = requirePermission(auth, "admin.profiles.manage");
-    if (!decision.allowed) {
+      return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar grupo" });
+        } catch (err: any) {
       return jsonBackendError({
-        res: new Response(null, { status: 403, statusText: "Forbidden" }),
-        payload: { message: decision.reason, code: "forbidden" },
-        defaultMessage: "Acesso negado"
+        res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+        payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+        defaultMessage: "Falha ao comunicar com o servidor"
       });
     }
-
-    const group = await getProfile(params.id);
-    if (!group) {
-      return jsonBackendError({
-        res: new Response(null, { status: 404, statusText: "Not Found" }),
-        payload: { message: "NÃ£o encontrado", code: "not_found" },
-        defaultMessage: "NÃ£o encontrado"
-      });
-    }
-
-    return jsonData({ group, permissionCodes: group.permissionKeys ?? [] });
   } catch (err: any) {
     return jsonBackendError({
       res: new Response(null, { status: 400, statusText: "Bad Request" }),
@@ -85,32 +61,14 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
         const data = payload?.data ?? payload;
         return jsonAction(data);
       }
-      if (res.status !== 404) {
-        return jsonBackendError({ res, payload, defaultMessage: "Falha ao salvar permissÃµes" });
-      }
-    } catch {
-      // fallback to legacy implementation
-    }
-
-    const rawAuth = parseAuthFromHeaders(request.headers);
-    const auth = await enrichAuthWithAccess(rawAuth);
-
-    const decision = requirePermission(auth, "admin.profiles.manage");
-    if (!decision.allowed) {
+      return jsonBackendError({ res, payload, defaultMessage: "Falha ao salvar permissÃµes" });
+        } catch (err: any) {
       return jsonBackendError({
-        res: new Response(null, { status: 403, statusText: "Forbidden" }),
-        payload: { message: decision.reason, code: "forbidden" },
-        defaultMessage: "Acesso negado"
+        res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+        payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+        defaultMessage: "Falha ao comunicar com o servidor"
       });
     }
-
-    const legacyBody = (body ?? {}) as { permissionCodes?: unknown };
-    const permissionKeys = Array.isArray(legacyBody.permissionCodes)
-      ? (legacyBody.permissionCodes.filter((v) => typeof v === "string") as PermissionKey[])
-      : [];
-
-    const next = await patchProfile({ id: params.id, permissionKeys, updatedBy: auth.name });
-    return jsonAction({ groupId: params.id, permissionCodes: next.permissionKeys ?? [] });
   } catch (err: any) {
     return jsonBackendError({
       res: new Response(null, { status: 400, statusText: "Bad Request" }),

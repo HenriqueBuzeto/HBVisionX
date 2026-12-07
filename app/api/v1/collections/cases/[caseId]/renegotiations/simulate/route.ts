@@ -1,42 +1,29 @@
 import { NextResponse } from "next/server";
+import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
+import { jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 
 export async function POST(request: Request, context: { params: Promise<{ caseId: string }> }) {
-  const params = await context.params;
-  const body = await request.json();
-  const backendUrl = `http://localhost:5000/api/v1/collections/cases/${params.caseId}/renegotiations/simulate`;
-
   try {
-    const res = await fetch(backendUrl, {
+    const params = await context.params;
+    const url = new URL(request.url);
+    const query = new URLSearchParams(url.searchParams);
+    const body = await request.json().catch(() => undefined);
+    const { res, payload } = await fetchBackendJson({
+      path: `/api/v1/collections/cases/${encodeURIComponent(params.caseId)}/renegotiations/simulate`,
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
+      query,
+      body,
+      requestHeaders: request.headers
     });
     if (res.ok) {
-      const data = await res.json();
-      return NextResponse.json(data);
+      return NextResponse.json(payload ?? {}, { status: res.status });
     }
-  } catch (err) {
-    // Fallback Mock
+    return jsonBackendError({ res, payload, defaultMessage: "Falha ao simular renegociação" });
+  } catch (err: any) {
+    return jsonBackendError({
+      res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+      payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+      defaultMessage: "Falha ao simular renegociação"
+    });
   }
-
-  const origOutstanding = 3000;
-  const discount = body.negotiatedDiscount || 300;
-  const negotiatedTotal = Math.max(0, origOutstanding - discount);
-  const downPayment = body.downPaymentAmount || 300;
-  const installments = body.numberOfInstallments || 3;
-  const installmentAmount = Math.round((negotiatedTotal - downPayment) / installments);
-
-  return NextResponse.json({
-    caseId: params.caseId,
-    originalPrincipal: 3000,
-    originalOutstanding: 3000,
-    negotiatedDiscount: discount,
-    negotiatedTotal,
-    downPaymentAmount: downPayment,
-    numberOfInstallments: installments,
-    installmentAmount,
-    firstDueDate: body.firstDueDate || new Date(Date.now() + 86400000 * 15).toISOString().split("T")[0],
-    requiresApproval: discount > 0,
-    isEphemeralSimulation: true
-  });
 }

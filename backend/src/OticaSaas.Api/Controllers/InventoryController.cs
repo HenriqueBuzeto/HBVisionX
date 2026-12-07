@@ -43,24 +43,6 @@ public class InventoryController : ControllerBase
         return Ok(new { issues });
     }
 
-    [HttpGet("fix-migration")]
-    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
-    public async Task<IActionResult> FixMigration(
-        [FromServices] OticaSaas.Infrastructure.Persistence.AppDbContext dbContext,
-        [FromServices] Microsoft.AspNetCore.Hosting.IWebHostEnvironment env)
-    {
-        if (!env.IsDevelopment())
-        {
-            return NotFound();
-        }
-
-        await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(
-            dbContext.Database,
-            "UPDATE stock_balances SET physical_quantity = quarantine_quantity, quarantine_quantity = 0;"
-        );
-        return Ok(new { message = "Estoque corrigido com sucesso! Você pode atualizar a tela." });
-    }
-
     [HttpGet("balances")]
     [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<StockBalancesResponseDto>> GetBalances(

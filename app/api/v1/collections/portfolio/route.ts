@@ -1,31 +1,26 @@
 import { NextResponse } from "next/server";
+import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
+import { jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const tenantId = searchParams.get("tenantId") || "a1b2c3d4-e5f6-7890-1234-567890abcdef";
-  const branchId = searchParams.get("branchId");
-
-  const backendUrl = `http://localhost:5000/api/v1/collections/portfolio?tenantId=${tenantId}${branchId ? `&branchId=${branchId}` : ""}`;
-
   try {
-    const res = await fetch(backendUrl, { cache: "no-store" });
+    const url = new URL(request.url);
+    const query = new URLSearchParams(url.searchParams);
+    const { res, payload } = await fetchBackendJson({
+      path: "/api/v1/collections/portfolio",
+      method: "GET",
+      query,
+      requestHeaders: request.headers
+    });
     if (res.ok) {
-      const data = await res.json();
-      return NextResponse.json(data);
+      return NextResponse.json(payload ?? {}, { status: res.status });
     }
-  } catch (err) {
-    // Fallback Mock
+    return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar carteira de cobrança" });
+  } catch (err: any) {
+    return jsonBackendError({
+      res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+      payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+      defaultMessage: "Falha ao carregar carteira de cobrança"
+    });
   }
-
-  return NextResponse.json({
-    tenantId,
-    branchId: branchId || null,
-    totalOutstanding: 45000,
-    totalOverdue: 12500,
-    totalOverdueCustomers: 8,
-    activePromisesCount: 3,
-    brokenPromisesCount: 1,
-    activeAgreementsCount: 2,
-    evaluatedAt: new Date().toISOString()
-  });
 }

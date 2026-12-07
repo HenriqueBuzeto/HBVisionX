@@ -1,31 +1,29 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
+import { jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000';
-
-export async function POST(request: NextRequest, context: { params: Promise<{ branchId: string; id: string }> }) {
-  const params = await context.params;
-  const authHeader = request.headers.get('authorization');
-  const body = await request.json();
-
+export async function POST(request: Request, context: { params: Promise<{ branchId: string; id: string }> }) {
   try {
-    const res = await fetch(
-      `${BACKEND_URL}/api/v1/branches/${params.branchId}/optical-service-orders/${params.id}/inspections`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(authHeader ? { Authorization: authHeader } : {}),
-        },
-        body: JSON.stringify(body),
-      }
-    );
-
-    const data = await res.json().catch(() => ({}));
-    return NextResponse.json(data, { status: res.status });
-  } catch (error) {
-    return NextResponse.json(
-      { code: 'PROXY_ERROR', message: 'Erro ao registrar inspeÃ§Ã£o.' },
-      { status: 502 }
-    );
+    const params = await context.params;
+    const url = new URL(request.url);
+    const query = new URLSearchParams(url.searchParams);
+    const body = await request.json().catch(() => undefined);
+    const { res, payload } = await fetchBackendJson({
+      path: `/api/v1/branches/${encodeURIComponent(params.branchId)}/optical-service-orders/${encodeURIComponent(params.id)}/inspections`,
+      method: "POST",
+      query,
+      body,
+      requestHeaders: request.headers
+    });
+    if (res.ok) {
+      return NextResponse.json(payload ?? {}, { status: res.status });
+    }
+    return jsonBackendError({ res, payload, defaultMessage: "Falha ao registrar conferência óptica" });
+  } catch (err: any) {
+    return jsonBackendError({
+      res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+      payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+      defaultMessage: "Falha ao registrar conferência óptica"
+    });
   }
 }

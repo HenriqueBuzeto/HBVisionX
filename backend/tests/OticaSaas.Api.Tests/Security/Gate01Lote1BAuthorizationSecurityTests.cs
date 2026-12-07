@@ -162,14 +162,10 @@ public sealed class Gate01Lote1BAuthorizationSecurityTests
     }
 
     [Fact]
-    public void Architecture_InventoryFixMigration_MustNotAllowAnonymous()
+    public void Architecture_InventoryFixMigration_MustBeRemovedFromOperationalHttpSurface()
     {
-        var method = typeof(InventoryController).GetMethod(nameof(InventoryController.FixMigration));
-        method.Should().NotBeNull();
-        method!.GetCustomAttributes<AllowAnonymousAttribute>(inherit: true).Should().BeEmpty();
-        method.GetCustomAttributes<RequirePermissionAttribute>(inherit: true)
-            .Select(a => a.PermissionCode)
-            .Should().Contain(Permissions.Stock.AdjustmentCreate);
+        var method = typeof(InventoryController).GetMethod("FixMigration");
+        method.Should().BeNull("historical SQL maintenance routine must not be exposed on the operational HTTP API");
     }
 
     [Fact]

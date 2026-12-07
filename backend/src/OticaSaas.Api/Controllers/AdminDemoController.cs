@@ -11,6 +11,7 @@ namespace OticaSaas.Api.Controllers;
 
 [ApiController]
 [Route("admin/demo")]
+[Route("api/admin/demo")]
 public sealed class AdminDemoController : ControllerBase
 {
     private readonly DemoDataService _demo;

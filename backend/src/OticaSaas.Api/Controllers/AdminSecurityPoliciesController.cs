@@ -11,6 +11,7 @@ namespace OticaSaas.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("admin/security-policies")]
+[Route("api/admin/security-policies")]
 public sealed class AdminSecurityPoliciesController : ControllerBase
 {
     private readonly AppDbContext _dbContext;

@@ -8,6 +8,7 @@ namespace OticaSaas.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("admin/runtime")]
+[Route("api/admin/runtime")]
 public sealed class AdminController : ControllerBase
 {
     private readonly AppDbContext _dbContext;

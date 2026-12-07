@@ -16,6 +16,7 @@ namespace OticaSaas.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("admin/permission-changes")]
+[Route("api/admin/permission-changes")]
 public sealed class AdminPermissionChangesController : ControllerBase
 {
     private readonly AppDbContext _dbContext;

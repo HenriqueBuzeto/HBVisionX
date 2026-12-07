@@ -1,7 +1,4 @@
 import { jsonAction, jsonBackendError, jsonData } from "@/app/api/_proxy/responseNormalization";
-import { parseAuthFromHeaders, requirePermission } from "@/app/api/_registry/authz";
-import { enrichAuthWithAccess } from "@/app/api/_access/enrichAuth";
-import { getUserProfiles, setUserProfiles, writeAuditEvent } from "@/app/api/_access/storage";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
 
 export async function GET(request: Request, context: { params: Promise<{ userId: string }> }) {
@@ -31,27 +28,14 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
               };
         return jsonData(normalized);
       }
-      if (res.status !== 404) {
-        return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar perfis do usuÃ¡rio" });
-      }
-    } catch {
-      // fallback to legacy implementation
-    }
-
-    const rawAuth = parseAuthFromHeaders(request.headers);
-    const auth = await enrichAuthWithAccess(rawAuth);
-
-    const decision = requirePermission(auth, "admin.users.manage");
-    if (!decision.allowed) {
+      return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar perfis do usuÃ¡rio" });
+        } catch (err: any) {
       return jsonBackendError({
-        res: new Response(null, { status: 403, statusText: "Forbidden" }),
-        payload: { message: decision.reason, code: "forbidden" },
-        defaultMessage: "Acesso negado"
+        res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+        payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+        defaultMessage: "Falha ao comunicar com o servidor"
       });
     }
-
-    const current = await getUserProfiles(params.userId);
-    return jsonData(current);
   } catch (err: any) {
     return jsonBackendError({
       res: new Response(null, { status: 400, statusText: "Bad Request" }),
@@ -90,49 +74,14 @@ export async function PUT(request: Request, context: { params: Promise<{ userId:
               };
         return jsonAction(normalized);
       }
-      if (res.status !== 404) {
-        return jsonBackendError({ res, payload, defaultMessage: "Falha ao atualizar perfis do usuÃ¡rio" });
-      }
-    } catch {
-      // fallback to legacy implementation
-    }
-
-    const rawAuth = parseAuthFromHeaders(request.headers);
-    const auth = await enrichAuthWithAccess(rawAuth);
-
-    const decision = requirePermission(auth, "admin.users.manage");
-    if (!decision.allowed) {
+      return jsonBackendError({ res, payload, defaultMessage: "Falha ao atualizar perfis do usuÃ¡rio" });
+        } catch (err: any) {
       return jsonBackendError({
-        res: new Response(null, { status: 403, statusText: "Forbidden" }),
-        payload: { message: decision.reason, code: "forbidden" },
-        defaultMessage: "Acesso negado"
+        res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+        payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+        defaultMessage: "Falha ao comunicar com o servidor"
       });
     }
-
-    const legacyBody = (body ?? {}) as { profileIds?: unknown };
-    const profileIds = Array.isArray(legacyBody.profileIds)
-      ? legacyBody.profileIds.filter((v) => typeof v === "string")
-      : [];
-
-    const before = await getUserProfiles(params.userId);
-    const next = await setUserProfiles({ userId: params.userId, profileIds, updatedBy: auth.name });
-
-    await writeAuditEvent({
-      userId: auth.userId,
-      userName: auth.name,
-      role: auth.role,
-      branchId: auth.branchId,
-      action: "USER_PROFILES_SET",
-      module: "admin",
-      entity: "user_profiles",
-      recordId: params.userId,
-      result: "allowed",
-      before,
-      after: next,
-      message: `Perfis do usuÃ¡rio atualizados: ${params.userId}`
-    });
-
-    return jsonAction(next);
   } catch (err: any) {
     return jsonBackendError({
       res: new Response(null, { status: 400, statusText: "Bad Request" }),

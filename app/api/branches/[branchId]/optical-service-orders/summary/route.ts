@@ -1,28 +1,27 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
+import { jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000';
-
-export async function GET(request: NextRequest, context: { params: Promise<{ branchId: string }> }) {
-  const params = await context.params;
-  const authHeader = request.headers.get('authorization');
-
+export async function GET(request: Request, context: { params: Promise<{ branchId: string }> }) {
   try {
-    const res = await fetch(
-      `${BACKEND_URL}/api/v1/branches/${params.branchId}/optical-service-orders/summary`,
-      {
-        headers: {
-          'Content-Type': 'application/json',
-          ...(authHeader ? { Authorization: authHeader } : {}),
-        },
-      }
-    );
-
-    const data = await res.json();
-    return NextResponse.json(data, { status: res.status });
-  } catch (error) {
-    return NextResponse.json(
-      { code: 'PROXY_ERROR', message: 'Erro ao carregar resumo de ordens de serviÃ§o.' },
-      { status: 502 }
-    );
+    const params = await context.params;
+    const url = new URL(request.url);
+    const query = new URLSearchParams(url.searchParams);
+    const { res, payload } = await fetchBackendJson({
+      path: `/api/v1/branches/${encodeURIComponent(params.branchId)}/optical-service-orders/summary`,
+      method: "GET",
+      query,
+      requestHeaders: request.headers
+    });
+    if (res.ok) {
+      return NextResponse.json(payload ?? {}, { status: res.status });
+    }
+    return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar resumo de ordens de serviço ópticas" });
+  } catch (err: any) {
+    return jsonBackendError({
+      res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+      payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+      defaultMessage: "Falha ao carregar resumo de ordens de serviço ópticas"
+    });
   }
 }

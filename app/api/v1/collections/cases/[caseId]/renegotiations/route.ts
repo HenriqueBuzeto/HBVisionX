@@ -1,30 +1,29 @@
 import { NextResponse } from "next/server";
+import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
+import { jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 
 export async function POST(request: Request, context: { params: Promise<{ caseId: string }> }) {
-  const params = await context.params;
-  const body = await request.json();
-  const backendUrl = `http://localhost:5000/api/v1/collections/cases/${params.caseId}/renegotiations`;
-
   try {
-    const res = await fetch(backendUrl, {
+    const params = await context.params;
+    const url = new URL(request.url);
+    const query = new URLSearchParams(url.searchParams);
+    const body = await request.json().catch(() => undefined);
+    const { res, payload } = await fetchBackendJson({
+      path: `/api/v1/collections/cases/${encodeURIComponent(params.caseId)}/renegotiations`,
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
+      query,
+      body,
+      requestHeaders: request.headers
     });
     if (res.ok) {
-      const data = await res.json();
-      return NextResponse.json(data);
+      return NextResponse.json(payload ?? {}, { status: res.status });
     }
-  } catch (err) {
-    // Fallback Mock
+    return jsonBackendError({ res, payload, defaultMessage: "Falha ao processar renegociação" });
+  } catch (err: any) {
+    return jsonBackendError({
+      res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+      payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+      defaultMessage: "Falha ao processar renegociação"
+    });
   }
-
-  return NextResponse.json({
-    id: "reneg-agreement-mock-12345",
-    tenantId: body.tenantId,
-    customerId: body.customerId,
-    collectionCaseId: params.caseId,
-    negotiatedTotal: 2700,
-    status: "PENDING_APPROVAL"
-  });
 }

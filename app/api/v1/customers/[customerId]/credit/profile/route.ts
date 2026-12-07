@@ -1,34 +1,27 @@
 import { NextResponse } from "next/server";
+import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
+import { jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 
 export async function GET(request: Request, context: { params: Promise<{ customerId: string }> }) {
-  const params = await context.params;
-  const { searchParams } = new URL(request.url);
-  const tenantId = searchParams.get("tenantId") || "a1b2c3d4-e5f6-7890-1234-567890abcdef";
-  const customerId = params.customerId;
-
-  const backendUrl = `http://localhost:5000/api/v1/customers/${customerId}/credit/profile?tenantId=${tenantId}`;
-
   try {
-    const res = await fetch(backendUrl, { cache: "no-store" });
+    const params = await context.params;
+    const url = new URL(request.url);
+    const query = new URLSearchParams(url.searchParams);
+    const { res, payload } = await fetchBackendJson({
+      path: `/api/v1/customers/${encodeURIComponent(params.customerId)}/credit/profile`,
+      method: "GET",
+      query,
+      requestHeaders: request.headers
+    });
     if (res.ok) {
-      const data = await res.json();
-      return NextResponse.json(data);
+      return NextResponse.json(payload ?? {}, { status: res.status });
     }
-  } catch (err) {
-    // Fallback Mock em dev
+    return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar perfil de crédito" });
+  } catch (err: any) {
+    return jsonBackendError({
+      res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+      payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+      defaultMessage: "Falha ao carregar perfil de crédito"
+    });
   }
-
-  return NextResponse.json({
-    tenantId,
-    customerId,
-    approvedCreditLimit: 5000,
-    currentExposure: 1800,
-    reservedExposure: 500,
-    availableCredit: 2700,
-    score: 742,
-    modelVersion: "v1.0-FINANCIAL-DETERMINISTIC",
-    riskClass: "LOW",
-    status: "ACTIVE",
-    lastEvaluatedAt: new Date().toISOString()
-  });
 }

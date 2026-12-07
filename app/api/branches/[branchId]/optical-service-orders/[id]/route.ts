@@ -1,42 +1,53 @@
-import { NextResponse } from 'next/server';
-import { fetchBackendJson } from '@/app/api/_proxy/backendFetch';
-
-export const runtime = 'nodejs';
+import { NextResponse } from "next/server";
+import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
+import { jsonBackendError } from "@/app/api/_proxy/responseNormalization";
 
 export async function GET(request: Request, context: { params: Promise<{ branchId: string; id: string }> }) {
-  const params = await context.params;
   try {
+    const params = await context.params;
     const url = new URL(request.url);
-    const backendPath = `/api/v1/branches/${params.branchId}/optical-service-orders/${params.id}`;
-
+    const query = new URLSearchParams(url.searchParams);
     const { res, payload } = await fetchBackendJson({
-      path: backendPath,
-      method: 'GET',
-      requestHeaders: request.headers,
-      query: url.searchParams,
+      path: `/api/v1/branches/${encodeURIComponent(params.branchId)}/optical-service-orders/${encodeURIComponent(params.id)}`,
+      method: "GET",
+      query,
+      requestHeaders: request.headers
     });
-    return NextResponse.json(payload ?? null, { status: res.status });
+    if (res.ok) {
+      return NextResponse.json(payload ?? {}, { status: res.status });
+    }
+    return jsonBackendError({ res, payload, defaultMessage: "Falha ao consultar ordem de serviço óptica" });
   } catch (err: any) {
-    return NextResponse.json({ message: err?.message ?? 'Erro interno no servidor proxy' }, { status: 500 });
+    return jsonBackendError({
+      res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+      payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+      defaultMessage: "Falha ao consultar ordem de serviço óptica"
+    });
   }
 }
 
 export async function PUT(request: Request, context: { params: Promise<{ branchId: string; id: string }> }) {
-  const params = await context.params;
   try {
+    const params = await context.params;
     const url = new URL(request.url);
-    const body = await request.json().catch(() => ({}));
-    const backendPath = `/api/v1/branches/${params.branchId}/optical-service-orders/${params.id}`;
-
+    const query = new URLSearchParams(url.searchParams);
+    const body = await request.json().catch(() => undefined);
     const { res, payload } = await fetchBackendJson({
-      path: backendPath,
-      method: 'PUT',
-      requestHeaders: request.headers,
-      query: url.searchParams,
+      path: `/api/v1/branches/${encodeURIComponent(params.branchId)}/optical-service-orders/${encodeURIComponent(params.id)}`,
+      method: "PUT",
+      query,
       body,
+      requestHeaders: request.headers
     });
-    return NextResponse.json(payload ?? null, { status: res.status });
+    if (res.ok) {
+      return NextResponse.json(payload ?? {}, { status: res.status });
+    }
+    return jsonBackendError({ res, payload, defaultMessage: "Falha ao consultar ordem de serviço óptica" });
   } catch (err: any) {
-    return NextResponse.json({ message: err?.message ?? 'Erro interno no servidor proxy' }, { status: 500 });
+    return jsonBackendError({
+      res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+      payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+      defaultMessage: "Falha ao consultar ordem de serviço óptica"
+    });
   }
 }

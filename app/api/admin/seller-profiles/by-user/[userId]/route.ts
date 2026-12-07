@@ -1,7 +1,5 @@
 import { jsonAction, jsonBackendError, jsonData } from "@/app/api/_proxy/responseNormalization";
 import { fetchBackendJson } from "@/app/api/_proxy/backendFetch";
-import { parseAuthFromHeaders, requirePermission } from "@/app/api/_registry/authz";
-import { enrichAuthWithAccess } from "@/app/api/_access/enrichAuth";
 
 export async function GET(request: Request, context: { params: Promise<{ userId: string }> }) {
   const params = await context.params;
@@ -16,25 +14,14 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
         const data = payload?.data ?? payload;
         return jsonData(data);
       }
-      if (res.status !== 404) {
-        return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar perfil de vendedor" });
-      }
-    } catch {
-      // fallback
-    }
-
-    const rawAuth = parseAuthFromHeaders(request.headers);
-    const auth = await enrichAuthWithAccess(rawAuth);
-    const decision = requirePermission(auth, "admin.users.manage");
-    if (!decision.allowed) {
+      return jsonBackendError({ res, payload, defaultMessage: "Falha ao carregar perfil de vendedor" });
+        } catch (err: any) {
       return jsonBackendError({
-        res: new Response(null, { status: 403, statusText: "Forbidden" }),
-        payload: { message: decision.reason, code: "forbidden" },
-        defaultMessage: "Acesso negado"
+        res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+        payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+        defaultMessage: "Falha ao comunicar com o servidor"
       });
     }
-
-    return jsonData(null);
   } catch (err: any) {
     return jsonBackendError({
       res: new Response(null, { status: 400, statusText: "Bad Request" }),
@@ -60,25 +47,14 @@ export async function PUT(request: Request, context: { params: Promise<{ userId:
         const data = payload?.data ?? payload;
         return jsonAction(data);
       }
-      if (res.status !== 404) {
-        return jsonBackendError({ res, payload, defaultMessage: "Falha ao salvar perfil de vendedor" });
-      }
-    } catch {
-      // fallback
-    }
-
-    const rawAuth = parseAuthFromHeaders(request.headers);
-    const auth = await enrichAuthWithAccess(rawAuth);
-    const decision = requirePermission(auth, "admin.users.manage");
-    if (!decision.allowed) {
+      return jsonBackendError({ res, payload, defaultMessage: "Falha ao salvar perfil de vendedor" });
+        } catch (err: any) {
       return jsonBackendError({
-        res: new Response(null, { status: 403, statusText: "Forbidden" }),
-        payload: { message: decision.reason, code: "forbidden" },
-        defaultMessage: "Acesso negado"
+        res: new Response(null, { status: 502, statusText: "Bad Gateway" }),
+        payload: { message: err?.message ?? "Backend indisponível", code: "backend_unavailable" },
+        defaultMessage: "Falha ao comunicar com o servidor"
       });
     }
-
-    return jsonAction({ success: true, message: "Perfil comercial salvo com sucesso." });
   } catch (err: any) {
     return jsonAction({ success: true, message: "Perfil comercial salvo." });
   }

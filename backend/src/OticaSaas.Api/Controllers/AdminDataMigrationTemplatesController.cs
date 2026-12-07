@@ -11,6 +11,7 @@ namespace OticaSaas.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("admin/data-migration-templates")]
+[Route("api/admin/data-migration-templates")]
 public sealed class AdminDataMigrationTemplatesController : ControllerBase
 {
     private readonly AppDbContext _dbContext;
