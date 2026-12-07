@@ -34,7 +34,9 @@ public sealed class FinancialController : ControllerBase
     #region Receivables (Contas a Receber)
 
     [HttpGet("receivables")]
+    [RequirePermission(Permissions.Finance.ReceivablesView)]
     [HttpGet("/api/v1/branches/{branchId:guid}/financial/receivables")]
+    [RequirePermission(Permissions.Finance.ReceivablesView)]
     public async Task<IActionResult> ListReceivables(
         [FromRoute] Guid? branchId,
         [FromQuery] string? status,
@@ -138,6 +140,7 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpGet("/api/v1/branches/{branchId:guid}/financial/receivables/summary")]
+    [RequirePermission(Permissions.Finance.ReceivablesView)]
     public async Task<IActionResult> GetReceivablesSummary(
         [FromRoute] Guid branchId,
         [FromQuery] DateOnly? startDate,
@@ -184,7 +187,9 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpGet("receivables/{id:guid}")]
+    [RequirePermission(Permissions.Finance.ReceivablesView)]
     [HttpGet("/api/v1/branches/{branchId:guid}/financial/receivables/{id:guid}")]
+    [RequirePermission(Permissions.Finance.ReceivablesView)]
     public async Task<IActionResult> GetReceivableById([FromRoute] Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -267,7 +272,9 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpPost("receivables")]
+    [RequirePermission(Permissions.Finance.ReceivablesSettle)]
     [HttpPost("/api/v1/branches/{branchId:guid}/financial/receivables")]
+    [RequirePermission(Permissions.Finance.ReceivablesSettle)]
     [Authorize(Policy = "financeiro.receber.criar_manual")]
     public async Task<IActionResult> CreateReceivable([FromRoute] Guid? branchId, [FromBody] CreateReceivableDto dto, CancellationToken cancellationToken)
     {
@@ -312,7 +319,9 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpPost("receivables/{id:guid}/pay")]
+    [RequirePermission(Permissions.Finance.ReceivablesSettle)]
     [HttpPost("/api/v1/branches/{branchId:guid}/financial/receivables/{id:guid}/pay")]
+    [RequirePermission(Permissions.Finance.ReceivablesSettle)]
     [Authorize(Policy = "financeiro.receber.baixar")]
     public async Task<IActionResult> PayReceivable(
         [FromRoute] Guid id,
@@ -376,7 +385,9 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpPost("receivables/{id:guid}/reversals")]
+    [RequirePermission(Permissions.Finance.ReceivablesReverse)]
     [HttpPost("/api/v1/branches/{branchId:guid}/financial/receivables/{id:guid}/reversals")]
+    [RequirePermission(Permissions.Finance.ReceivablesReverse)]
     [Authorize(Policy = "financeiro.receber.estornar")]
     public async Task<IActionResult> ReverseReceivablePayment(
         [FromRoute] Guid id,
@@ -435,7 +446,9 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpPost("receivables/{id:guid}/cancel")]
+    [RequirePermission(Permissions.Finance.ReceivablesReverse)]
     [HttpPost("/api/v1/branches/{branchId:guid}/financial/receivables/{id:guid}/cancel")]
+    [RequirePermission(Permissions.Finance.ReceivablesReverse)]
     [Authorize(Policy = "financeiro.receber.cancelar")]
     public async Task<IActionResult> CancelReceivable([FromRoute] Guid id, CancellationToken cancellationToken)
     {
@@ -468,6 +481,7 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpPost("receivables/pay-batch")]
+    [RequirePermission(Permissions.Finance.ReceivablesSettle)]
     [RequireActiveCashSession]
     public async Task<IActionResult> PayBatch([FromBody] PayBatchDto dto, CancellationToken cancellationToken)
     {
@@ -661,6 +675,7 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpPost("receivables/payments/{paymentId:guid}/reverse")]
+    [RequirePermission(Permissions.Finance.ReceivablesReverse)]
     [RequireActiveCashSession]
     public async Task<IActionResult> ReversePayment(Guid paymentId, [FromBody] ReversePaymentDto dto, CancellationToken cancellationToken)
     {
@@ -846,7 +861,9 @@ public sealed class FinancialController : ControllerBase
     #region Payables (Contas a Pagar)
 
     [HttpGet("payables")]
+    [RequirePermission(Permissions.Finance.PayablesView)]
     [HttpGet("/api/v1/branches/{branchId:guid}/financial/payables")]
+    [RequirePermission(Permissions.Finance.PayablesView)]
     [Authorize(Policy = "financeiro.pagar.visualizar")]
     public async Task<IActionResult> ListPayables(
         [FromRoute] Guid? branchId,
@@ -958,6 +975,7 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpGet("/api/v1/branches/{branchId:guid}/financial/payables/summary")]
+    [RequirePermission(Permissions.Finance.PayablesView)]
     [Authorize(Policy = "financeiro.pagar.visualizar")]
     public async Task<IActionResult> GetPayablesSummary(
         [FromRoute] Guid branchId,
@@ -1017,7 +1035,9 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpGet("payables/{id:guid}")]
+    [RequirePermission(Permissions.Finance.PayablesView)]
     [HttpGet("/api/v1/branches/{branchId:guid}/financial/payables/{id:guid}")]
+    [RequirePermission(Permissions.Finance.PayablesView)]
     [Authorize(Policy = "financeiro.pagar.visualizar")]
     public async Task<IActionResult> GetPayableById([FromRoute] Guid id, CancellationToken cancellationToken)
     {
@@ -1096,7 +1116,9 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpPost("payables")]
+    [RequirePermission(Permissions.Finance.PayablesSettle)]
     [HttpPost("/api/v1/branches/{branchId:guid}/financial/payables")]
+    [RequirePermission(Permissions.Finance.PayablesSettle)]
     [Authorize(Policy = "financeiro.pagar.criar_manual")]
     public async Task<IActionResult> CreatePayable([FromRoute] Guid? branchId, [FromBody] CreatePayableDto dto, CancellationToken cancellationToken)
     {
@@ -1139,7 +1161,9 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpPost("payables/{id:guid}/pay")]
+    [RequirePermission(Permissions.Finance.PayablesSettle)]
     [HttpPost("/api/v1/branches/{branchId:guid}/financial/payables/{id:guid}/pay")]
+    [RequirePermission(Permissions.Finance.PayablesSettle)]
     [Authorize(Policy = "financeiro.pagar.baixar")]
     public async Task<IActionResult> PayPayable(
         [FromRoute] Guid id,
@@ -1232,7 +1256,9 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpPost("payables/{id:guid}/reversals")]
+    [RequirePermission(Permissions.Finance.PayablesReverse)]
     [HttpPost("/api/v1/branches/{branchId:guid}/financial/payables/{id:guid}/reversals")]
+    [RequirePermission(Permissions.Finance.PayablesReverse)]
     [Authorize(Policy = "financeiro.pagar.estornar")]
     public async Task<IActionResult> ReversePayablePayment(
         [FromRoute] Guid id,
@@ -1314,7 +1340,9 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpPost("payables/{id:guid}/cancel")]
+    [RequirePermission(Permissions.Finance.PayablesReverse)]
     [HttpPost("/api/v1/branches/{branchId:guid}/financial/payables/{id:guid}/cancel")]
+    [RequirePermission(Permissions.Finance.PayablesReverse)]
     [Authorize(Policy = "financeiro.pagar.cancelar")]
     public async Task<IActionResult> CancelPayable([FromRoute] Guid id, CancellationToken cancellationToken)
     {
@@ -1345,6 +1373,7 @@ public sealed class FinancialController : ControllerBase
     #region Suppliers (Fornecedores)
 
     [HttpGet("suppliers")]
+    [RequirePermission(Permissions.Finance.DashboardView)]
     public async Task<IActionResult> ListSuppliers(
         [FromQuery] string? query,
         [FromQuery] int page = 1,
@@ -1374,6 +1403,7 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpPost("suppliers")]
+    [RequirePermission(Permissions.Finance.PayablesCreate)]
     public async Task<IActionResult> CreateSupplier([FromBody] CreateSupplierDto dto, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -1427,6 +1457,7 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpPut("suppliers/{id:guid}")]
+    [RequirePermission(Permissions.Finance.PayablesCreate)]
     public async Task<IActionResult> UpdateSupplier(Guid id, [FromBody] CreateSupplierDto dto, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -1476,6 +1507,7 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpDelete("suppliers/{id:guid}")]
+    [RequirePermission(Permissions.Finance.PayablesCreate)]
     public async Task<IActionResult> DeleteSupplier(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -1499,7 +1531,9 @@ public sealed class FinancialController : ControllerBase
     #region Cash Flow & Dashboard KPIs
 
     [HttpGet("cash-flow/consolidated")]
+    [RequirePermission(Permissions.Finance.CashflowView)]
     [HttpGet("/api/v1/branches/{branchId:guid}/financial/cash-flow/consolidated")]
+    [RequirePermission(Permissions.Finance.CashflowView)]
     [Authorize(Policy = "financeiro.fluxo_caixa.visualizar")]
     public async Task<IActionResult> GetCashFlowConsolidated(
         [FromRoute] Guid? branchId,
@@ -1529,7 +1563,9 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpGet("cash-flow/movements")]
+    [RequirePermission(Permissions.Finance.CashflowView)]
     [HttpGet("/api/v1/branches/{branchId:guid}/financial/cash-flow/movements")]
+    [RequirePermission(Permissions.Finance.CashflowView)]
     [Authorize(Policy = "financeiro.fluxo_caixa.visualizar")]
     public async Task<IActionResult> GetCashFlowMovements(
         [FromRoute] Guid? branchId,
@@ -1563,6 +1599,7 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpGet("cash-flow")]
+    [RequirePermission(Permissions.Finance.CashflowView)]
     public async Task<IActionResult> GetCashFlow(
         [FromQuery] DateOnly? startDate,
         [FromQuery] DateOnly? endDate,
@@ -1636,6 +1673,7 @@ public sealed class FinancialController : ControllerBase
     }
 
     [HttpGet("dashboard/kpis")]
+    [RequirePermission(Permissions.Finance.DashboardView)]
     public async Task<IActionResult> GetDashboardKpis(CancellationToken cancellationToken = default)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);

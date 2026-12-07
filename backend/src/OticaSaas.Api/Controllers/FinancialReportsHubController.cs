@@ -150,6 +150,7 @@ public sealed class FinancialReportsHubController : ControllerBase
 
     #region 1. Aging de Contas a Receber
     [HttpGet("aging-receivables")]
+    [RequirePermission(Permissions.Reports.FinancialView)]
     public async Task<IActionResult> GetAgingReceivables(
         [FromQuery] Guid? branchId,
         [FromQuery] DateOnly? startDate,
@@ -172,6 +173,7 @@ public sealed class FinancialReportsHubController : ControllerBase
     }
 
     [HttpGet("aging-receivables/export")]
+    [RequirePermission(Permissions.Reports.FinancialExport)]
     public async Task<IActionResult> ExportAgingReceivables(
         [FromQuery] string format,
         [FromQuery] Guid? branchId,
@@ -217,6 +219,7 @@ public sealed class FinancialReportsHubController : ControllerBase
 
     #region 2. Aging de Contas a Pagar
     [HttpGet("aging-payables")]
+    [RequirePermission(Permissions.Reports.FinancialView)]
     public async Task<IActionResult> GetAgingPayables(
         [FromQuery] Guid? branchId,
         [FromQuery] DateOnly? startDate,
@@ -239,6 +242,7 @@ public sealed class FinancialReportsHubController : ControllerBase
     }
 
     [HttpGet("aging-payables/export")]
+    [RequirePermission(Permissions.Reports.FinancialExport)]
     public async Task<IActionResult> ExportAgingPayables(
         [FromQuery] string format,
         [FromQuery] Guid? branchId,
@@ -284,6 +288,7 @@ public sealed class FinancialReportsHubController : ControllerBase
 
     #region 3. Fluxo de Caixa
     [HttpGet("cash-flow")]
+    [RequirePermission(Permissions.Reports.FinancialView)]
     public async Task<IActionResult> GetCashFlow(
         [FromQuery] Guid? branchId,
         [FromQuery] DateOnly? startDate,
@@ -304,6 +309,7 @@ public sealed class FinancialReportsHubController : ControllerBase
     }
 
     [HttpGet("cash-flow/export")]
+    [RequirePermission(Permissions.Reports.FinancialExport)]
     public async Task<IActionResult> ExportCashFlow(
         [FromQuery] string format,
         [FromQuery] Guid? branchId,
@@ -347,6 +353,7 @@ public sealed class FinancialReportsHubController : ControllerBase
 
     #region 4. DRE Gerencial
     [HttpGet("dre")]
+    [RequirePermission(Permissions.Reports.FinancialView)]
     public async Task<IActionResult> GetDre(
         [FromQuery] Guid? branchId,
         [FromQuery] DateOnly? startDate,
@@ -364,6 +371,7 @@ public sealed class FinancialReportsHubController : ControllerBase
     }
 
     [HttpGet("dre/export")]
+    [RequirePermission(Permissions.Reports.FinancialExport)]
     public async Task<IActionResult> ExportDre(
         [FromQuery] string format,
         [FromQuery] Guid? branchId,
@@ -406,6 +414,7 @@ public sealed class FinancialReportsHubController : ControllerBase
 
     #region 5. Produção Comercial & Comissões
     [HttpGet("commissions")]
+    [RequirePermission(Permissions.Reports.FinancialView)]
     public async Task<IActionResult> GetCommissions(
         [FromQuery] Guid? branchId,
         [FromQuery] DateOnly? startDate,
@@ -427,6 +436,7 @@ public sealed class FinancialReportsHubController : ControllerBase
     }
 
     [HttpGet("commissions/export")]
+    [RequirePermission(Permissions.Reports.FinancialExport)]
     public async Task<IActionResult> ExportCommissions(
         [FromQuery] string format,
         [FromQuery] Guid? branchId,
@@ -471,6 +481,7 @@ public sealed class FinancialReportsHubController : ControllerBase
 
     #region 6. Rentabilidade de Vendas & Produtos (CPV Histórico)
     [HttpGet("profitability")]
+    [RequirePermission(Permissions.Reports.FinancialView)]
     public async Task<IActionResult> GetProfitability(
         [FromQuery] Guid? branchId,
         [FromQuery] DateOnly? startDate,
@@ -492,6 +503,7 @@ public sealed class FinancialReportsHubController : ControllerBase
     }
 
     [HttpGet("profitability/export")]
+    [RequirePermission(Permissions.Reports.FinancialExport)]
     public async Task<IActionResult> ExportProfitability(
         [FromQuery] string format,
         [FromQuery] Guid? branchId,
@@ -536,6 +548,7 @@ public sealed class FinancialReportsHubController : ControllerBase
 
     #region 7. Conciliação de Cartões
     [HttpGet("card-reconciliation")]
+    [RequirePermission(Permissions.Reports.FinancialView)]
     public async Task<IActionResult> GetCardReconciliation(
         [FromQuery] Guid? branchId,
         [FromQuery] DateOnly? startDate,
@@ -557,6 +570,7 @@ public sealed class FinancialReportsHubController : ControllerBase
     }
 
     [HttpGet("card-reconciliation/export")]
+    [RequirePermission(Permissions.Reports.FinancialExport)]
     public async Task<IActionResult> ExportCardReconciliation(
         [FromQuery] string format,
         [FromQuery] Guid? branchId,

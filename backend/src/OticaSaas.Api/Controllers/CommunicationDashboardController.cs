@@ -10,6 +10,8 @@ using OticaSaas.Application.Services.Communication;
 using OticaSaas.Domain.Entities;
 using OticaSaas.Infrastructure.Persistence;
 
+using OticaSaas.Api.Security;
+
 namespace OticaSaas.Api.Controllers;
 
 [ApiController]
@@ -41,6 +43,7 @@ public sealed class CommunicationDashboardController : ControllerBase
     }
 
     [HttpGet("dashboard/metrics")]
+    [RequirePermission(Permissions.Customers.View)]
     public async Task<IActionResult> GetMetrics(CancellationToken cancellationToken)
     {
         var tenantId = GetTenantId();
@@ -60,6 +63,7 @@ public sealed class CommunicationDashboardController : ControllerBase
     }
 
     [HttpGet("messages")]
+    [RequirePermission(Permissions.Customers.View)]
     public async Task<IActionResult> GetMessages(
         [FromQuery] string? channel,
         [FromQuery] string? status,
@@ -97,6 +101,7 @@ public sealed class CommunicationDashboardController : ControllerBase
     }
 
     [HttpGet("dlq")]
+    [RequirePermission(Permissions.Customers.View)]
     public async Task<IActionResult> GetDlq(CancellationToken cancellationToken)
     {
         var tenantId = GetTenantId();
@@ -111,6 +116,7 @@ public sealed class CommunicationDashboardController : ControllerBase
     }
 
     [HttpPost("dlq/{id}/reprocess")]
+    [RequirePermission(Permissions.Customers.Edit)]
     public async Task<IActionResult> ReprocessDlq(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = GetTenantId();
@@ -168,6 +174,7 @@ public sealed class CommunicationDashboardController : ControllerBase
     }
 
     [HttpPost("dlq/{id}/ignore")]
+    [RequirePermission(Permissions.Customers.Edit)]
     public async Task<IActionResult> IgnoreDlq(Guid id, [FromBody] IgnoreDlqRequest request, CancellationToken cancellationToken)
     {
         var tenantId = GetTenantId();
@@ -190,6 +197,7 @@ public sealed class CommunicationDashboardController : ControllerBase
     }
 
     [HttpGet("providers/health")]
+    [RequirePermission(Permissions.Customers.View)]
     public async Task<IActionResult> GetProvidersHealth(CancellationToken cancellationToken)
     {
         var statuses = await _dbContext.ProviderHealthStatuses
@@ -200,6 +208,7 @@ public sealed class CommunicationDashboardController : ControllerBase
     }
 
     [HttpPost("providers/health-check")]
+    [RequirePermission(Permissions.Customers.Edit)]
     public async Task<IActionResult> RunProvidersHealthCheck(CancellationToken cancellationToken)
     {
         var results = new List<ProviderHealthStatus>();

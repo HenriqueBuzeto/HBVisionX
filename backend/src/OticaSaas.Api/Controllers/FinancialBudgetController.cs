@@ -12,12 +12,39 @@ using OticaSaas.Domain.Entities;
 using OticaSaas.Domain.Entities.Enums;
 using OticaSaas.Infrastructure.Persistence;
 
+using OticaSaas.Api.Security;
+using OticaSaas.Api.Security.Scopes;
+
 namespace OticaSaas.Api.Controllers;
 
 [ApiController]
 [Authorize]
 public class FinancialBudgetController : ControllerBase
 {
+    private async Task<(IActionResult? Denied, Guid TenantId)> ResolveAndValidateScopeAsync(Guid requestedTenantId, Guid? branchId, CancellationToken ct)
+    {
+        if (User?.Identity?.IsAuthenticated == true)
+        {
+            var authTenant = TenantUserResolver.GetTenantId(User, Request.Headers);
+            if (requestedTenantId != Guid.Empty && requestedTenantId != authTenant)
+                return (Forbid(), Guid.Empty);
+            if (branchId.HasValue)
+            {
+                var branchAccess = HttpContext?.RequestServices?.GetService(typeof(IBranchAccessService)) as IBranchAccessService;
+                if (branchAccess != null)
+                {
+                    var actor = TenantUserResolver.GetUserId(User);
+                    if (!await branchAccess.IsBranchAllowedAsync(authTenant, actor, branchId.Value, ct))
+                        return (Forbid(), Guid.Empty);
+                }
+            }
+            return (null, authTenant);
+        }
+        if (requestedTenantId == Guid.Empty)
+            return (BadRequest("TenantId é obrigatório."), Guid.Empty);
+        return (null, requestedTenantId);
+    }
+
     private readonly AppDbContext _context;
     private readonly FinancialBudgetEngineService _engineService;
 
@@ -32,11 +59,14 @@ public class FinancialBudgetController : ControllerBase
     /// Cria um novo Orçamento e a sua Revisão Inicial #1 (DRAFT)
     /// </summary>
     [HttpPost("api/v1/branches/{branchId}/financial/budgets")]
+    [RequirePermission(Permissions.Finance.PeriodCloseManage)]
     public async Task<IActionResult> CreateBudget(
         [FromRoute] Guid branchId,
         [FromBody] CreateBudgetRequestDto dto,
         CancellationToken cancellationToken)
     {
+        var (scopeDenied, _) = await ResolveAndValidateScopeAsync(dto.TenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
         if (dto == null) return BadRequest("Request payload is required.");
 
         var existingBudget = await _context.Set<FinancialBudget>()
@@ -99,12 +129,16 @@ public class FinancialBudgetController : ControllerBase
     /// Lista orçamentos da filial
     /// </summary>
     [HttpGet("api/v1/branches/{branchId}/financial/budgets")]
+    [RequirePermission(Permissions.Finance.DashboardView)]
     public async Task<IActionResult> ListBranchBudgets(
         [FromRoute] Guid branchId,
         [FromQuery] Guid tenantId,
         [FromQuery] int? fiscalYear,
         CancellationToken cancellationToken)
     {
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
         var query = _context.Set<FinancialBudget>()
             .Include(b => b.Revisions)
             .ThenInclude(r => r.Lines)
@@ -124,12 +158,16 @@ public class FinancialBudgetController : ControllerBase
     /// Consulta orçamentos corporativos consolidados (BranchId = null) - Protegido por RBAC
     /// </summary>
     [HttpGet("api/v1/financial/budgets/corporate")]
+    [RequirePermission(Permissions.Finance.DashboardView)]
 
     public async Task<IActionResult> ListCorporateBudgets(
         [FromQuery] Guid tenantId,
         [FromQuery] int? fiscalYear,
         CancellationToken cancellationToken)
     {
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, null, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
         var query = _context.Set<FinancialBudget>()
             .Include(b => b.Revisions)
             .ThenInclude(r => r.Lines)
@@ -149,12 +187,16 @@ public class FinancialBudgetController : ControllerBase
     /// Detalhes do orçamento
     /// </summary>
     [HttpGet("api/v1/branches/{branchId}/financial/budgets/{budgetId}")]
+    [RequirePermission(Permissions.Finance.DashboardView)]
     public async Task<IActionResult> GetBudgetById(
         [FromRoute] Guid branchId,
         [FromRoute] Guid budgetId,
         [FromQuery] Guid tenantId,
         CancellationToken cancellationToken)
     {
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
         var budget = await _context.Set<FinancialBudget>()
             .Include(b => b.Revisions)
             .ThenInclude(r => r.Lines)
@@ -171,6 +213,7 @@ public class FinancialBudgetController : ControllerBase
     /// Comparativo real-time Budget vs Actual
     /// </summary>
     [HttpGet("api/v1/branches/{branchId}/financial/budgets/{budgetId}/vs-actual")]
+    [RequirePermission(Permissions.Finance.DashboardView)]
     public async Task<IActionResult> GetBudgetVsActual(
         [FromRoute] Guid branchId,
         [FromRoute] Guid budgetId,
@@ -182,6 +225,9 @@ public class FinancialBudgetController : ControllerBase
         [FromQuery] EvaluationBasis basis = EvaluationBasis.ACCRUED,
         CancellationToken cancellationToken = default)
     {
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
         var requestDto = new BudgetCalculationRequestDto(
             tenantId,
             branchId,
@@ -208,6 +254,7 @@ public class FinancialBudgetController : ControllerBase
     /// Submete a revisão para alçada de aprovação em transação atômica
     /// </summary>
     [HttpPost("api/v1/branches/{branchId}/financial/budgets/{budgetId}/revisions/{revisionId}/submit")]
+    [RequirePermission(Permissions.Finance.PeriodCloseManage)]
     public async Task<IActionResult> SubmitRevision(
         [FromRoute] Guid branchId,
         [FromRoute] Guid budgetId,

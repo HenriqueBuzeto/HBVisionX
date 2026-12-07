@@ -5,6 +5,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using OticaSaas.Api.Security;
 using OticaSaas.Infrastructure.Persistence;
 using OticaSaas.Infrastructure.Security;
 
@@ -12,7 +13,8 @@ namespace OticaSaas.Api.Controllers;
 
 [ApiController]
 [Route("api/admin/backup")]
-[Authorize(Roles = "administrador")]
+[Authorize]
+[RequirePermission(Permissions.Admin.BackupManage)]
 public class AdminBackupController : ControllerBase
 {
     private readonly AppDbContext _dbContext;

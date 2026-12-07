@@ -130,5 +130,20 @@ Todos os indicadores abaixo foram extraídos diretamente da árvore atual de có
 - **PermissionCatalog:** Paridade `154 / 154` restaurada adicionando `finance.dre.view_all_branches` em `features/admin/rbac/canonicalPermissions.ts`.
 - **Segurança de Configuração:** `DemoData__AdminKey` removido de `backend/src/OticaSaas.Api/Properties/launchSettings.json` (fail-closed confirmado em `DemoDataService.cs:201`).
 - **Regressão:** Backend `972/972` aprovados (`966` + `10/10` após correção de `Jwt:SigningKey` efêmera em ambiente `Testing` nos 2 testes E2E), TypeScript `0` erros, Vitest `117/117`.
-- **Status Gate 01:** **Em Execução** — Lote 1A concluído; Lotes `1B`, `1C` e `1D` pendentes.
-- **Placar atualizado da matriz (46 funcionalidades):** `A=1`, `B=19`, `C=10`, `D=16` (`P0=15`, `P1=25`, `P2=5`, `Resolvido=1`).
+- **Status Gate 01:** **Em Execução** — Lotes `1A` e `1B` concluídos; Lotes `1C` (Auth/BFF/prefixos/mocks) e `1D` (regressão consolidada e aceite definitivo) pendentes.
+- **Placar atualizado da matriz (46 funcionalidades):** `A=2`, `B=22`, `C=10`, `D=12` (`P0=11`, `P1=28`, `P2=5`, `Resolvido=2`).
+
+---
+
+## 5. Atualização — Gate 01 | Lote 1B (Concluído — GO)
+
+- **Auditoria efetiva de autorização (130 controllers / 777 endpoints):** Classificação real antes das correções: `280` protegidos corretamente, `370` `[Authorize]` sem permissão granular, `16` sem `[Authorize]`, `25` públicos legítimos, `61` administração de plataforma, `23` autenticação interna (portal/mobile cliente), `2` webhooks autenticados.
+- **Vulnerabilidades críticas corrigidas:**
+  - **Endpoints desprotegidos (`0` remanescentes):** `CustomerTagsController` (5), `InventoryController` (5 — incluindo remoção de `[AllowAnonymous]` em `fix-migration`), `AdminObservabilityController` (`[InternalAdminAuthorize]` em nível de classe).
+  - **Cross-Tenant / Cross-Branch IDOR fechados (5 controllers):** `CollectionController`, `CustomerClvController`, `FinancialBudgetController`, `FinancialForecastController` e `TreasuryLiquidityController` agora validam `TenantUserResolver` + `IBranchAccessService` em runtime (rejeitando `tenantId` ou `branchId` adulterado com `403 Forbid`).
+  - **Granular `[RequirePermission]` por ação (`+248` atributos em 17 controllers):** `FinancialController` (38), `AdminDataMigrationsController` (27), `OpticalServiceOrdersController` (26), `StockController` (42), `PurchaseOrdersController` (15), `FinancialReportsHubController` (14), `QuotesController` (11), `SupplierInvoicesController` (11), `CollectionController` (10), `BillingController` (9), `CustomerClvController` (9), `TreasuryLiquidityController` (7), `CommunicationDashboardController` (7), `FinancialBudgetController` (6), `FinancialForecastController` (6), `CustomerTagsController` (5), `InventoryController` (5).
+  - **Role hardcoding removido (3 staff controllers):** `AdminBackupController` (`Permissions.Admin.BackupManage`), `HardeningController` (`[InternalAdminAuthorize]`), `SystemHealthController` (`Permissions.Admin.Access`). Portal cliente (`CustomerPortalController`/`CustomerMobileController`) mantido em política separada `customer` (fora de staff RBAC).
+  - **Frontend:** `/admin-saas/:path*` adicionado ao matcher de `middleware.ts`.
+  - **`.gitleaks.toml`:** UTF-8 BOM removido + regra `asaas-api-token` reparada (espelhando `ac7a8cd`), validada com contraprova sintética (`leaks found: 1`) e scan limpo no staged diff (`no leaks found`).
+  - **Contraprova das 23 tabelas filhas:** `21` possuem FK explícita verificada; as `2` restantes (`migration_rollback_points`, `migration_table_mappings`) possuem `migration_project_id uuid NOT NULL` sem FK física no PostgreSQL — registradas no backlog de fechamento do Gate 01D junto com as diferenças residuais A/B do Lote 1A (`8` cols A-B, `103` cols B-A, `47` idx A-B, `16` idx B-A, `6` migrations históricas órfãs).
+  - **Testes arquiteturais e de segurança:** `Gate01Lote1BAuthorizationSecurityTests` (`8/8` aprovados), `PurchaseReconciliationApiQueryTests` (`10/10` aprovados), `Permission`+`Security` (`58/58` aprovados na rodada anterior), TypeScript (`0` erros), Vitest (`117/117`).

@@ -12,6 +12,9 @@ using OticaSaas.Domain.Entities;
 using OticaSaas.Domain.Entities.Enums;
 using OticaSaas.Infrastructure.Persistence;
 
+using OticaSaas.Api.Security;
+using OticaSaas.Api.Security.Scopes;
+
 namespace OticaSaas.Api.Controllers;
 
 [ApiController]
@@ -19,6 +22,30 @@ namespace OticaSaas.Api.Controllers;
 [Route("api/v1/collections")]
 public class CollectionController : ControllerBase
 {
+    private async Task<(IActionResult? Denied, Guid TenantId)> ResolveAndValidateScopeAsync(Guid requestedTenantId, Guid? branchId, CancellationToken ct)
+    {
+        if (User?.Identity?.IsAuthenticated == true)
+        {
+            var authTenant = TenantUserResolver.GetTenantId(User, Request.Headers);
+            if (requestedTenantId != Guid.Empty && requestedTenantId != authTenant)
+                return (Forbid(), Guid.Empty);
+            if (branchId.HasValue)
+            {
+                var branchAccess = HttpContext?.RequestServices?.GetService(typeof(IBranchAccessService)) as IBranchAccessService;
+                if (branchAccess != null)
+                {
+                    var actor = TenantUserResolver.GetUserId(User);
+                    if (!await branchAccess.IsBranchAllowedAsync(authTenant, actor, branchId.Value, ct))
+                        return (Forbid(), Guid.Empty);
+                }
+            }
+            return (null, authTenant);
+        }
+        if (requestedTenantId == Guid.Empty)
+            return (BadRequest("TenantId é obrigatório."), Guid.Empty);
+        return (null, requestedTenantId);
+    }
+
     private readonly AppDbContext _context;
     private readonly CollectionEngineService _collectionEngine;
 
@@ -35,12 +62,15 @@ public class CollectionController : ControllerBase
     /// Retorna KPIs operacionais consolidados da carteira de cobrança baseados no Aging oficial.
     /// </summary>
     [HttpGet("portfolio")]
+    [RequirePermission(Permissions.Finance.ReceivablesView)]
     public async Task<IActionResult> GetPortfolio(
         [FromQuery] Guid tenantId,
         [FromQuery] Guid? branchId,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
 
         var query = _context.CollectionCases
             .Where(c => c.TenantId == tenantId);
@@ -82,12 +112,15 @@ public class CollectionController : ControllerBase
     /// Lista os casos operacionais de cobrança.
     /// </summary>
     [HttpGet("cases")]
+    [RequirePermission(Permissions.Finance.ReceivablesView)]
     public async Task<IActionResult> GetCases(
         [FromQuery] Guid tenantId,
         [FromQuery] Guid? branchId,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
 
         var query = _context.CollectionCases
             .Where(c => c.TenantId == tenantId);
@@ -107,12 +140,15 @@ public class CollectionController : ControllerBase
     /// Detalha um caso específico com seus títulos vinculados.
     /// </summary>
     [HttpGet("cases/{caseId}")]
+    [RequirePermission(Permissions.Finance.ReceivablesView)]
     public async Task<IActionResult> GetCaseById(
         [FromRoute] Guid caseId,
         [FromQuery] Guid tenantId,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, null, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
 
         var caseObj = await _context.CollectionCases
             .Include(c => c.Receivables)
@@ -129,6 +165,7 @@ public class CollectionController : ControllerBase
     /// Registra uma promessa de pagamento vinculada aos títulos específicos.
     /// </summary>
     [HttpPost("cases/{caseId}/promises")]
+    [RequirePermission(Permissions.Finance.ReceivablesRenegotiate)]
     public async Task<IActionResult> CreatePromise(
         [FromRoute] Guid caseId,
         [FromBody] PaymentPromiseCreateDto dto,
@@ -156,12 +193,15 @@ public class CollectionController : ControllerBase
     /// Detalha uma promessa de pagamento.
     /// </summary>
     [HttpGet("promises/{promiseId}")]
+    [RequirePermission(Permissions.Finance.ReceivablesView)]
     public async Task<IActionResult> GetPromiseById(
         [FromRoute] Guid promiseId,
         [FromQuery] Guid tenantId,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, null, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
 
         var promise = await _context.PaymentPromises
             .Include(p => p.Receivables)
@@ -177,13 +217,16 @@ public class CollectionController : ControllerBase
     /// Cancela uma promessa de pagamento respeitando estado terminal.
     /// </summary>
     [HttpPost("promises/{promiseId}/cancel")]
+    [RequirePermission(Permissions.Finance.ReceivablesRenegotiate)]
     public async Task<IActionResult> CancelPromise(
         [FromRoute] Guid promiseId,
         [FromQuery] Guid tenantId,
         [FromQuery] string reason,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, null, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
 
         var promise = await _context.PaymentPromises
             .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == promiseId, cancellationToken);
@@ -207,6 +250,7 @@ public class CollectionController : ControllerBase
     /// Simulação Efêmera de Renegociação sem persitir nada no banco de dados.
     /// </summary>
     [HttpPost("cases/{caseId}/renegotiations/simulate")]
+    [RequirePermission(Permissions.Finance.ReceivablesRenegotiate)]
     public async Task<IActionResult> SimulateRenegotiation(
         [FromRoute] Guid caseId,
         [FromBody] RenegotiationCreateDto dto,
@@ -249,6 +293,7 @@ public class CollectionController : ControllerBase
     /// Cria uma proposta de renegociação (Status PENDING_APPROVAL ou DRAFT).
     /// </summary>
     [HttpPost("cases/{caseId}/renegotiations")]
+    [RequirePermission(Permissions.Finance.ReceivablesRenegotiate)]
     public async Task<IActionResult> CreateRenegotiation(
         [FromRoute] Guid caseId,
         [FromBody] RenegotiationCreateDto dto,
@@ -266,12 +311,15 @@ public class CollectionController : ControllerBase
     /// Detalha um acordo de renegociação.
     /// </summary>
     [HttpGet("renegotiations/{agreementId}")]
+    [RequirePermission(Permissions.Finance.ReceivablesView)]
     public async Task<IActionResult> GetRenegotiationById(
         [FromRoute] Guid agreementId,
         [FromQuery] Guid tenantId,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, null, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
 
         var agreement = await _context.DebtRenegotiationAgreements
             .Include(a => a.OriginalReceivables)
@@ -288,12 +336,15 @@ public class CollectionController : ControllerBase
     /// Submete a renegociação para aprovação da Governança de Alçadas SEM executar a mutação de recebíveis diretamente.
     /// </summary>
     [HttpPost("renegotiations/{agreementId}/submit-for-approval")]
+    [RequirePermission(Permissions.Finance.ReceivablesRenegotiate)]
     public async Task<IActionResult> SubmitRenegotiationForApproval(
         [FromRoute] Guid agreementId,
         [FromQuery] Guid tenantId,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, null, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
 
         var agreement = await _context.DebtRenegotiationAgreements
             .FirstOrDefaultAsync(a => a.TenantId == tenantId && a.Id == agreementId, cancellationToken);

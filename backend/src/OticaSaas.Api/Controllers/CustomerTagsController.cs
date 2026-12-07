@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OticaSaas.Api.Security;
 using OticaSaas.Application.Common;
 using OticaSaas.Application.Modules.CustomerTags.Commands;
 using OticaSaas.Application.Modules.CustomerTags.DTOs;
@@ -7,6 +9,7 @@ using OticaSaas.Application.Modules.CustomerTags.Queries;
 namespace OticaSaas.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/customer-tags")]
 public class CustomerTagsController : ControllerBase
 {
@@ -22,6 +25,7 @@ public class CustomerTagsController : ControllerBase
     }
 
     [HttpPost]
+    [RequirePermission(Permissions.Customers.Edit)]
     public async Task<IActionResult> Create([FromBody] CreateCustomerTagDto dto)
     {
         var command = new CreateCustomerTagCommand(dto);
@@ -38,6 +42,7 @@ public class CustomerTagsController : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [RequirePermission(Permissions.Customers.Edit)]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateCustomerTagDto dto)
     {
         var command = new UpdateCustomerTagCommand(id, dto);
@@ -50,6 +55,7 @@ public class CustomerTagsController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [RequirePermission(Permissions.Customers.Delete)]
     public async Task<IActionResult> Delete(Guid id)
     {
         var command = new DeleteCustomerTagCommand(id);
@@ -62,6 +68,7 @@ public class CustomerTagsController : ControllerBase
     }
 
     [HttpGet("{id}")]
+    [RequirePermission(Permissions.Customers.View)]
     public async Task<IActionResult> GetById(Guid id)
     {
         var query = new GetCustomerTagByIdQuery(id);
@@ -74,6 +81,7 @@ public class CustomerTagsController : ControllerBase
     }
 
     [HttpGet]
+    [RequirePermission(Permissions.Customers.View)]
     public async Task<IActionResult> List([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, [FromQuery] bool? activeOnly = null)
     {
         var query = new ListCustomerTagsQuery(page, pageSize, search, activeOnly);

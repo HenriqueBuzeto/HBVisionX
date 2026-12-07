@@ -12,12 +12,39 @@ using OticaSaas.Domain.Entities;
 using OticaSaas.Domain.Entities.Enums;
 using OticaSaas.Infrastructure.Persistence;
 
+using OticaSaas.Api.Security;
+using OticaSaas.Api.Security.Scopes;
+
 namespace OticaSaas.Api.Controllers;
 
 [ApiController]
 [Authorize]
 public class TreasuryLiquidityController : ControllerBase
 {
+    private async Task<(IActionResult? Denied, Guid TenantId)> ResolveAndValidateScopeAsync(Guid requestedTenantId, Guid? branchId, CancellationToken ct)
+    {
+        if (User?.Identity?.IsAuthenticated == true)
+        {
+            var authTenant = TenantUserResolver.GetTenantId(User, Request.Headers);
+            if (requestedTenantId != Guid.Empty && requestedTenantId != authTenant)
+                return (Forbid(), Guid.Empty);
+            if (branchId.HasValue)
+            {
+                var branchAccess = HttpContext?.RequestServices?.GetService(typeof(IBranchAccessService)) as IBranchAccessService;
+                if (branchAccess != null)
+                {
+                    var actor = TenantUserResolver.GetUserId(User);
+                    if (!await branchAccess.IsBranchAllowedAsync(authTenant, actor, branchId.Value, ct))
+                        return (Forbid(), Guid.Empty);
+                }
+            }
+            return (null, authTenant);
+        }
+        if (requestedTenantId == Guid.Empty)
+            return (BadRequest("TenantId é obrigatório."), Guid.Empty);
+        return (null, requestedTenantId);
+    }
+
     private readonly AppDbContext _context;
     private readonly TreasuryLiquidityEngineService _liquidityEngine;
 
@@ -34,12 +61,15 @@ public class TreasuryLiquidityController : ControllerBase
     /// Retorna a posição consolidada atual e disponibilidade imediata da filial.
     /// </summary>
     [HttpGet("api/v1/branches/{branchId}/treasury/liquidity/position")]
+    [RequirePermission(Permissions.Finance.CashflowView)]
     public async Task<IActionResult> GetBranchPosition(
         [FromRoute] Guid branchId,
         [FromQuery] Guid tenantId,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
 
         var cutoffAt = DateTimeOffset.UtcNow;
         var (bankBal, cashBal, total) = await _liquidityEngine.BuildCurrentPositionAsync(tenantId, branchId, cutoffAt, cancellationToken);
@@ -63,11 +93,14 @@ public class TreasuryLiquidityController : ControllerBase
     /// Retorna a posição consolidada corporativa (BranchId = null).
     /// </summary>
     [HttpGet("api/v1/treasury/liquidity/corporate/position")]
+    [RequirePermission(Permissions.Finance.CashflowView)]
     public async Task<IActionResult> GetCorporatePosition(
         [FromQuery] Guid tenantId,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, null, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
 
         var cutoffAt = DateTimeOffset.UtcNow;
         var (bankBal, cashBal, total) = await _liquidityEngine.BuildCurrentPositionAsync(tenantId, null, cutoffAt, cancellationToken);
@@ -91,6 +124,7 @@ public class TreasuryLiquidityController : ControllerBase
     /// Retorna a matriz e curva temporal de liquidez por horizonte (D+1 a D+90).
     /// </summary>
     [HttpGet("api/v1/branches/{branchId}/treasury/liquidity/forecast")]
+    [RequirePermission(Permissions.Finance.CashflowView)]
     public async Task<IActionResult> GetBranchForecast(
         [FromRoute] Guid branchId,
         [FromQuery] Guid tenantId,
@@ -98,7 +132,9 @@ public class TreasuryLiquidityController : ControllerBase
         [FromQuery] int horizonDays = 30,
         CancellationToken cancellationToken = default)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
         if (horizonDays <= 0 || horizonDays > 90) return UnprocessableEntity("horizonDays deve estar entre 1 e 90.");
 
         var startDate = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
@@ -113,13 +149,16 @@ public class TreasuryLiquidityController : ControllerBase
     /// Filtra os pontos da curva que apresentam deficit em relação à meta de caixa mínimo.
     /// </summary>
     [HttpGet("api/v1/branches/{branchId}/treasury/liquidity/gaps")]
+    [RequirePermission(Permissions.Finance.CashflowView)]
     public async Task<IActionResult> GetLiquidityGaps(
         [FromRoute] Guid branchId,
         [FromQuery] Guid tenantId,
         [FromQuery] int horizonDays = 90,
         CancellationToken cancellationToken = default)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
 
         var req = new TreasuryLiquidityCalculationRequestDto(tenantId, branchId, DateOnly.FromDateTime(DateTime.UtcNow), horizonDays);
         var res = await _liquidityEngine.CalculateLiquidityAsync(req, cancellationToken);
@@ -154,12 +193,15 @@ public class TreasuryLiquidityController : ControllerBase
     /// Retorna as recomendações táticas de transferência sugeridas.
     /// </summary>
     [HttpGet("api/v1/branches/{branchId}/treasury/liquidity/transfers/recommendations")]
+    [RequirePermission(Permissions.Finance.CashflowView)]
     public async Task<IActionResult> GetTransferRecommendations(
         [FromRoute] Guid branchId,
         [FromQuery] Guid tenantId,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
 
         var req = new TreasuryLiquidityCalculationRequestDto(tenantId, branchId, DateOnly.FromDateTime(DateTime.UtcNow), 30);
         var res = await _liquidityEngine.CalculateLiquidityAsync(req, cancellationToken);
@@ -172,13 +214,16 @@ public class TreasuryLiquidityController : ControllerBase
     /// Transforma uma recomendação em solicitação de alçada (FinancialApprovalRequest) SEM criar movimento financeiro direto.
     /// </summary>
     [HttpPost("api/v1/branches/{branchId}/treasury/liquidity/transfers/recommendations/{id}/submit-for-approval")]
+    [RequirePermission(Permissions.Finance.ReconciliationManage)]
     public async Task<IActionResult> SubmitTransferForApproval(
         [FromRoute] Guid branchId,
         [FromRoute] Guid id,
         [FromQuery] Guid tenantId,
         CancellationToken cancellationToken)
     {
-        if (tenantId == Guid.Empty) return BadRequest("TenantId é obrigatório.");
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
 
         var approvalReq = new FinancialApprovalRequest
         {
@@ -211,6 +256,7 @@ public class TreasuryLiquidityController : ControllerBase
     /// Simulação Efêmera de Estresse de Liquidez em memória (não muta banco de dados).
     /// </summary>
     [HttpPost("api/v1/branches/{branchId}/treasury/liquidity/stress-test")]
+    [RequirePermission(Permissions.Finance.ReconciliationManage)]
     public async Task<IActionResult> RunStressTest(
         [FromRoute] Guid branchId,
         [FromBody] TreasuryLiquidityCalculationRequestDto dto,

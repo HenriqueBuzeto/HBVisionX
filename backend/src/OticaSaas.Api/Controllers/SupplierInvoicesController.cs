@@ -39,6 +39,7 @@ namespace OticaSaas.Api.Controllers
         }
 
         [HttpPost("import")]
+        [RequirePermission(Permissions.Purchases.NfeImport)]
         [DisableRequestSizeLimit]
         public async Task<IActionResult> ImportXml(
             [FromQuery] Guid branchId,
@@ -99,6 +100,7 @@ namespace OticaSaas.Api.Controllers
         }
 
         [HttpGet("jobs/{id}")]
+        [RequirePermission(Permissions.Purchases.View)]
         public async Task<IActionResult> GetJobStatus(Guid id, CancellationToken cancellationToken)
         {
             var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -128,6 +130,7 @@ namespace OticaSaas.Api.Controllers
         }
 
         [HttpPost("jobs/{id}/retry")]
+        [RequirePermission(Permissions.Purchases.NfeImport)]
         public async Task<IActionResult> RetryJob(Guid id, CancellationToken cancellationToken)
         {
             var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -161,6 +164,7 @@ namespace OticaSaas.Api.Controllers
         }
 
         [HttpPost("items/{id}/map")]
+        [RequirePermission(Permissions.Purchases.NfeImport)]
         public async Task<IActionResult> ApproveItemMapping(
             Guid id,
             [FromBody] ApproveMappingDto dto,
@@ -198,6 +202,7 @@ namespace OticaSaas.Api.Controllers
         }
 
         [HttpPost("divergences/{id}/resolve")]
+        [RequirePermission(Permissions.Purchases.NfeImport)]
         public async Task<IActionResult> ResolveDivergence(
             Guid id,
             [FromBody] ResolveDivergenceDto dto,
@@ -234,6 +239,7 @@ namespace OticaSaas.Api.Controllers
         }
 
         [HttpPost("{id}/run-divergences")]
+        [RequirePermission(Permissions.Purchases.NfeImport)]
         public async Task<IActionResult> RunDivergences(
             Guid id,
             [FromQuery] Guid purchaseOrderId,
@@ -257,6 +263,7 @@ namespace OticaSaas.Api.Controllers
         }
 
         [HttpPost("{id}/prepare-receipt")]
+        [RequirePermission(Permissions.Purchases.NfeImport)]
         public async Task<IActionResult> PrepareReceipt(
             Guid id,
             [FromBody] System.Collections.Generic.List<PrepareReceiptItemQuantityDto>? itemsToPrepare,
@@ -285,6 +292,7 @@ namespace OticaSaas.Api.Controllers
         }
 
         [HttpGet]
+        [RequirePermission(Permissions.Purchases.View)]
         public async Task<IActionResult> GetInvoices(
             [FromQuery] string? status,
             [FromQuery] string? search,
@@ -330,6 +338,7 @@ namespace OticaSaas.Api.Controllers
         }
 
         [HttpGet("{id}")]
+        [RequirePermission(Permissions.Purchases.View)]
         public async Task<IActionResult> GetInvoice(Guid id, CancellationToken cancellationToken)
         {
             var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -399,6 +408,7 @@ namespace OticaSaas.Api.Controllers
         }
 
         [HttpPost("candidates/{candidateId}/approve")]
+        [RequirePermission(Permissions.Purchases.NfeImport)]
         public async Task<IActionResult> ApproveSupplierCandidate(
             Guid candidateId,
             CancellationToken cancellationToken)
@@ -429,6 +439,7 @@ namespace OticaSaas.Api.Controllers
         }
 
         [HttpPost("candidates/{candidateId}/reject")]
+        [RequirePermission(Permissions.Purchases.NfeImport)]
         public async Task<IActionResult> RejectSupplierCandidate(
             Guid candidateId,
             CancellationToken cancellationToken)

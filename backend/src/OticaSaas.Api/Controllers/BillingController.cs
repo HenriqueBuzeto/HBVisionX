@@ -10,6 +10,8 @@ using OticaSaas.Application.Services.Billing;
 using OticaSaas.Domain.Entities;
 using OticaSaas.Infrastructure.Persistence;
 
+using OticaSaas.Api.Security;
+
 namespace OticaSaas.Api.Controllers;
 
 [ApiController]
@@ -35,6 +37,7 @@ public sealed class BillingController : ControllerBase
     }
 
     [HttpGet("dashboard")]
+    [RequirePermission(Permissions.Finance.PayablesView)]
     public async Task<IActionResult> GetDashboard(CancellationToken cancellationToken)
     {
         var tenantId = GetTenantId();
@@ -55,6 +58,7 @@ public sealed class BillingController : ControllerBase
     }
 
     [HttpGet("mrr")]
+    [RequirePermission(Permissions.Finance.PayablesView)]
     public async Task<IActionResult> GetMrr(CancellationToken cancellationToken)
     {
         var mrr = await _dbContext.SubscriptionInvoices
@@ -65,6 +69,7 @@ public sealed class BillingController : ControllerBase
     }
 
     [HttpGet("churn")]
+    [RequirePermission(Permissions.Finance.PayablesView)]
     public IActionResult GetChurn()
     {
         return Ok(new
@@ -75,6 +80,7 @@ public sealed class BillingController : ControllerBase
     }
 
     [HttpGet("invoices")]
+    [RequirePermission(Permissions.Finance.PayablesView)]
     public async Task<IActionResult> GetInvoices(CancellationToken cancellationToken)
     {
         var tenantId = GetTenantId();
@@ -87,6 +93,7 @@ public sealed class BillingController : ControllerBase
     }
 
     [HttpGet("commissions")]
+    [RequirePermission(Permissions.Finance.PayablesView)]
     public async Task<IActionResult> GetCommissions(CancellationToken cancellationToken)
     {
         var logs = await _dbContext.RepresentativeCommissionLogs
@@ -98,6 +105,7 @@ public sealed class BillingController : ControllerBase
     }
 
     [HttpGet("subscriptions")]
+    [RequirePermission(Permissions.Finance.PayablesView)]
     public async Task<IActionResult> GetSubscriptions(CancellationToken cancellationToken)
     {
         var tenantId = GetTenantId();
@@ -110,6 +118,7 @@ public sealed class BillingController : ControllerBase
     }
 
     [HttpGet("marketplace")]
+    [RequirePermission(Permissions.Finance.PayablesView)]
     public async Task<IActionResult> GetMarketplaceCatalog(CancellationToken cancellationToken)
     {
         var items = await _dbContext.MarketplaceCatalogItems
@@ -120,6 +129,7 @@ public sealed class BillingController : ControllerBase
     }
 
     [HttpGet("forecast")]
+    [RequirePermission(Permissions.Finance.PayablesView)]
     public IActionResult GetForecast()
     {
         return Ok(new
@@ -130,6 +140,7 @@ public sealed class BillingController : ControllerBase
     }
 
     [HttpPost("upgrade")]
+    [RequirePermission(Permissions.Admin.CompanyManage)]
     public async Task<IActionResult> UpgradePlan([FromBody] UpgradePlanRequest request, CancellationToken cancellationToken)
     {
         var tenantId = GetTenantId();

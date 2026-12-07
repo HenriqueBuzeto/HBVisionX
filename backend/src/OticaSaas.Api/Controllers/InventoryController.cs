@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OticaSaas.Api.Security;
 using OticaSaas.Application.Common;
 using OticaSaas.Application.Services.Inventory;
 using OticaSaas.Domain.Constants;
@@ -10,6 +11,7 @@ using OticaSaas.Domain.Constants;
 namespace OticaSaas.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
 public class InventoryController : ControllerBase
 {
@@ -31,7 +33,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("check-integrity")]
-    [Authorize(Policy = "inventory.audit.view")]
+    [RequirePermission(Permissions.Stock.InventoryView)]
     public async Task<IActionResult> CheckIntegrity(CancellationToken cancellationToken)
     {
         if (_currentTenant.TenantId == null)
@@ -42,7 +44,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("fix-migration")]
-    [AllowAnonymous]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<IActionResult> FixMigration(
         [FromServices] OticaSaas.Infrastructure.Persistence.AppDbContext dbContext,
         [FromServices] Microsoft.AspNetCore.Hosting.IWebHostEnvironment env)
@@ -60,6 +62,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("balances")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<StockBalancesResponseDto>> GetBalances(
         [FromQuery] Guid? branchId,
         [FromQuery] Guid? warehouseId,
@@ -97,6 +100,7 @@ public class InventoryController : ControllerBase
     }
     
     [HttpGet("branches/{branchId:guid}/balances")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<StockBalancesResponseDto>> GetBalances(
         [FromRoute] Guid branchId,
         [FromQuery] Guid? warehouseId,
@@ -134,6 +138,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("movements")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<IActionResult> GetMovements(
         [FromQuery] Guid? branchId,
         [FromQuery] Guid? productId,

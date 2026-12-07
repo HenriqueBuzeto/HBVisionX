@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using OticaSaas.Api.Attributes;
 using OticaSaas.Application.Services.Hardening;
 using OticaSaas.Infrastructure.Persistence;
 
@@ -11,7 +12,7 @@ namespace OticaSaas.Api.Controllers;
 
 [ApiController]
 [Route("api/internal/hardening")]
-[Authorize(Roles = "administrador")] // Strictly limited to admin/internal roles
+[InternalAdminAuthorize]
 public sealed class HardeningController : ControllerBase
 {
     private readonly ChaosService _chaosService;

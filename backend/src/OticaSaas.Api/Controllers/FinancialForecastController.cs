@@ -12,12 +12,39 @@ using OticaSaas.Domain.Entities;
 using OticaSaas.Domain.Entities.Enums;
 using OticaSaas.Infrastructure.Persistence;
 
+using OticaSaas.Api.Security;
+using OticaSaas.Api.Security.Scopes;
+
 namespace OticaSaas.Api.Controllers;
 
 [ApiController]
 [Authorize]
 public class FinancialForecastController : ControllerBase
 {
+    private async Task<(IActionResult? Denied, Guid TenantId)> ResolveAndValidateScopeAsync(Guid requestedTenantId, Guid? branchId, CancellationToken ct)
+    {
+        if (User?.Identity?.IsAuthenticated == true)
+        {
+            var authTenant = TenantUserResolver.GetTenantId(User, Request.Headers);
+            if (requestedTenantId != Guid.Empty && requestedTenantId != authTenant)
+                return (Forbid(), Guid.Empty);
+            if (branchId.HasValue)
+            {
+                var branchAccess = HttpContext?.RequestServices?.GetService(typeof(IBranchAccessService)) as IBranchAccessService;
+                if (branchAccess != null)
+                {
+                    var actor = TenantUserResolver.GetUserId(User);
+                    if (!await branchAccess.IsBranchAllowedAsync(authTenant, actor, branchId.Value, ct))
+                        return (Forbid(), Guid.Empty);
+                }
+            }
+            return (null, authTenant);
+        }
+        if (requestedTenantId == Guid.Empty)
+            return (BadRequest("TenantId é obrigatório."), Guid.Empty);
+        return (null, requestedTenantId);
+    }
+
     private readonly AppDbContext _context;
     private readonly FinancialForecastEngineService _engineService;
     private readonly IForecastBaselineProvider _baselineProvider;
@@ -37,11 +64,14 @@ public class FinancialForecastController : ControllerBase
     /// Cria um novo Cenário de Forecast + Revisão Rascunho #1
     /// </summary>
     [HttpPost("api/v1/branches/{branchId}/financial/forecasts/scenarios")]
+    [RequirePermission(Permissions.Finance.PeriodCloseManage)]
     public async Task<IActionResult> CreateScenario(
         [FromRoute] Guid branchId,
         [FromBody] CreateForecastScenarioRequestDto dto,
         CancellationToken cancellationToken)
     {
+        var (scopeDenied, _) = await ResolveAndValidateScopeAsync(dto.TenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
         if (dto == null) return BadRequest("Payload is required.");
 
         var existing = await _context.Set<FinancialForecastScenario>()
@@ -97,12 +127,16 @@ public class FinancialForecastController : ControllerBase
     /// Lista cenários de forecast da filial
     /// </summary>
     [HttpGet("api/v1/branches/{branchId}/financial/forecasts/scenarios")]
+    [RequirePermission(Permissions.Finance.CashflowView)]
     public async Task<IActionResult> ListBranchScenarios(
         [FromRoute] Guid branchId,
         [FromQuery] Guid tenantId,
         [FromQuery] int? fiscalYear,
         CancellationToken cancellationToken)
     {
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
         var query = _context.Set<FinancialForecastScenario>()
             .Include(s => s.Revisions)
             .ThenInclude(r => r.Drivers)
@@ -122,12 +156,16 @@ public class FinancialForecastController : ControllerBase
     /// Lista cenários corporativos consolidados (BranchId = null) - Protegido por RBAC
     /// </summary>
     [HttpGet("api/v1/financial/forecasts/corporate")]
+    [RequirePermission(Permissions.Finance.CashflowView)]
 
     public async Task<IActionResult> ListCorporateScenarios(
         [FromQuery] Guid tenantId,
         [FromQuery] int? fiscalYear,
         CancellationToken cancellationToken)
     {
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, null, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
         var query = _context.Set<FinancialForecastScenario>()
             .Include(s => s.Revisions)
             .ThenInclude(r => r.Drivers)
@@ -147,12 +185,16 @@ public class FinancialForecastController : ControllerBase
     /// Detalhes do cenário
     /// </summary>
     [HttpGet("api/v1/branches/{branchId}/financial/forecasts/scenarios/{scenarioId}")]
+    [RequirePermission(Permissions.Finance.CashflowView)]
     public async Task<IActionResult> GetScenarioById(
         [FromRoute] Guid branchId,
         [FromRoute] Guid scenarioId,
         [FromQuery] Guid tenantId,
         CancellationToken cancellationToken)
     {
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
         var scenario = await _context.Set<FinancialForecastScenario>()
             .Include(s => s.Revisions)
             .ThenInclude(r => r.Drivers)
@@ -169,6 +211,7 @@ public class FinancialForecastController : ControllerBase
     /// Simulação Efêmera What-If (NÃO altera nem persiste dados no banco)
     /// </summary>
     [HttpPost("api/v1/branches/{branchId}/financial/forecasts/scenarios/{scenarioId}/revisions/{revisionId}/simulate")]
+    [RequirePermission(Permissions.Finance.PeriodCloseManage)]
     public async Task<IActionResult> SimulateWhatIf(
         [FromRoute] Guid branchId,
         [FromRoute] Guid scenarioId,
@@ -178,6 +221,9 @@ public class FinancialForecastController : ControllerBase
         [FromBody] List<ForecastDriverInputDto> customDrivers,
         CancellationToken cancellationToken)
     {
+        var (scopeDenied, resolvedTenantId) = await ResolveAndValidateScopeAsync(tenantId, branchId, cancellationToken);
+        if (scopeDenied != null) return scopeDenied;
+        tenantId = resolvedTenantId;
         try
         {
             var req = new ForecastCalculationRequestDto(
@@ -203,6 +249,7 @@ public class FinancialForecastController : ControllerBase
     /// Publica e ativa a revisão de forecast (Congela linhas projetadas e inativa a revisão anterior em transação atômica)
     /// </summary>
     [HttpPost("api/v1/branches/{branchId}/financial/forecasts/scenarios/{scenarioId}/revisions/{revisionId}/publish")]
+    [RequirePermission(Permissions.Finance.PeriodCloseManage)]
     public async Task<IActionResult> PublishRevision(
         [FromRoute] Guid branchId,
         [FromRoute] Guid scenarioId,

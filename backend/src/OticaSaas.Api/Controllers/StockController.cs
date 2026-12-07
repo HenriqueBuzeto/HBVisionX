@@ -24,6 +24,7 @@ public sealed class StockController : ControllerBase
     private bool HasPermission(string permission) => true;
 
     [HttpGet]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<object>> List(
         [FromQuery] string? status,
         [FromQuery] Guid? categoryId,
@@ -84,6 +85,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<Product>> Get(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -105,6 +107,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpGet("balances")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<object>> GetBalances(
         [FromQuery] Guid? branchId,
         [FromQuery] Guid? productId,
@@ -170,6 +173,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpGet("movements")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<object>> GetMovements(
         [FromQuery] Guid? branchId,
         [FromQuery] Guid? productId,
@@ -235,6 +239,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("adjustments")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<ActionResult<object>> CreateAdjustment(
         [FromBody] CreateAdjustmentRequest request,
         [FromServices] ISender sender,
@@ -274,6 +279,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("reservations")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<ActionResult<object>> CreateReservation([FromBody] Application.Features.Stock.Commands.Reservations.CreateStockReservationCommand command, [FromServices] IMediator mediator, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -292,6 +298,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("reservations/{id:guid}/release")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<ActionResult<object>> ReleaseReservation(
         Guid id,
         [FromBody] Application.Features.Stock.Commands.Reservations.ReleaseStockReservationCommand command,
@@ -317,6 +324,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("reservations/{id:guid}/consume")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<ActionResult<object>> ConsumeReservation(
         Guid id,
         [FromBody] Application.Features.Stock.Commands.Reservations.ConsumeStockReservationCommand command,
@@ -342,6 +350,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("transfers")]
+    [RequirePermission(Permissions.Stock.TransferCreate)]
     public async Task<ActionResult<object>> RequestTransfer([FromBody] Application.Features.Stock.Commands.Transfers.RequestStockTransferCommand command, [FromServices] IMediator mediator, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -358,6 +367,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("transfers/{id:guid}/dispatch")]
+    [RequirePermission(Permissions.Stock.TransferCreate)]
     public async Task<ActionResult<object>> DispatchTransfer(
         Guid id,
         [FromBody] Application.Features.Stock.Commands.Transfers.DispatchStockTransferCommand command,
@@ -383,6 +393,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("transfers/{id:guid}/receive")]
+    [RequirePermission(Permissions.Stock.TransferReceive)]
     public async Task<ActionResult<object>> ReceiveTransfer(
         Guid id,
         [FromBody] Application.Features.Stock.Commands.Transfers.ReceiveStockTransferCommand command,
@@ -408,6 +419,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpGet("reservations")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<object>> ListReservations(
         [FromQuery] string? status,
         [FromQuery] Guid? branchId,
@@ -446,6 +458,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("transfers/classify")]
+    [RequirePermission(Permissions.Stock.TransferCreate)]
     public async Task<ActionResult<object>> ClassifyTransfer(
         [FromBody] ClassifyTransferRequest request,
         [FromServices] OticaSaas.Domain.Services.StockOperationClassificationService classificationService,
@@ -472,6 +485,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("transfers/{id:guid}/approve")]
+    [RequirePermission(Permissions.Stock.TransferCreate)]
     public async Task<ActionResult<object>> ApproveTransfer(
         Guid id,
         [FromBody] Application.Features.Stock.Commands.Transfers.ApproveStockTransferCommand command,
@@ -493,6 +507,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("transfers/{id:guid}/cancel")]
+    [RequirePermission(Permissions.Stock.TransferCreate)]
     public async Task<ActionResult<object>> CancelTransfer(
         Guid id,
         [FromBody] Application.Features.Stock.Commands.Transfers.CancelStockTransferCommand command,
@@ -514,6 +529,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpGet("transfers")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<object>> ListTransfers(
         [FromQuery] string? status,
         [FromQuery] string? legalClassification,
@@ -556,6 +572,7 @@ public sealed class StockController : ControllerBase
     // ==========================================
 
     [HttpGet("conditionals")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<IActionResult> GetConditionals(
         [FromQuery] Guid? branchId,
         [FromQuery] Guid? customerId,
@@ -578,6 +595,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpGet("conditionals/{id:guid}")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<IActionResult> GetConditionalById(
         [FromRoute] Guid id,
         [FromServices] ISender sender,
@@ -595,6 +613,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("conditionals")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<IActionResult> CreateConditional(
         [FromBody] Application.Features.Stock.Commands.Conditional.CreateOpticalConditionalCommand command,
         [FromServices] ISender sender,
@@ -608,6 +627,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("conditionals/{id:guid}/dispatch")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<IActionResult> DispatchConditional(
         [FromRoute] Guid id,
         [FromBody] DispatchConditionalBody body,
@@ -627,6 +647,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("conditionals/{id:guid}/return")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<IActionResult> ReturnConditional(
         [FromRoute] Guid id,
         [FromBody] ReturnConditionalBody body,
@@ -646,6 +667,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("conditionals/{id:guid}/convert")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<IActionResult> ConvertConditionalToSale(
         [FromRoute] Guid id,
         [FromBody] ConvertConditionalBody body,
@@ -665,6 +687,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("conditionals/{id:guid}/cancel")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<IActionResult> CancelConditional(
         [FromRoute] Guid id,
         [FromBody] CancelConditionalBody body,
@@ -687,6 +710,7 @@ public sealed class StockController : ControllerBase
     // ==========================================
 
     [HttpGet("consignments")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<IActionResult> GetConsignments(
         [FromQuery] Guid? branchId,
         [FromQuery] string? modality,
@@ -709,6 +733,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("consignments")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<IActionResult> CreateConsignment(
         [FromBody] Application.Features.Stock.Commands.Consignment.CreateConsignmentAgreementCommand command,
         [FromServices] ISender sender,
@@ -722,6 +747,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("consignments/{id:guid}/activate")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<IActionResult> ActivateConsignment(
         [FromRoute] Guid id,
         [FromBody] ActivateConsignmentBody body,
@@ -741,6 +767,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("consignments/{id:guid}/sales")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<IActionResult> RecordConsignmentSale(
         [FromRoute] Guid id,
         [FromBody] RecordConsignmentSaleBody body,
@@ -760,6 +787,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("consignments/{id:guid}/returns")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<IActionResult> ReturnConsignment(
         [FromRoute] Guid id,
         [FromBody] ReturnConsignmentBody body,
@@ -778,6 +806,7 @@ public sealed class StockController : ControllerBase
         return Ok(result);
     }
     [HttpGet("consignments/{id:guid}")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<IActionResult> GetConsignmentDetail(
         [FromRoute] Guid id,
         [FromServices] ISender sender,
@@ -795,6 +824,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("consignments/{id:guid}/settle")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<IActionResult> SettleConsignment(
         [FromRoute] Guid id,
         [FromBody] SettleConsignmentBody body,
@@ -815,6 +845,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("consignments/{id:guid}/cancel")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<IActionResult> CancelConsignment(
         [FromRoute] Guid id,
         [FromBody] CancelConsignmentBody body,
@@ -838,6 +869,7 @@ public sealed class StockController : ControllerBase
     // ==========================================
 
     [HttpGet("replenishment")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<List<Application.DTOs.Inventory.ReplenishmentItemDto>>> GetReplenishment(
         [FromQuery] Guid? branchId,
         [FromQuery] Guid? brandId,
@@ -863,6 +895,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpGet("replenishment/kpis")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<Application.DTOs.Inventory.ReplenishmentKpisDto>> GetReplenishmentKpis(
         [FromQuery] Guid? branchId,
         [FromServices] ISender sender,
@@ -880,6 +913,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPut("replenishment/policies")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<ActionResult<Domain.Entities.ReplenishmentPolicy>> UpsertReplenishmentPolicy(
         [FromBody] Application.DTOs.Inventory.UpsertReplenishmentPolicyDto body,
         [FromServices] ISender sender,
@@ -900,6 +934,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("replenishment/approve")]
+    [RequirePermission(Permissions.Stock.AdjustmentApprove)]
     public async Task<ActionResult<Domain.Entities.ReplenishmentDecision>> ApproveReplenishmentSuggestion(
         [FromBody] Application.DTOs.Inventory.ApproveReplenishmentSuggestionDto body,
         [FromServices] ISender sender,
@@ -920,6 +955,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("replenishment/ignore")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<ActionResult<Domain.Entities.ReplenishmentDecision>> IgnoreReplenishmentSuggestion(
         [FromBody] Application.DTOs.Inventory.IgnoreReplenishmentSuggestionDto body,
         [FromServices] ISender sender,
@@ -944,6 +980,7 @@ public sealed class StockController : ControllerBase
     // ==========================================
 
     [HttpGet("deadstock")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<List<Application.DTOs.Inventory.DeadStockItemDto>>> GetDeadStock(
         [FromQuery] Guid? branchId,
         [FromQuery] Guid? brandId,
@@ -976,6 +1013,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpGet("deadstock/kpis")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<Application.DTOs.Inventory.DeadStockKpisDto>> GetDeadStockKpis(
         [FromQuery] Guid? branchId,
         [FromServices] ISender sender = null!,
@@ -996,6 +1034,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpPost("deadstock/redistribute")]
+    [RequirePermission(Permissions.Stock.AdjustmentCreate)]
     public async Task<ActionResult<Domain.Entities.StockTransfer>> RequestRedistribution(
         [FromBody] Application.DTOs.Inventory.RequestRedistributionDto body,
         [FromServices] ISender sender = null!,
@@ -1016,6 +1055,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpGet("turnover")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<List<Application.DTOs.Inventory.TurnoverItemDto>>> GetTurnoverItems(
         [FromQuery] Guid? branchId,
         [FromQuery] Guid? brandId,
@@ -1054,6 +1094,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpGet("turnover/kpis")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<Application.DTOs.Inventory.TurnoverKpisDto>> GetTurnoverKpis(
         [FromQuery] Guid? branchId,
         [FromQuery] int periodDays = 30,
@@ -1082,6 +1123,7 @@ public sealed class StockController : ControllerBase
     }
 
     [HttpGet("turnover/detail/{productId:guid}")]
+    [RequirePermission(Permissions.Stock.View)]
     public async Task<ActionResult<Application.DTOs.Inventory.TurnoverDetailDto>> GetTurnoverDetail(
         Guid productId,
         [FromQuery] Guid? branchId,

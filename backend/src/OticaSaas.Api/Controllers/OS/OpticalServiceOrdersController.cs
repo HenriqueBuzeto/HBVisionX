@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 using OticaSaas.Application.OS.DTOs;
 using OticaSaas.Application.OS.UseCases;
 
+using OticaSaas.Api.Security;
+
 namespace OticaSaas.Api.Controllers.OS;
 
 [ApiController]
@@ -21,6 +23,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost]
+    [RequirePermission(Permissions.OS.Create)]
     // [Authorize]
     public async Task<IActionResult> Create(
         [FromRoute] Guid branchId,
@@ -44,6 +47,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [RequirePermission(Permissions.OS.Edit)]
     // [Authorize]
     public async Task<IActionResult> Update(
         [FromRoute] Guid branchId,
@@ -67,6 +71,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpGet]
+    [RequirePermission(Permissions.OS.View)]
     // [Authorize]
     public async Task<IActionResult> List(
         [FromRoute] Guid branchId,
@@ -89,6 +94,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpGet("summary")]
+    [RequirePermission(Permissions.OS.View)]
     // [Authorize]
     public async Task<IActionResult> GetSummary([FromRoute] Guid branchId, CancellationToken cancellationToken)
     {
@@ -97,6 +103,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [RequirePermission(Permissions.OS.View)]
     // [Authorize]
     public async Task<IActionResult> GetById([FromRoute] Guid branchId, [FromRoute] Guid id, CancellationToken cancellationToken)
     {
@@ -113,6 +120,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpGet("{id:guid}/timeline")]
+    [RequirePermission(Permissions.OS.View)]
     // [Authorize]
     public async Task<IActionResult> GetTimeline([FromRoute] Guid branchId, [FromRoute] Guid id, CancellationToken cancellationToken)
     {
@@ -121,6 +129,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpGet("{id:guid}/inspections")]
+    [RequirePermission(Permissions.OS.View)]
     // [Authorize]
     public async Task<IActionResult> GetInspections([FromRoute] Guid branchId, [FromRoute] Guid id, CancellationToken cancellationToken)
     {
@@ -129,6 +138,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpGet("{id:guid}/remakes")]
+    [RequirePermission(Permissions.OS.View)]
     // [Authorize]
     public async Task<IActionResult> GetRemakes([FromRoute] Guid branchId, [FromRoute] Guid id, CancellationToken cancellationToken)
     {
@@ -137,6 +147,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/await-frame")]
+    [RequirePermission(Permissions.OS.Edit)]
     // [Authorize]
     public async Task<IActionResult> TransitionToAwaitFrame([FromRoute] Guid branchId, [FromRoute] Guid id, [FromBody] TransitionRequest request, CancellationToken cancellationToken)
     {
@@ -145,6 +156,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/ready-for-lab")]
+    [RequirePermission(Permissions.OS.LabManage)]
     // [Authorize]
     public async Task<IActionResult> TransitionToReadyForLab([FromRoute] Guid branchId, [FromRoute] Guid id, [FromBody] TransitionRequest request, CancellationToken cancellationToken)
     {
@@ -153,6 +165,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/send-to-lab")]
+    [RequirePermission(Permissions.OS.LabManage)]
     // [Authorize]
     public async Task<IActionResult> TransitionToSendToLab([FromRoute] Guid branchId, [FromRoute] Guid id, [FromBody] SendToLabRequest request, CancellationToken cancellationToken)
     {
@@ -161,6 +174,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/confirm-lab-start")]
+    [RequirePermission(Permissions.OS.LabManage)]
     // [Authorize]
     public async Task<IActionResult> TransitionToConfirmLabStart([FromRoute] Guid branchId, [FromRoute] Guid id, [FromBody] TransitionRequest request, CancellationToken cancellationToken)
     {
@@ -169,6 +183,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/receive-from-lab")]
+    [RequirePermission(Permissions.OS.LabManage)]
     // [Authorize]
     public async Task<IActionResult> TransitionToReceiveFromLab([FromRoute] Guid branchId, [FromRoute] Guid id, [FromBody] TransitionRequest request, CancellationToken cancellationToken)
     {
@@ -177,6 +192,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/start-inspection")]
+    [RequirePermission(Permissions.OS.InspectionExecute)]
     // [Authorize]
     public async Task<IActionResult> TransitionToInspection([FromRoute] Guid branchId, [FromRoute] Guid id, [FromBody] TransitionRequest request, CancellationToken cancellationToken)
     {
@@ -185,6 +201,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/inspections")]
+    [RequirePermission(Permissions.OS.InspectionExecute)]
     // [Authorize]
     public async Task<IActionResult> AddInspection([FromRoute] Guid branchId, [FromRoute] Guid id, [FromBody] AddInspectionRequest request, CancellationToken cancellationToken)
     {
@@ -193,6 +210,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/ready-for-delivery")]
+    [RequirePermission(Permissions.OS.Deliver)]
     // [Authorize]
     public async Task<IActionResult> TransitionToReadyForDelivery([FromRoute] Guid branchId, [FromRoute] Guid id, [FromBody] TransitionRequest request, CancellationToken cancellationToken)
     {
@@ -201,6 +219,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/deliver")]
+    [RequirePermission(Permissions.OS.Deliver)]
     // [Authorize]
     public async Task<IActionResult> TransitionToDeliver([FromRoute] Guid branchId, [FromRoute] Guid id, [FromBody] TransitionRequest request, CancellationToken cancellationToken)
     {
@@ -209,6 +228,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/hold")]
+    [RequirePermission(Permissions.OS.Edit)]
     // [Authorize]
     public async Task<IActionResult> Hold([FromRoute] Guid branchId, [FromRoute] Guid id, [FromBody] HoldRequest request, CancellationToken cancellationToken)
     {
@@ -217,6 +237,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/resume")]
+    [RequirePermission(Permissions.OS.Edit)]
     // [Authorize]
     public async Task<IActionResult> Resume([FromRoute] Guid branchId, [FromRoute] Guid id, [FromBody] TransitionRequest request, CancellationToken cancellationToken)
     {
@@ -225,6 +246,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/cancel")]
+    [RequirePermission(Permissions.OS.Cancel)]
     // [Authorize]
     public async Task<IActionResult> Cancel([FromRoute] Guid branchId, [FromRoute] Guid id, [FromBody] CancelRequest request, CancellationToken cancellationToken)
     {
@@ -233,6 +255,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/remakes")]
+    [RequirePermission(Permissions.OS.LabManage)]
     // [Authorize]
     public async Task<IActionResult> AddRemake([FromRoute] Guid branchId, [FromRoute] Guid id, [FromBody] AddRemakeRequest request, CancellationToken cancellationToken)
     {
@@ -241,6 +264,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpGet("ready-for-checkout")]
+    [RequirePermission(Permissions.OS.View)]
     // [Authorize]
     public async Task<IActionResult> GetReadyForCheckout([FromRoute] Guid branchId, [FromQuery] string? search, CancellationToken cancellationToken)
     {
@@ -249,6 +273,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpGet("{id:guid}/checkout-preview")]
+    [RequirePermission(Permissions.OS.View)]
     // [Authorize]
     public async Task<IActionResult> GetCheckoutPreview([FromRoute] Guid branchId, [FromRoute] Guid id, CancellationToken cancellationToken)
     {
@@ -257,6 +282,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/checkout")]
+    [RequirePermission(Permissions.OS.Edit)]
     // [Authorize]
     public async Task<IActionResult> Checkout(
         [FromRoute] Guid branchId,
@@ -281,6 +307,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpGet("{id:guid}/pdf/technical")]
+    [RequirePermission(Permissions.OS.View)]
     // [Authorize]
     public async Task<IActionResult> GetTechnicalPdf([FromRoute] Guid branchId, [FromRoute] Guid id, CancellationToken cancellationToken)
     {
@@ -312,6 +339,7 @@ public class OpticalServiceOrdersController : ControllerBase
     }
 
     [HttpGet("{id:guid}/pdf/customer")]
+    [RequirePermission(Permissions.OS.View)]
     // [Authorize]
     public async Task<IActionResult> GetCustomerPdf([FromRoute] Guid branchId, [FromRoute] Guid id, CancellationToken cancellationToken)
     {

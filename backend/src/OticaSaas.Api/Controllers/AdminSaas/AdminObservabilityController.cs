@@ -13,6 +13,7 @@ using System.Threading.Tasks;
 namespace OticaSaas.Api.Controllers.AdminSaas;
 
 [ApiController]
+[InternalAdminAuthorize("admin.observability.view")]
 [Route("admin-saas/observability")]
 public sealed class AdminObservabilityController : ControllerBase
 {

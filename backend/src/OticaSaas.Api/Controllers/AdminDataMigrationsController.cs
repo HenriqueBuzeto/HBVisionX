@@ -25,7 +25,9 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpGet]
+    [RequirePermission(Permissions.Admin.AuditView)]
     [HttpGet("jobs")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public async Task<ActionResult<object>> List(
         [FromQuery] string? status,
         [FromQuery] int page = 1,
@@ -63,6 +65,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpGet("templates")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public async Task<ActionResult<object>> ListTemplates(CancellationToken cancellationToken = default)
     {
         var templates = await _dbContext.MigrationTemplates
@@ -74,6 +77,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpGet("tenants")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public async Task<ActionResult<object>> ListTenants(
         [FromQuery] string? q,
         [FromQuery] int page = 1,
@@ -108,6 +112,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpGet("tenants/{tenantId:guid}/branches")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public async Task<ActionResult<object>> ListTenantBranches(Guid tenantId, CancellationToken cancellationToken)
     {
         var branches = await _dbContext.Branches
@@ -126,7 +131,9 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     [HttpGet("jobs/{id:guid}")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public async Task<ActionResult<MigrationJob>> Get(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -148,6 +155,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpPost("jobs/{id:guid}/sources/upload")]
+    [RequirePermission(Permissions.Admin.IntegrationsManage)]
     [Consumes("multipart/form-data")]
     public async Task<IActionResult> UploadSource(Guid id, IFormFile file, CancellationToken cancellationToken)
     {
@@ -283,6 +291,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpGet("jobs/{id:guid}/sources")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public async Task<IActionResult> ListSources(Guid id, CancellationToken cancellationToken)
     {
         var items = await _dbContext.MigrationSources
@@ -295,6 +304,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpPost("sources/{sourceId:guid}/discover")]
+    [RequirePermission(Permissions.Admin.IntegrationsManage)]
     public async Task<IActionResult> DiscoverSource(Guid sourceId, CancellationToken cancellationToken)
     {
         var source = await _dbContext.MigrationSources
@@ -311,6 +321,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpGet("sources/{sourceId:guid}/tables")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public async Task<IActionResult> ListSourceTables(Guid sourceId, CancellationToken cancellationToken)
     {
         var items = await _dbContext.MigrationSourceTables
@@ -323,24 +334,28 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpGet("jobs/{id:guid}/table-mappings")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public IActionResult ListTableMappings(Guid id)
     {
         return Ok(new { items = Array.Empty<object>() });
     }
 
     [HttpGet("jobs/{id:guid}/batches")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public IActionResult ListBatches(Guid id)
     {
         return Ok(new { items = Array.Empty<object>() });
     }
 
     [HttpPost("jobs/{id:guid}/validate")]
+    [RequirePermission(Permissions.Admin.IntegrationsManage)]
     public IActionResult ValidateBatch(Guid id, [FromQuery] string? batchId)
     {
         return Ok(new { success = true, validatedAt = DateTimeOffset.UtcNow, batchId = batchId ?? Guid.NewGuid().ToString() });
     }
 
     [HttpGet("jobs/{id:guid}/reconciliation")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public async Task<IActionResult> GetReconciliation(Guid id, CancellationToken cancellationToken)
     {
         var currentTenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -427,6 +442,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpPost("jobs/{id:guid}/import")]
+    [RequirePermission(Permissions.Admin.IntegrationsManage)]
     public async Task<IActionResult> ImportBatch(Guid id, [FromQuery] string? batchId, [FromBody] ImportBatchRequest? body, CancellationToken cancellationToken)
     {
         var currentTenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -1445,12 +1461,14 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpGet("{id:guid}/inspect-sellers")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public IActionResult InspectSellers(Guid id)
     {
         return Ok(new { sellers = Array.Empty<object>() });
     }
 
     [HttpGet("system-tables")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public IActionResult SystemTables()
     {
         var tables = new[]
@@ -1476,7 +1494,9 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpPost]
+    [RequirePermission(Permissions.Admin.IntegrationsManage)]
     [HttpPost("jobs")]
+    [RequirePermission(Permissions.Admin.IntegrationsManage)]
     public async Task<ActionResult<MigrationJob>> Create([FromBody] CreateMigrationJobRequest request, CancellationToken cancellationToken)
     {
         var currentTenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -1500,6 +1520,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpPut("{id:guid}/start")]
+    [RequirePermission(Permissions.Admin.IntegrationsManage)]
     public async Task<ActionResult<MigrationJob>> Start(Guid id, CancellationToken cancellationToken)
     {
         var migrationJob = await _dbContext.MigrationJobs
@@ -1519,6 +1540,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpPut("{id:guid}/complete")]
+    [RequirePermission(Permissions.Admin.IntegrationsManage)]
     public async Task<ActionResult<MigrationJob>> Complete(Guid id, CancellationToken cancellationToken)
     {
         var migrationJob = await _dbContext.MigrationJobs
@@ -1538,6 +1560,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpPut("{id:guid}/fail")]
+    [RequirePermission(Permissions.Admin.IntegrationsManage)]
     public async Task<ActionResult<MigrationJob>> Fail(Guid id, [FromBody] FailMigrationJobRequest request, CancellationToken cancellationToken)
     {
         var migrationJob = await _dbContext.MigrationJobs
@@ -1558,7 +1581,9 @@ public sealed class AdminDataMigrationsController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [RequirePermission(Permissions.Admin.IntegrationsManage)]
     [HttpDelete("jobs/{id:guid}")]
+    [RequirePermission(Permissions.Admin.IntegrationsManage)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
         var migrationJob = await _dbContext.MigrationJobs
@@ -1892,6 +1917,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
     /// READ-ONLY: Never writes or alters any data.
     /// </summary>
     [HttpGet("jobs/{id:guid}/audit-encoding")]
+    [RequirePermission(Permissions.Admin.AuditView)]
     public async Task<ActionResult<object>> AuditEncoding(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -1975,6 +2001,7 @@ public sealed class AdminDataMigrationsController : ControllerBase
     /// Supports dry-run and atomic, idempotent execution using original source dumps.
     /// </summary>
     [HttpPost("jobs/{id:guid}/repair-encoding")]
+    [RequirePermission(Permissions.Admin.IntegrationsManage)]
     public async Task<ActionResult<object>> RepairEncoding(Guid id, [FromQuery] bool dryRun = true, CancellationToken cancellationToken = default)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);

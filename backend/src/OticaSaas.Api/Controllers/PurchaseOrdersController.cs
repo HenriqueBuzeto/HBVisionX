@@ -53,6 +53,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpGet("kpis")]
+    [RequirePermission(Permissions.Purchases.View)]
     public async Task<IActionResult> GetKpis(CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -76,6 +77,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpGet]
+    [RequirePermission(Permissions.Purchases.View)]
     public async Task<IActionResult> GetPurchaseOrders(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
@@ -151,6 +153,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [RequirePermission(Permissions.Purchases.View)]
     public async Task<IActionResult> GetPurchaseOrder(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -217,6 +220,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPost]
+    [RequirePermission(Permissions.Purchases.Create)]
     public async Task<IActionResult> CreatePurchaseOrder([FromBody] CreatePurchaseOrderDto dto, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -340,6 +344,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [RequirePermission(Permissions.Purchases.Create)]
     public async Task<IActionResult> UpdatePurchaseOrder(Guid id, [FromBody] UpdatePurchaseOrderDto dto, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -449,6 +454,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/submit")]
+    [RequirePermission(Permissions.Purchases.Create)]
     public async Task<IActionResult> Submit(Guid id, CancellationToken cancellationToken)
     {
         var userId = TenantUserResolver.GetUserId(User);
@@ -457,6 +463,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/approve")]
+    [RequirePermission(Permissions.Purchases.Approve)]
     public async Task<IActionResult> Approve(Guid id, [FromBody] string? Reason, CancellationToken cancellationToken)
     {
         var userId = TenantUserResolver.GetUserId(User);
@@ -465,6 +472,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/reject")]
+    [RequirePermission(Permissions.Purchases.Create)]
     public async Task<IActionResult> Reject(Guid id, [FromBody] string Reason, CancellationToken cancellationToken)
     {
         var userId = TenantUserResolver.GetUserId(User);
@@ -473,6 +481,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/return-for-correction")]
+    [RequirePermission(Permissions.Purchases.Create)]
     public async Task<IActionResult> ReturnForCorrection(Guid id, [FromBody] string Reason, CancellationToken cancellationToken)
     {
         var userId = TenantUserResolver.GetUserId(User);
@@ -481,6 +490,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/cancel")]
+    [RequirePermission(Permissions.Purchases.Cancel)]
     public async Task<IActionResult> Cancel(Guid id, [FromBody] string Reason, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -499,6 +509,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/send-to-supplier")]
+    [RequirePermission(Permissions.Purchases.Create)]
     public async Task<IActionResult> SendToSupplier(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -517,6 +528,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/confirm-supplier")]
+    [RequirePermission(Permissions.Purchases.Create)]
     public async Task<IActionResult> ConfirmSupplier(Guid id, [FromBody] ConfirmSupplierDto dto, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -537,6 +549,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/duplicate")]
+    [RequirePermission(Permissions.Purchases.Create)]
     public async Task<IActionResult> Duplicate(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -606,6 +619,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [RequirePermission(Permissions.Purchases.Create)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
         var tenantId = TenantUserResolver.GetTenantId(User, Request.Headers);
@@ -626,6 +640,7 @@ public sealed class PurchaseOrdersController : ControllerBase
     }
 
     [HttpGet("{id:guid}/pdf")]
+    [RequirePermission(Permissions.Purchases.View)]
     public IActionResult GetPdf(Guid id)
     {
         // Retorna um documento PDF simulado (ou texto formatado) para fins de conferência

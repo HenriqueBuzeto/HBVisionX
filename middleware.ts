@@ -12,5 +12,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/administracao/:path*", "/cadastros/:path*", "/clientes/:path*", "/comercial/:path*", "/compras/:path*", "/crm/:path*", "/dashboard/:path*", "/dashboard-executivo/:path*", "/estoque/:path*", "/financeiro/:path*", "/fiscal/:path*", "/fornecedores/:path*", "/laboratorio/:path*", "/medicos/:path*", "/onboarding/:path*", "/ordens-servico/:path*", "/pdv/:path*", "/produtos/:path*", "/relatorios/:path*", "/settings/:path*", "/upgrade-plano/:path*"]
+  matcher: ["/admin/:path*", "/admin-saas/:path*", "/administracao/:path*", "/cadastros/:path*", "/clientes/:path*", "/comercial/:path*", "/compras/:path*", "/crm/:path*", "/dashboard/:path*", "/dashboard-executivo/:path*", "/estoque/:path*", "/financeiro/:path*", "/fiscal/:path*", "/fornecedores/:path*", "/laboratorio/:path*", "/medicos/:path*", "/onboarding/:path*", "/ordens-servico/:path*", "/pdv/:path*", "/produtos/:path*", "/relatorios/:path*", "/settings/:path*", "/upgrade-plano/:path*"]
 };

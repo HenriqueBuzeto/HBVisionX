@@ -58,6 +58,7 @@ public class QuotesController : ControllerBase
     }
 
     [HttpPost]
+    [RequirePermission(Permissions.Quotes.Create)]
     [Authorize(Policy = "comercial.orcamentos.criar")]
     public async Task<IActionResult> CreateQuote([FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, [FromBody] CreateQuoteDto request, CancellationToken cancellationToken)
     {
@@ -197,6 +198,7 @@ public class QuotesController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [RequirePermission(Permissions.Quotes.Edit)]
     [Authorize(Policy = "comercial.orcamentos.editar")]
     public async Task<IActionResult> UpdateQuote(Guid id, [FromBody] UpdateQuoteDto request, CancellationToken cancellationToken)
     {
@@ -309,6 +311,7 @@ public class QuotesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/open")]
+    [RequirePermission(Permissions.Quotes.Create)]
     [Authorize(Policy = "comercial.orcamentos.editar")]
     public async Task<IActionResult> OpenQuote(Guid id, [FromQuery] int version, CancellationToken cancellationToken)
     {
@@ -323,6 +326,7 @@ public class QuotesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/accept")]
+    [RequirePermission(Permissions.Quotes.Create)]
     [Authorize(Policy = "comercial.orcamentos.editar")]
     public async Task<IActionResult> AcceptQuote(Guid id, [FromQuery] int version, CancellationToken cancellationToken)
     {
@@ -336,6 +340,7 @@ public class QuotesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/reject")]
+    [RequirePermission(Permissions.Quotes.Create)]
     [Authorize(Policy = "comercial.orcamentos.editar")]
     public async Task<IActionResult> RejectQuote(Guid id, [FromQuery] int version, CancellationToken cancellationToken)
     {
@@ -347,6 +352,7 @@ public class QuotesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transitions/cancel")]
+    [RequirePermission(Permissions.Quotes.Delete)]
     [Authorize(Policy = "comercial.orcamentos.excluir")]
     public async Task<IActionResult> CancelQuote(Guid id, [FromQuery] int version, CancellationToken cancellationToken)
     {
@@ -408,6 +414,7 @@ public class QuotesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/extend-validity")]
+    [RequirePermission(Permissions.Quotes.Create)]
     [Authorize(Policy = "comercial.orcamentos.editar")]
     public async Task<IActionResult> ExtendValidity(Guid id, [FromQuery] int version, [FromBody] DateTimeOffset newValidUntil, CancellationToken cancellationToken)
     {
@@ -466,6 +473,7 @@ public class QuotesController : ControllerBase
     }
 
     [HttpGet]
+    [RequirePermission(Permissions.Quotes.View)]
     [Authorize(Policy = "comercial.orcamentos.visualizar")]
     public async Task<IActionResult> GetQuotes(
         [FromQuery] string? status,
@@ -590,6 +598,7 @@ public class QuotesController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [RequirePermission(Permissions.Quotes.View)]
     [Authorize(Policy = "comercial.orcamentos.visualizar")]
     public async Task<IActionResult> GetQuote(Guid id, CancellationToken cancellationToken)
     {
@@ -661,6 +670,7 @@ public class QuotesController : ControllerBase
     }
 
     [HttpGet("{id:guid}/events")]
+    [RequirePermission(Permissions.Quotes.View)]
     [Authorize(Policy = "comercial.orcamentos.visualizar")]
     public async Task<IActionResult> GetQuoteEvents(Guid id, CancellationToken cancellationToken)
     {
@@ -694,6 +704,7 @@ public class QuotesController : ControllerBase
     }
 
     [HttpGet("{id:guid}/pdf")]
+    [RequirePermission(Permissions.Quotes.View)]
     [Authorize(Policy = "comercial.orcamentos.visualizar")]
     public async Task<IActionResult> GetQuotePdf(Guid id, CancellationToken cancellationToken)
     {

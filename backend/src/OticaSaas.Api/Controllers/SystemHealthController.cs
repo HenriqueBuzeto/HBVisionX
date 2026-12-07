@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using OticaSaas.Api.Security;
 using OticaSaas.Infrastructure.Persistence;
 
 namespace OticaSaas.Api.Controllers;
@@ -22,15 +23,9 @@ public sealed class SystemHealthController : ControllerBase
     }
 
     [HttpGet("system-health")]
+    [RequirePermission(Permissions.Admin.Access)]
     public async Task<IActionResult> GetSystemHealth(CancellationToken cancellationToken)
     {
-        // Enforce RBAC: Require 'administrador' role (meaning they have 'admin.observability.read')
-        var role = User.FindFirst("role")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
-        if (role != "administrador")
-        {
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Acesso negado. Requer permissão admin.observability.read." });
-        }
-
         // Measure database connection and latency
         var dbStatus = "Healthy";
         long latencyMs = 0;
