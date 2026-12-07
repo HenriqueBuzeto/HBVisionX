@@ -84,7 +84,8 @@ public class AsaasBillingPostgresIntegrationTests : IAsyncLifetime
                     config.AddInMemoryCollection(new System.Collections.Generic.Dictionary<string, string?>
                     {
                         { "ConnectionStrings:DefaultConnection", IsolatedConnStr },
-                        { "Billing:Asaas:WebhookAccessToken", ValidWebhookToken }
+                        { "Billing:Asaas:WebhookAccessToken", ValidWebhookToken },
+                        { "Jwt:SigningKey", "test-only-ephemeral-jwt-signing-key-32bytes-minimum-2026" }
                     });
                 });
                 builder.ConfigureTestServices(services =>
@@ -467,6 +468,12 @@ public class AsaasBillingPostgresIntegrationTests : IAsyncLifetime
             await db.SaveChangesAsync();
         }
         var paymentId = $"pay_reac_{Guid.NewGuid():N}";
+
+        // Limpar faturas abertas residuais de execuções anteriores para manter o teste determinístico
+        var staleOpenInvoices = await db.SubscriptionInvoices
+            .Where(i => i.TenantId == tenantId && i.Status == "open")
+            .ToListAsync();
+        foreach (var stale in staleOpenInvoices) stale.Status = "paid";
 
         // Colocar tenant A em bloqueio por atraso financeiro
         var tenant = await db.Tenants.FirstAsync(t => t.Id == tenantId);

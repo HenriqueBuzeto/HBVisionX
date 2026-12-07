@@ -1,0 +1,134 @@
+# HBVisionX — Enterprise Operational Readiness (Gate 00)
+
+> **Data da Auditoria:** 2026-12-07
+> **Branch:** `release/enterprise-reconciliation-publish`
+> **HEAD Auditado:** `25e3d86cebba92470ec0e9b602b10c5167dbc76d` (com 4 arquivos modificados e 1 diretório não rastreado preservados na árvore local)
+> **Banco Local Auditado (somente leitura):** PostgreSQL 18.3 (`127.0.0.1:5432`, database `otica_dev`, user `postgres`)
+> **Status Remoto Git:** Verificação bloqueada localmente por certificado SSL (`schannel: SEC_E_UNTRUSTED_ROOT`); nenhuma operação remota/push executada.
+
+---
+
+## 1. Sumário Executivo (Indicadores Objetivos)
+
+Todos os indicadores abaixo foram extraídos diretamente da árvore atual de código, do banco `otica_dev` em modo somente leitura e dos itens classificados em [`MODULE_AUDIT_MATRIX.csv`](./MODULE_AUDIT_MATRIX.csv) e [`OPERATIONAL_JOURNEYS_MATRIX.csv`](./OPERATIONAL_JOURNEYS_MATRIX.csv). **Não há percentuais arbitrários.**
+
+| Dimensão | Valor Medido |
+| :--- | ---: |
+| **Módulos auditados** | 24 |
+| **Funcionalidades classificadas na Matriz** | 46 |
+| **Páginas Next.js (`app/**/page.tsx`)** | 272 |
+| **Rotas BFF Next.js (`app/api/**/route.ts`)** | 308 |
+| **Controllers Backend (`OticaSaas.Api`)** | 130 |
+| **Endpoints Backend (`[Http*]`)** | 777 |
+| **Arquivos Application (`OticaSaas.Application`)** | 622 |
+| **Serviços API (`OticaSaas.Api/Services`)** | 40 |
+| **Entidades de Domínio (`OticaSaas.Domain/Entities`)** | 346 |
+| **DbSets (`AppDbContext`)** | 371 |
+| **Tabelas no PostgreSQL (`otica_dev`)** | 327 |
+| **Tabelas no `AppDbContextModelSnapshot.cs`** | 371 |
+| **Migrations no código / Aplicadas no DB** | 116 IDs (`138` arquivos `.cs`) / 122 em `__ef_migrations_history` |
+| **PermissionKeys Backend / Frontend** | 154 / 153 |
+| **Testes existentes (Backend / Vitest / Playwright)** | 195 arquivos `.cs` / 11 arquivos / 16 specs |
+| **AI Service (`ai-service/`)** | 19 arquivos |
+
+### Classificação das 46 Funcionalidades Auditadas
+
+| Classe | Critério | Qtd |
+| :---: | :--- | ---: |
+| **A** | Implementado e homologado com evidências ponta a ponta | **0** |
+| **B** | Implementado, mas parcialmente funcional ou sem homologação suficiente | **18** |
+| **C** | Incompleto, desconectado, mockado ou inexistente | **10** |
+| **D** | Defeito crítico de segurança, integridade, operação ou dados | **18** |
+| **N/A** | Não aplicável | **0** |
+
+### Priorização e Jornadas
+
+- **Bloqueios P0:** **18**
+- **Pendências P1:** **23**
+- **Pendências P2:** **5**
+- **Jornadas Operacionais Completas:** **0 / 12**
+- **Jornadas Operacionais Incompletas:** **12 / 12** (9 com bloqueios P0 ativos)
+- **Módulos Efetivamente Homologados:** **0 / 12 Gates**
+
+---
+
+## 2. Achados Críticos Comprovados (Evidência Direta)
+
+### 2.1. Drift Crítico entre EF Core (`AppDbContextModelSnapshot.cs`) e PostgreSQL (`otica_dev`) — P0 (`AUD-044`)
+- **48 tabelas** definidas no `AppDbContextModelSnapshot.cs` **não existem** no banco `otica_dev`, incluindo módulos inteiros:
+  - **Cobrança e Renegociação:** `collection_cases`, `collection_policies`, `collection_rules`, `collection_actions`, `collection_action_definitions`, `collection_case_receivables`, `collection_delivery_attempts`, `payment_promises`, `payment_promise_receivables`, `debt_renegotiation_agreements`, `debt_renegotiation_installments`, `debt_renegotiation_original_receivables`
+  - **Crédito e CLV/Fidelidade:** `customer_credit_profiles`, `customer_credit_policies`, `customer_credit_reservations`, `customer_credit_limit_revisions`, `customer_credit_score_logs`, `customer_clv_profiles`, `customer_clv_snapshots`, `customer_lifecycle_opportunities`, `customer_segmentation_policies`, `loyalty_reward_policies`
+  - **Budget e Forecast:** `financial_budgets`, `financial_budget_lines`, `financial_budget_revisions`, `budget_alert_policies`, `budget_alert_logs`, `financial_forecast_scenarios`, `financial_forecast_revisions`, `forecast_driver_parameters`, `forecast_projected_lines`
+  - **Precificação:** `commercial_pricing_policies`, `commercial_pricing_policy_revisions`, `pricing_cost_basis_snapshots`, `pricing_decision_snapshots`
+  - **Migração de Dados:** `migration_approvals`, `migration_approval_invalidations`, `migration_audit_events`, `migration_job_state_histories`, `migration_rollback_conflicts`
+- **3 tabelas** existem no `otica_dev` mas **não estão** no `AppDbContextModelSnapshot.cs`: `service_order_lab_trackings`, `staff_mfa_credentials`, `staff_mfa_sessions`.
+- **6 migrations órfãs** registradas em `__ef_migrations_history` não existem no diretório `Migrations/` (`20260504111500_AddBillingCompetenceAndLifecycle`, `20260504130000_AddBillingCompetenceAndLifecycle`, `20260508200000_EnhanceSellerProfileFields`, `20260508202000_AddSellerProfileToSale`, `20260825001609_AddMissingDomainProperties`, `20260831123730_FixUnmappedProperties`).
+- **54 tabelas** no schema `public` não possuem coluna `tenant_id` (exige classificação formal entre tabelas globais de plataforma vs tabelas filhas sem boundary explícito).
+- **Pontos positivos no DB:** 0 tabelas sem chave primária (`PRIMARY KEY`), 1.134 índices, 3.829 constraints, 17 triggers, 4 views.
+
+### 2.2. Brechas Críticas de Autorização e RBAC Backend — P0 (`AUD-006`, `AUD-007`)
+- **61 controllers (365 endpoints)** não possuem `[RequirePermission]` nem validação manual de permissão (`IPermissionEngine` / `EvaluateAsync` / `InternalAdminAuthorize`). Destaques críticos:
+  - `FinancialController` (**38/38** endpoints sem permissão granular)
+  - `AdminDataMigrationsController` (**27/27**)
+  - `OpticalServiceOrdersController` (**26/26**)
+  - `PurchaseOrdersController` (**15/15**)
+  - `CustomerMobileController` (**12/12**, e sem `[Authorize]` na classe)
+  - `CustomerPortalController` (**11/11**)
+  - `PurchaseReconciliationsController` (**11/11**)
+  - `QuotesController` (**11/11**)
+  - `SupplierInvoicesController` (**11/11**)
+  - `CollectionController` (**10/10**)
+  - `BillingController` (**9/9**)
+  - `CustomerClvController` (**9/9**)
+  - `CommunicationDashboardController` (**7/7**)
+- **5 controllers com role hardcoding:** `AdminBackupController`, `HardeningController`, `SystemHealthController`, `CustomerMobileController`, `CustomerPortalController`.
+- **6 BFFs `/api/admin/*` com bug de prefixo `/api`** (idêntico ao `/admin/audit` corrigido nesta sessão): `app/api/_proxy/backendFetch.ts` prefixa `/admin` para `/api/admin`, mas os controllers só expõem `[Route("admin/...")]`, causando 404 → fallback `_access/storage` → erro 403 ou dados obsoletos:
+  - `/api/admin/permission-changes`
+  - `/api/admin/profiles` e `/api/admin/profiles/[id]`
+  - `/api/admin/security-policies`
+  - `/api/admin/sessions`
+  - `/api/admin/demo/seed-sales`
+- **15 BFFs admin** ainda carregam fallback para `_access/storage` / `_registry/authz`.
+- **192 de 272 páginas Next.js** não aplicam `RouteGuard`/`PermissionGate` diretamente no componente de página.
+
+### 2.3. Mocks Operacionais e BFFs Desconectados (Porta Errada + Sem Auth) — P0 (`AUD-015`, `AUD-025`, `AUD-029`, `AUD-030`, `AUD-034`)
+- **15 BFFs mockados** (`/api/v1/collections/*` × 7, `/api/v1/customers/[customerId]/credit/*` × 6, `/api/v1/customers/*/clv/*` × 2, `/api/v1/branches/[branchId]/pricing/discount-exceptions/submit-for-approval` × 1) fazem `fetch("http://localhost:5000/...")` **sem token JWT**, usam `tenantId` hardcoded (`a1b2c3d4-...`) e, ao falhar, **retornam JSON mockado silenciosamente**, mascarando a ausência das 48 tabelas no banco.
+- **5 BFFs de OS Ópticas** (`/api/branches/[branchId]/optical-service-orders/**`) usam `NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'` em vez de `fetchBackendJson`, quebrando o proxy em ambiente padrão (porta 7000) e não injetando o cookie HttpOnly de sessão.
+- **19 páginas frontend** possuem mocks ou fallbacks mock ativos (`dashboard/agenda`, `dashboard/alertas`, `cadastros/[entity]/*`, `cadastros/clientes/[id]`, `cadastros/clientes/lgpd`, `cadastros/clientes/limites-credito`, `compras/pedidos-compra`, `compras/recebimentos`, `crm/aniversariantes`, `crm/carteira-clientes`, `crm/clientes/[id]`, `crm/lembretes-retorno`, `financeiro/conciliacao`, `admin-saas/transfer`, `estoque/condicional` via `features/conditional/mockData.ts`).
+
+### 2.4. Rotas Quebradas (404) e "Coming Soon" — P0/P1 (`AUD-024`, `AUD-038`, `AUD-041`)
+- **9 links quebrados (404) na Sidebar (`components/layout/Sidebar.tsx`):**
+  - 7 rotas `/ecommerce/*` (`/ecommerce/catalogo`, `/ecommerce/clientes-online`, `/ecommerce/cupons`, `/ecommerce/estoque-site`, `/ecommerce/pedidos-online`, `/ecommerce/produtos-publicados`, `/ecommerce/sincronizacao`)
+  - 2 rotas `/pdv/*` (`/pdv/historico`, `/pdv/pedidos`)
+- **10 arquivos com "Em breve / Coming Soon"**, sendo 8 no módulo `/settings/*` (`page.tsx`, `audit`, `finance`, `integrations`, `sales`, `stock`, `users-permissions`, `settings-module.tsx`), além de `cadastros/clientes/tabelas-desconto/[id]/page.tsx` e `Sidebar.tsx`.
+- **Erro 404 em runtime observado:** `GET /api/finance/subscription` retornou `404` durante navegação autenticada.
+
+### 2.5. Lacunas de Integração Entre Módulos e Auditoria
+- **Vendas (`Sales`):** integra estoque, financeiro, fiscal, OS, comissões e idempotência, porém **0/37 handlers registram `AuditEvent`**.
+- **Devoluções (`Returns`):** reintegra estoque e ajusta comissão, mas **não gera estorno/crédito financeiro (`0`) nem evento fiscal (`0`) nem auditoria (`0`)**.
+- **Compras (`Purchases`):** integra estoque e fiscal, mas handlers de aplicação têm **0 integração de Contas a Pagar** (parcialmente no controller) e **0 auditoria**.
+- **Credencial em código:** `backend/src/OticaSaas.Api/Properties/launchSettings.json` contém `DemoData__AdminKey` em texto claro versionado no Git.
+
+---
+
+## 3. Artefatos Canônicos Gerados
+
+1. [`docs/audit/ENTERPRISE_OPERATIONAL_READINESS.md`](./ENTERPRISE_OPERATIONAL_READINESS.md) — Diagnóstico consolidado e evidências objetivas (este documento).
+2. [`docs/audit/MODULE_AUDIT_MATRIX.csv`](./MODULE_AUDIT_MATRIX.csv) — Matriz completa com 46 funcionalidades em 24 módulos e todos os 23 campos obrigatórios.
+3. [`docs/audit/OPERATIONAL_JOURNEYS_MATRIX.csv`](./OPERATIONAL_JOURNEYS_MATRIX.csv) — Mapeamento das 12 jornadas operacionais (`J01`–`J12`) e seus efeitos integrados.
+4. [`docs/audit/ENTERPRISE_REMEDIATION_BACKLOG.md`](./ENTERPRISE_REMEDIATION_BACKLOG.md) — Backlog executável priorizado (`P0` → `P2`) com arquivos e critérios de aceite.
+5. [`docs/audit/ENTERPRISE_RELEASE_GATES.md`](./ENTERPRISE_RELEASE_GATES.md) — Plano de 12 Gates de liberação, grafo de dependências e trilha paralela Cloud.
+
+---
+
+## 4. Atualização — Gate 01 | Lote 1A (Concluído — GO)
+
+- **Branch de implementação:** `feat/gate-01-foundation`
+- **Reconciliação PostgreSQL/EF Core (`AUD-044` → Classe A / Resolvido):** Criada e homologada a migration não destrutiva `20261207134512_ReconcileMissingOperationalFoundationTables` (48 tabelas + 59 índices idempotentes). Cenários A (banco vazio), B (restauração `otica_dev`), C (idempotência / 0 pending model changes) e rollback+reaplicação aprovados com `375` tabelas idênticas em A e B. Banco local `otica_dev` atualizado após backup verificado por SHA-256 (`838EE9063AC894035D40E2B16457FD18FC3822AECEB009411CBB9E382FC60014`).
+- **MFA & Snapshot (`AUD-005` → Classe B / P1):** Confirmado que `staff_mfa_credentials` e `staff_mfa_sessions` são criadas intencionalmente via SQL em `20261130134000_P0StaffMfa` (FKs compostas `(tenant_id, user_id)`), presentes em A e B.
+- **Classificação `tenant_id` (`AUD-008` → Classe B / P1):** 54 tabelas classificadas (31 globais/plataforma + 23 filhas com escopo herdado por FK); todas as 48 novas tabelas possuem `tenant_id`.
+- **PermissionCatalog:** Paridade `154 / 154` restaurada adicionando `finance.dre.view_all_branches` em `features/admin/rbac/canonicalPermissions.ts`.
+- **Segurança de Configuração:** `DemoData__AdminKey` removido de `backend/src/OticaSaas.Api/Properties/launchSettings.json` (fail-closed confirmado em `DemoDataService.cs:201`).
+- **Regressão:** Backend `972/972` aprovados (`966` + `10/10` após correção de `Jwt:SigningKey` efêmera em ambiente `Testing` nos 2 testes E2E), TypeScript `0` erros, Vitest `117/117`.
+- **Status Gate 01:** **Em Execução** — Lote 1A concluído; Lotes `1B`, `1C` e `1D` pendentes.
+- **Placar atualizado da matriz (46 funcionalidades):** `A=1`, `B=19`, `C=10`, `D=16` (`P0=15`, `P1=25`, `P2=5`, `Resolvido=1`).

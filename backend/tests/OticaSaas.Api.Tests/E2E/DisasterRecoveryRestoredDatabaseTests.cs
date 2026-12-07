@@ -54,7 +54,8 @@ public class DisasterRecoveryRestoredDatabaseTests : IAsyncLifetime
                 {
                     config.AddInMemoryCollection(new System.Collections.Generic.Dictionary<string, string?>
                     {
-                        { "ConnectionStrings:DefaultConnection", RestoredConnStr }
+                        { "ConnectionStrings:DefaultConnection", RestoredConnStr },
+                        { "Jwt:SigningKey", "test-only-ephemeral-jwt-signing-key-32bytes-minimum-2026" }
                     });
                 });
                 builder.ConfigureTestServices(services =>
